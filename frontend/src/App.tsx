@@ -6,7 +6,6 @@ import { Board } from './components/Board'
 import { Captures } from './components/Captures'
 import { CoachPanel } from './components/CoachPanel'
 import { EvalBar } from './components/EvalBar'
-import { FriendPanel } from './components/FriendPanel'
 import { GameClock } from './components/GameClock'
 import { GameReview } from './components/GameReview'
 import { MoveList } from './components/MoveList'
@@ -18,7 +17,6 @@ import type { BoardPreview } from './moveRefs'
 import { openingOf, previewMove } from './review'
 import { setSoundsOn, soundsOn } from './sounds'
 import { buildGame, moveLabel, useCoachGame, type CoachMode, type RetryMode, type ReviewSnapshot } from './useCoachGame'
-import { useFriendGame } from './useFriendGame'
 import { useOpenings } from './useOpenings'
 import { usePuzzles } from './usePuzzles'
 import { useSavedGames } from './useSavedGames'
@@ -28,10 +26,9 @@ import { canSpeak, setServerVoice, stopSpeaking } from './voice'
 const MOVE_ARROW = 'rgba(74, 159, 216, 0.9)'
 const BEST_ARROW = 'rgba(129, 182, 76, 0.9)'
 
-type Mode = 'play' | 'puzzles' | 'saved' | 'openings' | 'friend'
+type Mode = 'play' | 'puzzles' | 'saved' | 'openings'
 
-/** `player`: whose progress this is (see player.ts); `onSwitchPlayer` asks for another name. */
-export default function App({ player, onSwitchPlayer }: { player: string; onSwitchPlayer: () => void }) {
+export default function App() {
   const [config, setConfig] = useState<CoachConfig>({ voice: false })
   const puzzles = usePuzzles()
   const [mode, setMode] = useState<Mode>('play')
@@ -41,12 +38,9 @@ export default function App({ player, onSwitchPlayer }: { player: string; onSwit
   const puzzleGame = useCoachGame(puzzles.refresh)
   const savedGames = useSavedGames()
   const openings = useOpenings()
-  // A game against a friend on the same server; it carries on (and its clocks run) whichever section is showing.
-  const friend = useFriendGame(mode === 'friend')
   const puzzleMode = mode === 'puzzles'
   const savedMode = mode === 'saved'
   const openingsMode = mode === 'openings'
-  const friendMode = mode === 'friend'
   const { phase, plies, userColor, actions } = coach
   const [levels, setLevels] = useState<Level[]>([])
   const [backendError, setBackendError] = useState<string | null>(null)
@@ -69,9 +63,7 @@ export default function App({ player, onSwitchPlayer }: { player: string; onSwit
     ? (savedGames.open?.review ?? null)
     : mode === 'play' && coach.reviewOpen
       ? coach.review
-      : friendMode && friend.reviewOpen
-        ? friend.review
-        : null
+      : null
   const [reviewView, setReviewView] = useState<{ ply: number; withBest: boolean } | null>(null)
   const practice = useReviewPractice(review)
   const practiceBoard = review ? practice.board : null
@@ -89,16 +81,14 @@ export default function App({ player, onSwitchPlayer }: { player: string; onSwit
     setViewPly(null)
     setReviewView(null)
     practice.stop()
-    if (friendMode) friend.openReview()
-    else actions.openReview()
+    actions.openReview()
   }
   const closeReview = () => {
     setPreview(null)
     setReviewView(null)
     practice.stop()
     setInstant(true)
-    if (friendMode) friend.closeReview()
-    else actions.closeReview()
+    actions.closeReview()
   }
   const switchMode = (next: Mode) => {
     if (next === mode) return
@@ -120,8 +110,7 @@ export default function App({ player, onSwitchPlayer }: { player: string; onSwit
     if (!snapshot || saveState === 'saving') return
     setSaveState('saving')
     try {
-      if (friendMode) await savedGames.save(snapshot, `${friend.opponent ?? 'A friend'} (friend)`, friend.view?.help ?? 'unassisted')
-      else await savedGames.save(snapshot, coach.level ? `${coach.level.name} (~${coach.level.elo})` : null, coach.assistance)
+      await savedGames.save(snapshot, coach.level ? `${coach.level.name} (~${coach.level.elo})` : null, coach.assistance)
       setSavedReview(snapshot)
       setSaveState('idle')
     } catch {
@@ -218,7 +207,7 @@ export default function App({ player, onSwitchPlayer }: { player: string; onSwit
     }, () => {}) // without it, the built-in comments are used
   }, [])
 
-  useEffect(() => setInstant(false), [plies.length, friend.plies.length])
+  useEffect(() => setInstant(false), [plies.length])
 
   // Once a puzzle is solved and you choose ▶ Play on (or play on after seeing the solution), the opponent plays on: a
   // graded game against the level of your last game.
@@ -264,12 +253,6 @@ export default function App({ player, onSwitchPlayer }: { player: string; onSwit
         selectReviewMove(ply)
         return
       }
-      if (friendMode) {
-        const at = friend.viewing ?? friend.plies.length
-        if (e.key === 'ArrowLeft') friend.step(at - 1)
-        else if (friend.viewing !== null) friend.step(friend.viewing + 1)
-        return
-      }
       const at = viewing ?? plies.length
       if (e.key === 'ArrowLeft') stepTo(at - 1)
       else if (viewing !== null) stepTo(viewing + 1)
@@ -281,7 +264,7 @@ export default function App({ player, onSwitchPlayer }: { player: string; onSwit
 
   const userChar = userColor === 'white' ? 'w' : 'b'
   // The side the board faces: yours in the game on show (a saved game's may differ from the current game's).
-  const side = review?.userColor ?? (friendMode ? (friend.you ?? 'white') : userColor)
+  const side = review?.userColor ?? userColor
   const sideChar = side === 'white' ? 'w' : 'b'
   const orientation = flipped ? (side === 'white' ? 'black' : 'white') : side
   const last = plies.at(-1)
@@ -299,30 +282,11 @@ export default function App({ player, onSwitchPlayer }: { player: string; onSwit
         ? (review.evals[reviewPreview?.played ? reviewView.ply : reviewView.ply - 1] ?? null)
         : (review.evals.at(-1) ?? null)
   const settingUp = phase === 'setup' || showSetup
-  // The clocks, for a timed game in Play or against a friend: the opponent's above the board and yours below
-  // (whichever way it faces).
-  const friendPlaying = friendMode && !!friend.view && friend.view.status !== 'waiting'
-  const clock = mode === 'play' && phase !== 'setup' && !settingUp ? coach.clock : friendPlaying ? friend.clock : null
-  const toMove = friendMode
-    ? friend.view?.status === 'playing'
-      ? friend.plies.length % 2 === 0
-        ? 'white'
-        : 'black'
-      : null
-    : phase === 'over'
-      ? null
-      : coach.game.turn() === 'w'
-        ? 'white'
-        : 'black'
-  const clockLabel = (side: 'white' | 'black') =>
-    friendMode
-      ? side === friend.you
-        ? 'You'
-        : (friend.opponent ?? 'Opponent')
-      : side === userColor
-        ? 'You'
-        : (coach.level?.name ?? 'Opponent')
-  const opening = useMemo(() => openingOf(friendMode ? friend.plies : plies), [friendMode, friend.plies, plies])
+  // The clocks, for a timed game in Play: the opponent's above the board and yours below (whichever way it faces).
+  const clock = mode === 'play' && phase !== 'setup' && !settingUp ? coach.clock : null
+  const toMove = phase === 'over' ? null : coach.game.turn() === 'w' ? 'white' : 'black'
+  const clockLabel = (side: 'white' | 'black') => (side === userColor ? 'You' : (coach.level?.name ?? 'Opponent'))
+  const opening = useMemo(() => openingOf(plies), [plies])
 
   // What the board shows: a puzzle, a move being retried from the review, a move being previewed, or the game.
   let view: ComponentProps<typeof Board>
@@ -400,19 +364,6 @@ export default function App({ player, onSwitchPlayer }: { player: string; onSwit
       onMove: shown === browse && canPlayHere ? (uci) => playFromHere(uci) : () => {},
       caption: shown.label,
     }
-  } else if (friendMode) {
-    const b = friend.board
-    view = {
-      game: b?.game ?? new Chess(),
-      orientation,
-      interactive: b?.interactive ?? false,
-      userColor: sideChar,
-      lastMove: b?.lastMove ?? null,
-      badge: b?.badge ?? null,
-      arrows: [],
-      onMove: friend.move,
-      caption: b?.caption,
-    }
   } else if (savedMode) {
     // A saved game's final position, or an empty board while choosing one.
     const final = review?.plies.at(-1)
@@ -453,7 +404,7 @@ export default function App({ player, onSwitchPlayer }: { player: string; onSwit
   const taken = captures(view.game)
   const takenBy = (side: 'white' | 'black') => (side === 'white' ? taken.byWhite : taken.byBlack)
 
-  // The game review's panel: of the game in Play, a game against a friend, or a saved game.
+  // The game review's panel: of the game in Play, or a saved game.
   const reviewPanel = (props: Pick<ComponentProps<typeof GameReview>, 'onClose' | 'closeLabel' | 'subtitle' | 'actions'>) =>
     review && (
       <GameReview
@@ -502,12 +453,7 @@ export default function App({ player, onSwitchPlayer }: { player: string; onSwit
             vs {coach.level.name} (~{coach.level.elo}) · you play {userColor}
           </span>
         )}
-        {friendPlaying && (
-          <span className="muted">
-            vs {friend.opponent} (friend) · you play {friend.you}
-          </span>
-        )}
-        {((mode === 'play' && phase !== 'setup') || friendPlaying) && opening && (
+        {mode === 'play' && phase !== 'setup' && opening && (
           <span className="opening-name" title={`${opening.eco ?? ''} ${opening.name}`.trim()}>
             📖 {opening.name}
           </span>
@@ -528,19 +474,6 @@ export default function App({ player, onSwitchPlayer }: { player: string; onSwit
             {!!openings.repertoire?.due && <span className="count">{openings.repertoire.due}</span>}
           </button>
           <button
-            className={friendMode ? 'active' : ''}
-            onClick={() => switchMode('friend')}
-            aria-pressed={friendMode}
-            title={friend.myTurn && !friendMode ? 'Your move against your friend' : 'Play a friend'}
-          >
-            👥 Friend
-            {friend.myTurn && !friendMode ? (
-              <span className="count">!</span>
-            ) : (
-              !friend.view && !!friend.lobby?.challenges.length && <span className="count">{friend.lobby.challenges.length}</span>
-            )}
-          </button>
-          <button
             className="icon"
             onClick={() => {
               setSoundsOn(!sounds)
@@ -550,9 +483,6 @@ export default function App({ player, onSwitchPlayer }: { player: string; onSwit
             aria-pressed={sounds}
           >
             {sounds ? '🔊' : '🔇'}
-          </button>
-          <button className="player-button" onClick={onSwitchPlayer} title="Switch player">
-            👤 {player}
           </button>
         </nav>
       </header>
@@ -572,8 +502,6 @@ export default function App({ player, onSwitchPlayer }: { player: string; onSwit
                   : null
                 : savedMode
                   ? reviewEvaluation
-                  : friendMode
-                  ? (reviewEvaluation ?? friend.evaluation)
                   : phase === 'setup' || coach.gradesHidden
                   ? null
                   : (reviewEvaluation ?? evaluation)
@@ -642,12 +570,6 @@ export default function App({ player, onSwitchPlayer }: { player: string; onSwit
               })
             ) : (
               <SavedGames games={savedGames.games} onOpen={openSaved} onDelete={(id) => void savedGames.remove(id)} />
-            )
-          ) : friendMode ? (
-            review ? (
-              reviewPanel({ onClose: closeReview, actions: saveButton })
-            ) : (
-              <FriendPanel friend={friend} onReview={openReview} onFlip={() => setFlipped((f) => !f)} />
             )
           ) : settingUp ? (
             levels.length > 0 ? (

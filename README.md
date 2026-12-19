@@ -155,7 +155,7 @@ coach's voice reading comments aloud.)
 The files are in `frontend/public/sounds`, about 50 kB in all. They're fetched as the page loads and decoded
 when you first hear one, and played through the Web Audio API rather than `<audio>` elements, so a sound lands
 the moment its move does and two can overlap without cutting each other off (`frontend/src/sounds.ts`). The
-board plays them wherever a move lands — your game, a game against a friend, a puzzle — but not while you're
+board plays them wherever a move lands — your game or a puzzle — but not while you're
 stepping back through moves or pointing at one to preview it, which is the same rule the animation follows.
 
 Which sound a move gets: the end of the game speaks over everything, then a check, then what kind of move it
@@ -244,7 +244,7 @@ takes you back.
   starts that puzzle's schedule over.
 - **Doing one early:** any puzzle in the list can be done before it's due; it counts toward its schedule the
   same way. **Remove this puzzle** deletes one.
-- **Where they're kept:** `progress/players/<your name>/puzzles.json` in the project folder (git-ignored), so
+- **Where they're kept:** `progress/puzzles.json` in the project folder (git-ignored), so
   they last across games and browsers. Set `COACH_PROGRESS_DIR` to keep them somewhere else.
 
 ## Learn openings
@@ -272,7 +272,7 @@ takes you back.
   back later than last time (a day, then 3 days, a week, two weeks, …), and any mistake (asking to be shown a
   move counts as one) brings it back the next day. Practising one that isn't due doesn't change its schedule.
   Because the computer varies its replies, the reviews cover the different variations over time. Kept in
-  `progress/players/<your name>/repertoire.json` (git-ignored).
+  `progress/repertoire.json` (git-ignored).
 - **Playing it out:** **♟ Play from here** (on any position you're exploring) and **♟ Play on from here** (at
   the end of a practice run) start a game against the computer from that position, in Play, at your last
   game's level and in your usual mode, so you practise the middlegame the opening leads to. If a game is in
@@ -284,7 +284,7 @@ takes you back.
 next to Play and Puzzles). The list shows who each game was against, when, how it ended, the opening and both
 accuracies. **Open review** brings the whole review back (graph, key moments, Retry, stepping through the
 moves), and **Delete** removes a game after asking. Saved games are kept in
-`progress/players/<your name>/games.json` (git-ignored), next to the puzzles.
+`progress/games.json` (git-ignored), next to the puzzles.
 
 ## Run
 
@@ -295,73 +295,12 @@ moves), and **Delete** removes a game after asking. Saved games are kept in
 Then open http://localhost:5173. The backend listens on http://127.0.0.1:8000, and Vite forwards `/api` to it.
 On Windows, run `./dev.sh` from Git Bash.
 
-`dev.sh`, `share.sh` and `.claude/launch.json` all start the backend through `node backend.mjs`, which is the
+Both servers only listen on this computer (127.0.0.1 and localhost), so nobody else on your network or the
+internet can reach the coach.
+
+`dev.sh` and `.claude/launch.json` both start the backend through `node backend.mjs`, which is the
 one place that knows whether this machine's virtualenv keeps uvicorn in `bin/` or `Scripts/`. To start the two
 halves yourself: `node backend.mjs` and `npm --prefix frontend run dev`.
-
-## Playing with a friend
-
-```bash
-./share.sh
-```
-
-This builds the page, starts the backend if it isn't running (it serves the built page too, so everything
-is on port 8000), and puts it on the internet. With Tailscale it prints the same link every time (see
-"A link they can bookmark" below); without it, a free
-[Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/do-more-with-tunnels/trycloudflare/)
-gives a fresh `https://some-random-words.trycloudflare.com` to send your friend, no account needed.
-
-- **While it runs:** the link works while the coach's server and your computer are on. Ctrl+C stops sharing.
-  A quick tunnel's link changes every time you start it, so send the new one; a Tailscale link doesn't.
-- **Who's playing:** the first time anyone opens the coach, it asks for their name. Each name has its own
-  puzzles, saved games and repertoire, in `progress/players/<name>/`. **👤 Your name** at the top right
-  switches player. Names aren't passwords: typing someone's name opens their progress.
-- **Playing each other:** **👥 Friend** at the top right has the lobby. Post a challenge (your colour, a time
-  control, and **📊 Graded**, where you both see every move's grade and the eval bar, or **⚔ Unassisted**,
-  where neither of you sees anything until it's over), and it shows up in your friend's list with a **Join**
-  button. The server keeps the moves and the clocks, so each move shows up on the other screen straight away,
-  and a page that's reloaded picks the game up again. **½ Offer draw** stands until someone moves, and
-  **🏳 Resign** asks first. Afterwards you each get the game review (and can save it), and your mistakes
-  become your own puzzles. A **!** on 👥 Friend means it's your move there while you're elsewhere. Games
-  live in the server's memory, so restarting it ends them.
-- **↩ Take back:** asks your opponent to let you take your last move back; they see it and can accept or
-  decline, and moving instead withdraws it. Accepting puts the board back to just before that move (with
-  their reply to it, if they'd already answered), so it's your move again, and the clocks go back with it —
-  except the time you spent on the move, which stays spent. It's only on offer while the game is going: once
-  it's over, it's over.
-- **On a phone:** the page is one column there, with the board full width and the panel under it, so your
-  friend can play from the link on their phone.
-- **Needs** Tailscale, or `cloudflared` on your PATH or in `~/.local/bin` (from
-  [Cloudflare's releases](https://github.com/cloudflare/cloudflared/releases)) for the random-link fallback.
-  Your engine does the work for both of you, which is fine for a couple of players.
-
-## A link they can bookmark
-
-A quick tunnel's link is new every time, which is fine for one evening and a nuisance for a regular game.
-[Tailscale Funnel](https://tailscale.com/kb/1223/funnel) gives this computer a name of its own that never
-changes, free and without buying a domain. Once, here:
-
-```bash
-winget install Tailscale.Tailscale   # macOS: brew install --cask tailscale; Linux: tailscale.com/download
-tailscale up                         # opens a browser to sign in
-```
-
-`./share.sh` does the rest: it turns the funnel on for port 8000 and prints the link, something like
-`https://your-pc.tail1a2b.ts.net`. The first run prints a link to turn Funnel on for your tailnet and waits
-there until you've clicked it; after that it carries straight on, and later runs go through without asking.
-
-- **It stays on** across reboots. The funnel is a setting inside Tailscale, not something `share.sh` holds
-  open, so the link your friends bookmarked keeps working.
-- **They don't need Tailscale.** A funnel is public: any browser can open it. Only this computer signs in.
-- **The server still has to be running.** The link is live while `./share.sh` (or `node backend.mjs`) is;
-  without it your friends get a 502 from Tailscale rather than the coach. Note that `share.sh` holds the
-  server as a child process and stops it on the way out, so closing that terminal takes the coach down too.
-- **Starting it by itself (Windows).** A scheduled task named **Chess Coach** runs `node backend.mjs` twenty
-  seconds after you log in, so the link survives a reboot without anyone opening a terminal. It serves
-  whatever is already built in `frontend/dist`, so run `./share.sh` after changing the code. To take it off
-  the machine: `Unregister-ScheduledTask -TaskName "Chess Coach"` in PowerShell.
-- **To see or stop it:** `tailscale funnel status` shows what's being served, and
-  `tailscale funnel --https=443 off` takes it off the internet again.
 
 ## Tests
 
@@ -381,8 +320,6 @@ cd backend && .venv/bin/python -m pytest       # Windows: .venv/Scripts/python -
 - `tests/test_puzzles.py` checks the puzzle schedule (with a fake clock), repeats, and saving to disk.
 - `tests/test_games.py` checks saving, listing and deleting saved games.
 - `tests/test_repertoire.py` checks the opening repertoire's schedule (with a fake clock).
-- `tests/test_friends.py` checks games between two players: the lobby, turns, endings, draw offers,
-  take-backs and the clocks (with a fake clock).
 
 ## How moves are graded
 
@@ -431,7 +368,7 @@ Thresholds are constants at the top of `backend/app/grading.py`.
 backend/app/
   main.py      FastAPI routes: /api/levels, /api/config, /api/analyze, /api/grade, /api/bot-move,
                /api/hint, /api/puzzles..., /api/games..., /api/openings..., /api/repertoire...,
-               /api/friends..., /api/speech, and the built page
+               /api/speech
   engine.py    Two Stockfish processes (analysis + opponent), position cache, null-move threat search
   grading.py   win%, material counting, classification -> MoveGrade
   facts.py     Why a bad move is bad, and whether a threat is real, from the engine's lines
@@ -443,8 +380,6 @@ backend/app/
   puzzles.py   Puzzles from your mistakes, with spaced repetition
   games.py     Games saved from the review
   repertoire.py  Your opening repertoire, with spaced repetition
-  players.py   Each player's progress, kept apart by name
-  friends.py   Games between two players: the lobby, turns, clocks, take-backs and endings
   levels.py    Opponent strength presets
   config.py    Settings from env vars (COACH_ANALYSIS_DEPTH, COACH_ENGINE_THREADS, ...)
 backend/data/openings/  Lichess's openings list (a.tsv ... e.tsv: ECO code, name, moves)
@@ -461,12 +396,9 @@ frontend/src/
   sounds.ts             Which sound a move makes, and playing it through the Web Audio API
   voice.ts              Playing the coach's voice, with notation turned into words
   moveRefs.ts           Finding the moves a coach message mentions, so they can be shown on the board
-  player.ts             Who's playing (their name picks their progress on the server)
-  useFriendGame.ts      Playing a friend: the lobby, following the game, its clock and review
   components/           Board, EvalBar, GameClock, Captures, CoachPanel, GameReview, PuzzlePanel,
-                        SavedGames, OpeningsPanel, MoveList, MoveRefText, NewGame, WhoIsPlaying, FriendPanel
+                        SavedGames, OpeningsPanel, MoveList, MoveRefText, NewGame
 backend.mjs             Starts the backend with the venv's uvicorn, on any OS
-share.sh                Share the coach with a friend, through Tailscale or a Cloudflare quick tunnel
 ```
 
 The API is stateless. The client sends the whole move list (UCI, starting from the initial position) with every

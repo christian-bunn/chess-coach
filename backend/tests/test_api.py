@@ -7,9 +7,10 @@ from fastapi.testclient import TestClient
 from app.config import find_stockfish
 from app.grading import grade_move
 from app.levels import LEVELS
+from app.games import GameStore
 from app.main import app
-from app.friends import FriendGames
-from app.players import Players, player_id
+from app.puzzles import PuzzleStore
+from app.repertoire import RepertoireStore
 
 try:
     find_stockfish()
@@ -21,8 +22,15 @@ SCHOLARS_SETUP = ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6"]  # Black's las
 
 @pytest.fixture(scope="module")
 def client():
-    with TestClient(app, headers={"X-Player": "Tester"}) as c:
+    with TestClient(app) as c:
         yield c
+
+
+def fresh_progress(client, folder):
+    """Point the app's puzzles, saved games and repertoire at an empty `folder`."""
+    client.app.state.puzzles = PuzzleStore(folder / "puzzles.json")
+    client.app.state.games = GameStore(folder / "games.json")
+    client.app.state.repertoire = RepertoireStore(folder / "repertoire.json")
 
 
 def grade(client, moves):
@@ -169,7 +177,7 @@ def test_speech_returns_audio(client):
 
 
 def test_puzzles_from_mistakes(client, tmp_path):
-    client.app.state.players = Players(tmp_path)
+    fresh_progress(client, tmp_path)
     # A good move isn't saved; hanging the queen is.
     assert client.post("/api/puzzles", json={"moves": ["e2e4"]}).json() == {"saved": False, "id": None}
     saved = client.post("/api/puzzles", json={"moves": ["e2e4", "d7d5", "d1g4"]}).json()
@@ -199,7 +207,7 @@ def test_puzzles_from_mistakes(client, tmp_path):
 
 
 def test_saved_games(client, tmp_path):
-    client.app.state.players = Players(tmp_path)
+    fresh_progress(client, tmp_path)
     plies = [{"uci": "e2e4", "san": "e4", "grade": {"classification": "book"}}, {"uci": "e7e5", "san": "e5", "grade": None}]
     body = {"snapshot": {"plies": plies, "evals": [None] * 3, "userColor": "white", "result": None}, "color": "white",
             "opponent": "Casual (~1400)", "opening": "King's Pawn Game"}
@@ -236,7 +244,7 @@ def test_openings(client):
 
 
 def test_repertoire(client, tmp_path):
-    client.app.state.players = Players(tmp_path)
+    fresh_progress(client, tmp_path)
     body = {"name": "Italian Game", "eco": "C50", "moves": ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4"], "side": "white"}
     entry = client.post("/api/repertoire", json=body).json()
     listed = client.get("/api/repertoire").json()
@@ -247,60 +255,3 @@ def test_repertoire(client, tmp_path):
     assert client.post("/api/repertoire", json={**body, "moves": ["e2e5"]}).status_code == 400
     assert client.delete(f"/api/repertoire/{entry['id']}").json() == {"removed": True}
     assert client.post(f"/api/repertoire/{entry['id']}/review", json={"mistakes": 0}).status_code == 404
-
-
-def test_each_player_has_their_own_progress(client, tmp_path):
-    client.app.state.players = Players(tmp_path)
-    saved = client.post("/api/puzzles", json={"moves": ["e2e4", "d7d5", "d1g4"]}).json()
-    assert saved["saved"]
-    assert (tmp_path / "players" / "tester" / "puzzles.json").is_file()
-    friend = {"X-Player": "Sam"}
-    assert client.get("/api/puzzles", headers=friend).json()["total"] == 0
-    assert client.get(f"/api/puzzles/{saved['id']}", headers=friend).status_code == 404
-    assert client.get("/api/puzzles", headers={"X-Player": "  TESTER "}).json()["total"] == 1  # same name
-    assert client.get("/api/puzzles", headers={"X-Player": "Jos%C3%A9"}).json()["total"] == 0  # sent URL-encoded
-    assert not (tmp_path / "players" / "josé").exists()  # reading doesn't make a folder
-    # Without a name, there's no progress to use.
-    assert client.get("/api/puzzles", headers={"X-Player": ""}).status_code == 400
-    assert client.get("/api/games", headers={"X-Player": "?!"}).status_code == 400
-
-
-def test_player_ids():
-    assert player_id("Christian Bunn") == "christian-bunn"
-    assert player_id("  Sam ") == "sam"
-    assert player_id("José") == "josé"
-    assert player_id("../../etc") == "etc"
-    assert player_id("x" * 50) == "x" * 32
-    assert player_id("") is None and player_id("!!") is None
-
-
-def test_a_game_between_friends(client, tmp_path):
-    client.app.state.players = Players(tmp_path)
-    client.app.state.friends = FriendGames()
-    ann, bob = {"X-Player": "Ann"}, {"X-Player": "Bob"}
-    posted = client.post("/api/friends/challenges", json={"color": "white", "time_control": "5", "help": "graded"}, headers=ann)
-    assert posted.status_code == 200, posted.text
-    gid = posted.json()["id"]
-    assert [c["name"] for c in client.get("/api/friends", headers=bob).json()["challenges"]] == ["Ann"]
-    joined = client.post(f"/api/friends/games/{gid}/join", headers=bob).json()
-    assert joined["you"] == "black" and joined["names"] == {"white": "Ann", "black": "Bob"}
-    assert joined["clock"]["running"] == "white"
-
-    move = lambda who, uci: client.post(f"/api/friends/games/{gid}/move", json={"uci": uci}, headers=who)
-    assert move(ann, "e2e4").json()["sans"] == ["e4"]
-    assert move(ann, "d2d4").status_code == 409  # Bob's turn
-    move(bob, "d7d5")
-    view = move(ann, "d1g4").json()  # hangs the queen
-    # Follow the game, as the page does, until every move is graded.
-    for _ in range(20):
-        if all(view["grades"]):
-            break
-        view = client.get(f"/api/friends/games/{gid}", params={"after": view["version"]}, headers=bob).json()
-    assert [g["classification"] for g in view["grades"]] == ["book", "book", "blunder"]
-    # The blunder is Ann's puzzle, not Bob's.
-    assert client.get("/api/puzzles", headers=ann).json()["total"] == 1
-    assert client.get("/api/puzzles", headers=bob).json()["total"] == 0
-
-    assert client.get(f"/api/friends/games/{gid}", headers={"X-Player": "Cat"}).status_code == 403
-    over = client.post(f"/api/friends/games/{gid}/resign", headers=bob).json()
-    assert over["status"] == "over" and over["result"] == {"reason": "resigned", "winner": "white"}

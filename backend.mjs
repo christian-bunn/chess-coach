@@ -2,7 +2,7 @@
 // Start the backend on http://127.0.0.1:8000 with the venv's uvicorn.
 //
 // This is the one place that knows where a virtualenv keeps its programs: Scripts/ on Windows,
-// bin/ everywhere else. dev.sh, share.sh and .claude/launch.json all come through here, so the
+// bin/ everywhere else. dev.sh and .claude/launch.json both come through here, so the
 // same command works on Linux, macOS and Windows. Extra arguments are passed on to uvicorn
 // (`node backend.mjs --reload`, say).
 import { spawn } from 'node:child_process'
