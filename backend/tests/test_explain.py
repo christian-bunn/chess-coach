@@ -73,7 +73,9 @@ QA4_LINE = ["e4", "e5", "Nf3", "Nc6", "c3", "d5", "Qa4", "Qd6", "d3", "Bd7", "ex
 def test_uncovers_an_attack():
     # The knight isn't out of the attack on d4 (c3 hits it there): what matters is the bishop now hitting a4.
     board = position(*QA4_LINE)
-    assert explain(board, "Nd4") == "Uncovers an attack on the queen on a4 by the bishop on d7."
+    assert explain(board, "Nd4") == (
+        "Uncovers an attack on the queen on a4 by the bishop on d7. Challenges the knight on f3."
+    )
 
 
 def test_saves_one_piece_and_defends_another():
@@ -109,6 +111,10 @@ def test_moves_the_attacked_piece_away():
 def test_wins_back_a_pawn():
     board = position(*MAIN_LINE[:10])
     assert explain(board, "Nxe5").startswith("Takes the pawn on e5, winning back material.")
+
+
+def test_challenges_a_piece_of_the_same_kind():
+    assert explain(position(*MAIN_LINE[:11]), "Ng6") == "Challenges the knight on e5."
 
 
 def test_trades_and_takes_back():

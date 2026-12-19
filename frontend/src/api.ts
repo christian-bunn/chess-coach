@@ -234,6 +234,8 @@ export interface CourseLine {
   traps: number[]
   /** Why each move is played, from the board and the engine's threat searches ("" where there's nothing). */
   notes: string[]
+  /** A written note on the plan behind each move ("" for most moves). */
+  ideas: string[]
   /** Null while the line is new. */
   progress: LineProgress | null
 }
@@ -243,6 +245,8 @@ export interface Course {
   name: string
   side: 'white' | 'black'
   chapters: string[]
+  /** Each chapter's introduction ("" if it has none). */
+  intros: string[]
   lines: CourseLine[]
   summary: CourseSummary
 }

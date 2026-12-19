@@ -8,7 +8,8 @@ SMALL = """[Event "Main"]
 [Course "Test Course"]
 [Side "white"]
 
-1. e4 e5 2. Nf3 Nc6 (2... d6 3. d4) (2... Qf6? 3. Nc3) 3. c3 { Takes control of d4. } *
+{ The main chapter. }
+1. e4 e5 2. Nf3 Nc6 (2... d6 3. d4) (2... Qf6? 3. Nc3) 3. c3 { The Ponziani. } { Takes control of d4. } *
 
 [Event "Second"]
 [Course "Test Course"]
@@ -35,7 +36,10 @@ def test_lines_chapters_and_traps(tmp_path):
     ]
     assert [line.chapter for line in c.lines] == [0, 0, 0, 1]
     assert c.lines[2].traps == (3,) and c.lines[0].traps == ()  # 2...Qf6? is the mistake
+    # A move's last comment is the engine's note; any before it are written notes on the plan.
     assert c.lines[0].notes == ("", "", "", "", "Takes control of d4.") and len(c.lines[1].notes) == 5
+    assert c.lines[0].ideas == ("", "", "", "", "The Ponziani.") and c.lines[1].ideas[4] == ""
+    assert c.intros == ("The main chapter.", "")
     assert c.lines[0].id == line_id(("e2e4", "e7e5", "g1f3", "b8c6", "c2c3"))
     assert c.line(c.lines[1].id) is c.lines[1] and c.line("nope") is None
     assert problems(c) == []

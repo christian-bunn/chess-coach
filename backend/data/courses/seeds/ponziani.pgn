@@ -4,6 +4,7 @@
 [ExpandTo "7"]
 [EndAt "13"]
 
+{ The main line. Black attacks e4 at once with 3...Nf6, and White answers 4.d4, letting the pawn go. After 4...Nxe4 White doesn't defend: 5.d5 chases the knight on c6 away from e5, and White wins the pawn back with Nxe5, with the queen and the minor pieces quick to join in. }
 1. e4 e5 2. Nf3 Nc6 3. c3 Nf6 4. d4 Nxe4 5. d5 Ne7 (5... Nb8 6. Bd3 Nc5 (6... Nf6 7. Nxe5)) (5... Bc5 6. dxc6 Bxf2+ 7. Ke2 bxc6 8. Qa4) 6. Nxe5 Ng6 (6... Nf6) (6... d6) *
 
 [Event "Jaenisch Counterattack: 3...Nf6 4.d4 exd4"]
@@ -12,6 +13,7 @@
 [ExpandTo "7"]
 [EndAt "12"]
 
+{ Black takes in the centre instead of on e4. White doesn't recapture straight away: 5.e5 first drives the knight from f6, and then, after 5...Nd5 or 5...Ng4, cxd4 builds the pawn centre on d4 and e5 that the Ponziani is aiming for. }
 1. e4 e5 2. Nf3 Nc6 3. c3 Nf6 4. d4 exd4 5. e5 Nd5 (5... Ne4) (5... Ng4) *
 
 [Event "Jaenisch Counterattack: 3...Nf6 4.d4, other 4th moves"]
@@ -20,6 +22,7 @@
 [ExpandTo "6"]
 [EndAt "11"]
 
+{ Less common answers to 4.d4. Against 4...d6, White closes the centre with 5.d5 and plays for space; against 4...d5, 5.Bb5 pins the knight on c6; against 4...Be7, 5.d5 chases the knight from e5's defence. 4...Nxd4 is just a mistake. }
 1. e4 e5 2. Nf3 Nc6 3. c3 Nf6 4. d4 d6 (4... d5) (4... Nxd4) (4... Be7) *
 
 [Event "3...d5 4.Qa4"]
@@ -28,6 +31,7 @@
 [ExpandTo "7"]
 [EndAt "12"]
 
+{ Black's most direct answer: 3...d5 strikes at e4 before White can play d4. 4.Qa4 pins the knight on c6, which leaves e5 without a working defender, so Nxe5 becomes a threat. Black has to deal with that first: ...f6 or ...Qd6 hold e5, ...Bd7 unpins, and ...Nf6 or ...dxe4 counterattack. }
 1. e4 e5 2. Nf3 Nc6 3. c3 d5 4. Qa4 f6 (4... Nf6 5. Nxe5 Bd6 6. Nxc6 bxc6 7. d3) (4... Bd7 5. exd5 Nd4 6. Qd1 Nxf3+ 7. Qxf3) (4... dxe4 5. Nxe5) (4... Qd6) (4... Nge7) 5. Bb5 Nge7 6. exd5 Qxd5 7. d4 *
 
 [Event "3...f5 (Ponziani Countergambit)"]
@@ -36,6 +40,7 @@
 [ExpandTo "6"]
 [EndAt "11"]
 
+{ The Ponziani Countergambit. Black hits e4 with the f-pawn and plays for the attack, but it costs Black's king its cover, especially on the e8-h5 diagonal. White answers in the centre with 4.d4, and Qh5+ is often in the air. }
 1. e4 e5 2. Nf3 Nc6 3. c3 f5 4. d4 fxe4 (4... d6) (4... exd4) *
 
 [Event "3...d6"]
@@ -44,6 +49,7 @@
 [ExpandTo "6"]
 [EndAt "11"]
 
+{ A solid, Philidor-style setup: Black holds e5 with a pawn and keeps the position closed. White takes the centre with 4.d4, as 3.c3 prepared, and against ...Nf6 closes it with d5 to play for space. }
 1. e4 e5 2. Nf3 Nc6 3. c3 d6 4. d4 *
 
 [Event "3...Nge7 (Reti Variation)"]
@@ -52,6 +58,7 @@
 [ExpandTo "6"]
 [EndAt "11"]
 
+{ The Reti Variation. The knight on e7 can support ...d5 or go to g6, but it shuts in the bishop on f8 and leaves e5 with one defender. White builds the centre with 4.d4. }
 1. e4 e5 2. Nf3 Nc6 3. c3 Nge7 4. d4 *
 
 [Event "3...Be7 (Romanishin Variation)"]
@@ -60,6 +67,7 @@
 [ExpandTo "6"]
 [EndAt "11"]
 
+{ The Romanishin Variation: a quiet, flexible move that prepares ...Nf6 and ...d6. White takes the centre with 4.d4; against ...d6 the plan is d5, Bd3 and c4, and against ...d5 White hits back at once with Nxe5. }
 1. e4 e5 2. Nf3 Nc6 3. c3 Be7 4. d4 *
 
 [Event "3...Bc5"]
@@ -68,6 +76,7 @@
 [ExpandTo "6"]
 [EndAt "11"]
 
+{ 3...Bc5 looks natural but runs straight into the move 3.c3 prepared: 4.d4 attacks the bishop and builds the centre in one go. After ...exd4 cxd4 White has the ideal pawn centre on d4 and e4. }
 1. e4 e5 2. Nf3 Nc6 3. c3 Bc5 4. d4 *
 
 [Event "Rare 3rd moves"]
@@ -76,4 +85,5 @@
 [ExpandTo "5"]
 [EndAt "9"]
 
+{ Against slow or odd third moves (3...g6, 3...a6, 3...Qf6, 3...Qe7, 3...h6) White simply takes the centre with 4.d4, the move 3.c3 was preparing, and develops quickly. }
 1. e4 e5 2. Nf3 Nc6 3. c3 g6 (3... a6 4. d4) (3... Qf6 4. d4) (3... Qe7 4. d4) (3... h6 4. d4) 4. d4 *

@@ -293,8 +293,13 @@ Black answers 3.c3, from the main lines (3...Nf6 4.d4 and 3...d5 4.Qa4) to the r
   queen on a4 by the bishop on d7", "Threatens Nxe5, winning the pawn on e5". While learning, you see why
   before you play your move; from memory, only once you've played it (or asked to be shown it). At the end of a
   line the whole line is there, move by move. Like the coach's comments, these come from the board and the
-  engine (`backend/app/explain.py`): what the move takes, attacks, uncovers, pins, develops or controls, and
-  what each side threatens according to Stockfish's threat search.
+  engine (`backend/app/explain.py`): what the move takes, attacks, challenges, uncovers, pins, develops or
+  controls, and what each side threatens according to Stockfish's threat search.
+- **The plan:** each chapter starts with an introduction to its ideas, and the key moves (63 of them) also have
+  a written note on the plan behind them, shown before the engine's explanation: why 3.c3 prepares d4, why
+  5.d5 chases the knight on c6 before White wins e5 back, what 4.Qa4's pin is for. Unlike everything else the
+  coach says, these are written by hand (with Claude), so they're the one place where the words aren't the
+  engine's. They're checked against the course's moves, though: a note goes only on a move the engine passed.
 - **Reviewing:** after that, each line comes back on its own schedule, like the puzzles: a day after a clean
   run, then 3 days, a week, two weeks, …, and a run with a mistake brings it back the next day. **▶ Review due
   lines** goes through the ones that are due, the most overdue first (the number on **🎓 Course** is how many).
@@ -323,7 +328,11 @@ win chance. Where the seed has no move for you, it puts in the engine's best. Bl
 as they are; past them, up to each chapter's `ExpandTo` move, it adds Black's strong replies (within 6% of
 Black's best, two at most), and after that Black's best. It ends each line after your move at
 the chapter's `EndAt` move, or sooner once you're clearly winning. Black's mistakes get `?` and `??`, and every
-move gets its explanation as a PGN comment (after any comment the seed gives it, so you can add your own). With
+move gets its explanation as a PGN comment, always the last one on the move. The written plan notes are in
+`backend/data/courses/seeds/ponziani.notes.txt`, one per line (`1.e4 e5 2.Nf3 Nc6 3.c3 :: The Ponziani...`):
+each goes on its move wherever that position comes up, before the engine's comment, and the script warns about
+a note whose moves aren't in the course. A comment on a move in the seed works the same way, and a comment
+before a chapter's first move is that chapter's introduction. With
 `--cache`, growing the course again after editing the seed only analyses the new positions. A course for another
 opening, or for Black (`[Side "black"]`), is a seed of its own; every `.pgn` in `backend/data/courses/` shows up.
 

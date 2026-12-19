@@ -4,7 +4,8 @@ A course is a PGN file in data/courses/ (grown from a hand-written seed by tools
 chapter, whose headers name the course (Course) and the side the student plays (Side). Every path from the start
 to the end of a variation is a line. At each of the student's turns a course has exactly one move, the
 repertoire move, while the opponent can have many replies. Opponent moves marked ? or ?? are mistakes the line
-shows how to punish, and each move's comment says why it's played (see app/explain.py).
+shows how to punish. A move's last comment says why it's played, from the engine (see app/explain.py); any
+comments before it are written notes on the plan. A comment before a chapter's first move introduces it.
 
 A line starts out new. Once it has been learned (played through with the moves shown) it's due straight away,
 to be played from memory; after that, each run of a due line is a review, scheduled like the puzzles: a clean
@@ -43,7 +44,8 @@ class CourseLine:
     moves: tuple[str, ...]  # UCI, from the start
     sans: tuple[str, ...]
     traps: tuple[int, ...]  # indexes of the opponent's moves that are mistakes (marked ? or ??)
-    notes: tuple[str, ...] = ()  # why each move is played (its PGN comment), "" where there's none
+    notes: tuple[str, ...] = ()  # why each move is played, from the engine (its last PGN comment); "" if none
+    ideas: tuple[str, ...] = ()  # a written note on the plan behind each move (any comments before that); "" if none
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,7 @@ class Course:
     side: str  # the side the student plays: "white" or "black"
     chapters: tuple[str, ...]
     lines: tuple[CourseLine, ...]
+    intros: tuple[str, ...] = ()  # each chapter's introduction (the comment before its first move); "" if none
 
     @property
     def color(self) -> chess.Color:
@@ -66,25 +69,30 @@ def line_id(moves: tuple[str, ...]) -> str:
     return hashlib.sha1(" ".join(moves).encode()).hexdigest()[:12]
 
 
+def _clean(texts: list[str]) -> str:
+    return " ".join(" ".join(texts).split())
+
+
 def _paths(node: chess.pgn.GameNode, board: chess.Board, moves: list[str], sans: list[str], traps: list[int],
-           notes: list[str]):
-    """Every path from `node` to the end of a variation: (moves, sans, traps, notes)."""
+           notes: list[str], ideas: list[str]):
+    """Every path from `node` to the end of a variation: (moves, sans, traps, notes, ideas)."""
     if not node.variations:
-        yield tuple(moves), tuple(sans), tuple(traps), tuple(notes)
+        yield tuple(moves), tuple(sans), tuple(traps), tuple(notes), tuple(ideas)
         return
     for child in node.variations:
         index = len(moves)
         sans.append(board.san(child.move))
         moves.append(child.move.uci())
-        notes.append(" ".join(" ".join(child.comments).split()))
+        # The engine's explanation is the last comment; any before it are written notes.
+        notes.append(_clean(child.comments[-1:]))
+        ideas.append(_clean(child.comments[:-1]))
         if child.nags & TRAP_NAGS:
             traps.append(index)
         board.push(child.move)
-        yield from _paths(child, board, moves, sans, traps, notes)
+        yield from _paths(child, board, moves, sans, traps, notes, ideas)
         board.pop()
-        moves.pop()
-        sans.pop()
-        notes.pop()
+        for stack in (moves, sans, notes, ideas):
+            stack.pop()
         if traps and traps[-1] == index:
             traps.pop()
 
@@ -92,6 +100,7 @@ def _paths(node: chess.pgn.GameNode, board: chess.Board, moves: list[str], sans:
 def parse(path: Path) -> Course:
     """Read a course from its PGN file."""
     chapters: list[str] = []
+    intros: list[str] = []
     lines: list[CourseLine] = []
     name, side = path.stem, "white"
     with path.open(encoding="utf-8") as file:
@@ -102,12 +111,13 @@ def parse(path: Path) -> Course:
                 name = game.headers.get("Course", name)
                 side = game.headers.get("Side", side)
             chapters.append(game.headers.get("Event", f"Chapter {len(chapters) + 1}"))
-            for moves, sans, traps, notes in _paths(game, game.board(), [], [], [], []):
-                lines.append(CourseLine(line_id(moves), len(chapters) - 1, moves, sans, traps, notes))
+            intros.append(_clean(game.comments))
+            for moves, sans, traps, notes, ideas in _paths(game, game.board(), [], [], [], [], []):
+                lines.append(CourseLine(line_id(moves), len(chapters) - 1, moves, sans, traps, notes, ideas))
     # A line that's the start of a longer one is learned along with it.
     keys = {" ".join(line.moves) for line in lines}
     lines = [line for line in lines if not any(k.startswith(" ".join(line.moves) + " ") for k in keys)]
-    return Course(path.stem, name, side, tuple(chapters), tuple(lines))
+    return Course(path.stem, name, side, tuple(chapters), tuple(lines), tuple(intros))
 
 
 def problems(course: Course) -> list[str]:

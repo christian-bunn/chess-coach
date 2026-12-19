@@ -105,7 +105,7 @@ function Overview({ courses }: { courses: Courses }) {
     () =>
       course?.chapters.map((name, i) => {
         const lines = course.lines.filter((l) => l.chapter === i)
-        return { name, lines, shared: sharedLength(lines) }
+        return { name, intro: course.intros?.[i] ?? '', lines, shared: sharedLength(lines) }
       }) ?? [],
     [course],
   )
@@ -151,6 +151,7 @@ function Overview({ courses }: { courses: Courses }) {
                   · {learned}/{ch.lines.length} learned{due > 0 && <strong className="due-now"> · {due} due</strong>}
                 </span>
               </summary>
+              {ch.intro && <p className="course-intro">{ch.intro}</p>}
               <ol className="opening-list">
                 {ch.lines.map((l) => (
                   <li key={l.id}>
@@ -196,14 +197,24 @@ function Run({ courses, onPlayFrom }: CoursePanelProps) {
   const newOne = done && !following ? nextNew() : null
   const grade = drill.wrong?.grade
   const notes = line.notes ?? []
+  const ideas = line.ideas ?? []
+  const intro = course.intros?.[line.chapter] ?? ''
+  const hasNote = (i: number) => !!(notes[i] || ideas[i])
   const mine = (i: number) => (i % 2 === 0) === (course.side === 'white')
   // Why the last two moves were played (yours and the reply), newest last.
-  const recent = [at - 2, at - 1].filter((i) => i >= 0 && notes[i])
+  const recent = [at - 2, at - 1].filter((i) => i >= 0 && hasNote(i))
   // Why the move to play now is played: while learning it, or once you've asked to be shown it.
-  const whyNext = yourTurn && (mode === 'learn' || drill.shown) ? notes[at] : null
+  const showWhy = yourTurn && (mode === 'learn' || drill.shown) && hasNote(at)
+  // The plan in words (written for the course), then what the engine sees on the board.
+  const explanation = (i: number) => (
+    <>
+      {ideas[i] && <span>{ideas[i]} </span>}
+      {notes[i] && <span className={ideas[i] ? 'muted' : ''}>{notes[i]}</span>}
+    </>
+  )
   const noteItem = (i: number) => (
     <li key={i} className={mine(i) ? 'mine' : ''}>
-      <strong>{moveLabel(i, line.sans[i])}</strong> {notes[i]}
+      <strong>{moveLabel(i, line.sans[i])}</strong> {explanation(i)}
     </li>
   )
 
@@ -223,6 +234,8 @@ function Run({ courses, onPlayFrom }: CoursePanelProps) {
       <p>
         <strong>{mode === 'learn' ? 'Learning a new line' : 'From memory'}</strong> · {chapter}
       </p>
+      {/* The chapter's idea, while a new line is getting going. */}
+      {mode === 'learn' && intro && at <= 8 && <p className="course-intro">{intro}</p>}
       <p>{text}</p>
       {trap && !done && (
         <p className="muted">
@@ -256,17 +269,18 @@ function Run({ courses, onPlayFrom }: CoursePanelProps) {
         </p>
       )}
       {!done && recent.length > 0 && <ol className="course-notes">{recent.map(noteItem)}</ol>}
-      {whyNext && (
+      {showWhy && (
         <p className="course-why">
-          <strong>Why {moveLabel(at, next)}?</strong> {whyNext}
+          <strong>Why {moveLabel(at, next)}?</strong> {explanation(at)}
         </p>
       )}
       {at > 0 && !done && <p className="muted opening-played">{numbered(line.sans.slice(0, at))}</p>}
       {done && (
         <details open className="course-line-notes">
           <summary>The line, move by move</summary>
+          {intro && <p className="course-intro">{intro}</p>}
           {/* From 3.c3 on: the first moves are the same in every line. */}
-          <ol className="course-notes">{line.sans.map((_, i) => (i >= 4 && notes[i] ? noteItem(i) : null))}</ol>
+          <ol className="course-notes">{line.sans.map((_, i) => (i >= 4 && hasNote(i) ? noteItem(i) : null))}</ol>
         </details>
       )}
       <div className="moment-actions">

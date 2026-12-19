@@ -16,7 +16,9 @@ EndAt (the student's last move number). This script copies the seed and grows ev
   position, a move nearly as good (within TOLERANCE) that doesn't is preferred.
 - An opponent move that gives away MISTAKE win% or more is marked ? (?? from BLUNDER): those are the traps.
 - Every move, both sides', gets a comment saying why it's played (app/explain.py), from the board and the
-  engine's threat searches before and after it. A comment the seed gives a move comes first.
+  engine's threat searches before and after it. That's always its last comment. A written note on the move (from
+  the seed's own comments, or the notes file: 'moves :: note' lines) comes before it, wherever that move is
+  played from that position. A comment before a chapter's first move is the chapter's introduction.
 
 Usage, from backend/:
     .venv/bin/python tools/grow_course.py data/courses/seeds/ponziani.pgn data/courses/ponziani.pgn
@@ -198,17 +200,60 @@ class Grower:
             self.grow(child, expand_to, end_at)
 
 
-def explain(analyser: Analyser, node: chess.pgn.GameNode) -> None:
-    """Write why each move after `node` is played (app/explain.py) as its comment, after any comment the seed
-    gave it."""
+NoteKey = tuple[str, str]  # (the position before the move, as EPD; the move, UCI)
+
+
+def read_notes(path: Path) -> dict[NoteKey, str]:
+    """Written notes, one per line: the moves from the start, then '::', then the note on the last move.
+    Blank lines and lines starting with # are skipped."""
+    notes: dict[NoteKey, str] = {}
+    for number, text in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        text = text.strip()
+        if not text or text.startswith("#"):
+            continue
+        moves, sep, note = text.partition("::")
+        if not sep or not note.strip():
+            raise SystemExit(f"{path.name}:{number}: expected 'moves :: note'")
+        board = chess.Board()
+        # Move numbers ("3.", "3...") are optional and skipped.
+        sans = [t for t in moves.replace(".", ". ").split() if t.strip(".") and not t.strip(".").isdigit()]
+        try:
+            for san in sans[:-1]:
+                board.push_san(san)
+            last = board.parse_san(sans[-1])
+        except (ValueError, IndexError) as e:
+            raise SystemExit(f"{path.name}:{number}: {e}")
+        notes[(board.epd(), last.uci())] = " ".join(note.split())
+    return notes
+
+
+def take_seed_notes(node: chess.pgn.GameNode, notes: dict[NoteKey, str]) -> None:
+    """Move the comments on the seed's moves into `notes` (so they go wherever the same move is played), and
+    clear them: the explanation step writes every move's comments afresh."""
+    board = node.board()
+    for child in node.variations:
+        if child.comments:
+            notes[(board.epd(), child.move.uci())] = " ".join(" ".join(child.comments).split())
+            child.comments = []
+        take_seed_notes(child, notes)
+
+
+def explain(analyser: Analyser, node: chess.pgn.GameNode, notes: dict[NoteKey, str], used: set[NoteKey]) -> None:
+    """Give each move after `node` its comments: the written note for it, if there is one, then why it's played
+    (app/explain.py). The engine's explanation is always the last comment."""
     board = node.board()
     before = analyser.threat(board)
     for child in node.variations:
         after = board.copy()
         after.push(child.move)
         reason = why(board, child.move, before, analyser.threat(after))
-        child.comments = [" ".join([*child.comments, reason]).strip()]
-        explain(analyser, child)
+        key = (board.epd(), child.move.uci())
+        if key in notes:
+            used.add(key)
+            child.comments = [notes[key], reason]
+        else:
+            child.comments = [reason]
+        explain(analyser, child, notes, used)
 
 
 def leaves(node: chess.pgn.GameNode) -> int:
@@ -222,6 +267,8 @@ def main() -> None:
     parser.add_argument("--depth", type=int, default=20)
     parser.add_argument("--seconds", type=float, default=0.8, help="time cap per position")
     parser.add_argument("--cache", type=Path, default=None, help="JSON file to keep engine results in")
+    parser.add_argument("--notes", type=Path, default=None,
+                        help="written notes ('moves :: note' lines); by default the seed's .notes.txt, if there is one")
     args = parser.parse_args()
 
     games = []
@@ -230,6 +277,11 @@ def main() -> None:
             if game.errors:
                 raise SystemExit(f"{game.headers.get('Event')}: {game.errors}")
             games.append(game)
+    notes_path = args.notes or args.seed.with_suffix(".notes.txt")
+    notes = read_notes(notes_path) if notes_path.is_file() else {}
+    for game in games:
+        take_seed_notes(game, notes)
+    used: set[NoteKey] = set()
 
     analyser = Analyser(args.cache, args.depth, args.seconds)
     total = 0
@@ -239,7 +291,7 @@ def main() -> None:
             student = chess.WHITE if game.headers.get("Side", "white") == "white" else chess.BLACK
             grower = Grower(analyser, student, chapter)
             grower.grow(game, int(game.headers.get("ExpandTo", 0)), int(game.headers["EndAt"]))
-            explain(analyser, game)
+            explain(analyser, game, notes, used)
             n = leaves(game)
             total += n
             wins = grower.leaf_wins
@@ -254,7 +306,9 @@ def main() -> None:
     with args.out.open("w", encoding="utf-8") as file:
         for game in games:
             print(game, file=file, end="\n\n")
-    print(f"{total} lines in {len(games)} chapters -> {args.out}")
+    print(f"{total} lines in {len(games)} chapters, {len(used)} written notes -> {args.out}")
+    for key in notes.keys() - used:
+        print(f"  ! a written note matches no move in the course: {notes[key][:60]}...")
 
 
 if __name__ == "__main__":

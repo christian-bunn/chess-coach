@@ -558,9 +558,11 @@ async def get_course(cid: str, request: Request) -> dict:
         "name": c.name,
         "side": c.side,
         "chapters": list(c.chapters),
+        "intros": list(c.intros),
         "lines": [
             {"id": line.id, "chapter": line.chapter, "moves": list(line.moves), "sans": list(line.sans),
-             "traps": list(line.traps), "notes": list(line.notes), "progress": progress.lines.get(line.id)}
+             "traps": list(line.traps), "notes": list(line.notes), "ideas": list(line.ideas),
+             "progress": progress.lines.get(line.id)}
             for line in c.lines
         ],
         "summary": progress.summary(c),

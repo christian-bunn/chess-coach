@@ -113,6 +113,17 @@ def _attacks(board: chess.Board, move: chess.Move, after: chess.Board) -> list[t
     return sorted(found, key=lambda f: -PIECE_VALUES[after.piece_type_at(f[0])])
 
 
+def _challenges(move: chess.Move, after: chess.Board) -> str | None:
+    """'Challenges the knight on e5': the piece that moved and an opponent piece of the same kind now attack
+    each other, so one of them can be traded for the other."""
+    piece = after.piece_type_at(move.to_square)
+    them = not after.piece_at(move.to_square).color
+    for square in after.attackers(them, move.to_square):
+        if after.piece_type_at(square) == piece and square in after.attacks(move.to_square):
+            return f"Challenges the {PIECE_NAMES[piece]} on {chess.square_name(square)}."
+    return None
+
+
 def _discovers(board: chess.Board, move: chess.Move, after: chess.Board) -> str | None:
     """'Uncovers an attack on the queen on a4 by the bishop on d7': moving out of the way lets another piece
     attack something it could win (worth more than it, or undefended)."""
@@ -265,6 +276,8 @@ def why(board: chess.Board, move: chess.Move, threat_before: Line | None, threat
     attacked = [name for _, name in _attacks(board, move, after) if not (threat and name in threat)]
     if attacked:
         found.append(f"Attacks the {' and the '.join(attacked[:2])}.")
+    elif not capture and piece != chess.PAWN and (challenge := _challenges(move, after)):
+        found.append(challenge)
     # A quiet threat ("Prepares ...") matters less than a piece attacked outright.
     if threat and not (attacked and threat.startswith("Prepares")):
         found.append(threat)
