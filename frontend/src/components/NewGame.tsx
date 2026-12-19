@@ -3,7 +3,7 @@ import type { Level } from '../api'
 import { TIME_CONTROLS, UNTIMED } from '../clock'
 import type { Assistance, Side } from '../useCoachGame'
 
-const MODES: { id: Assistance; label: string; about: string }[] = [
+export const MODES: { id: Assistance; label: string; about: string }[] = [
   { id: 'coached', label: '🎓 Coached', about: 'Grades, comments, hints, retries and take-backs as you play.' },
   {
     id: 'graded',

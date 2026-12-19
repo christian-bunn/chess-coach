@@ -8,12 +8,9 @@ type Openings = ReturnType<typeof useOpenings>
 
 interface OpeningsPanelProps {
   openings: Openings
-  /** Start a game against the computer from the position after `moves`, playing `side`. */
+  /** Play a game against the computer from the position after `moves`, playing `side` (after choosing the
+   * opponent). */
   onPlayFrom: (moves: string[], side: OpeningSide, name: string) => void
-  /** A game is in progress, so playing from here waits for a yes. */
-  confirmingPlay: boolean
-  onConfirmPlay: () => void
-  onCancelPlay: () => void
 }
 
 const SIDE_NAMES: Record<OpeningSide, string> = { white: 'White', black: 'Black' }
@@ -23,7 +20,7 @@ const isDue = (entry: RepertoireEntry) => new Date(entry.due).getTime() <= Date.
 
 /** The Openings page: pick an opening, explore its book moves, practise it from memory, keep a repertoire. */
 export function OpeningsPanel(props: OpeningsPanelProps) {
-  const { openings, confirmingPlay, onConfirmPlay, onCancelPlay } = props
+  const { openings } = props
   const { line } = openings
   return (
     <section className="puzzles" aria-label="Learn openings">
@@ -31,17 +28,6 @@ export function OpeningsPanel(props: OpeningsPanelProps) {
         <h2>{line ? line.name : 'Learn openings'}</h2>
         {line && <button onClick={openings.close}>← All openings</button>}
       </div>
-      {confirmingPlay && (
-        <div className="practice wrong">
-          <p>Your game in progress will be replaced. Play from here anyway?</p>
-          <div className="moment-actions">
-            <button className="primary" onClick={onConfirmPlay}>
-              Yes, play from here
-            </button>
-            <button onClick={onCancelPlay}>Keep my game</button>
-          </div>
-        </div>
-      )}
       {line ? (
         <>
           <p className="muted puzzle-summary">

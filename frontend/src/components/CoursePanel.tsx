@@ -10,12 +10,9 @@ type Courses = ReturnType<typeof useCourses>
 
 interface CoursePanelProps {
   courses: Courses
-  /** Start a game against the computer from the position after `moves`, playing `side`. */
+  /** Play a game against the computer from the position after `moves`, playing `side` (after choosing the
+   * opponent). */
   onPlayFrom: (moves: string[], side: 'white' | 'black', name: string) => void
-  /** A game is in progress, so playing from here waits for a yes. */
-  confirmingPlay: boolean
-  onConfirmPlay: () => void
-  onCancelPlay: () => void
 }
 
 const SIDE_NAMES = { white: 'White', black: 'Black' } as const
@@ -49,7 +46,7 @@ function status(line: CourseLine): string {
 
 /** Courses: learn a repertoire line by line, and review each line on its own schedule. */
 export function CoursePanel(props: CoursePanelProps) {
-  const { courses, confirmingPlay, onConfirmPlay, onCancelPlay } = props
+  const { courses } = props
   const { course, list, drill } = courses
   return (
     <section className="puzzles" aria-label="Courses">
@@ -57,17 +54,6 @@ export function CoursePanel(props: CoursePanelProps) {
         <h2>{course ? course.name : 'Courses'}</h2>
         {course && list && list.length > 1 && <button onClick={courses.close}>← All courses</button>}
       </div>
-      {confirmingPlay && (
-        <div className="practice wrong">
-          <p>Your game in progress will be replaced. Play from here anyway?</p>
-          <div className="moment-actions">
-            <button className="primary" onClick={onConfirmPlay}>
-              Yes, play from here
-            </button>
-            <button onClick={onCancelPlay}>Keep my game</button>
-          </div>
-        </div>
-      )}
       {!course ? (
         list === null ? (
           <p className="muted">Loading…</p>

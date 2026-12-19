@@ -274,9 +274,10 @@ takes you back.
   Because the computer varies its replies, the reviews cover the different variations over time. Kept in
   `progress/repertoire.json` (git-ignored).
 - **Playing it out:** **♟ Play from here** (on any position you're exploring) and **♟ Play on from here** (at
-  the end of a practice run) start a game against the computer from that position, in Play, at your last
-  game's level and in your usual mode, so you practise the middlegame the opening leads to. If a game is in
-  progress, it asks before replacing it.
+  the end of a practice run) start a game against the computer from that position, in Play, so you practise the
+  middlegame the opening leads to. First you pick the opponent (any of the levels, from Beginner up) and the
+  coach's mode, which start out as your last game's; if a game is in progress, it says that it will be
+  replaced.
 
 ## Courses
 
@@ -310,7 +311,8 @@ Black answers 3.c3, from the main lines (3...Nf6 4.d4 and 3...d5 4.Qa4) to the r
 - **Traps:** Black moves that the engine calls mistakes are marked, and when one comes up the course says so:
   the line you're playing is how to punish it.
 - **Playing it out:** at the end of a line, **♟ Play on from here** starts a game against the computer from
-  that position, so you learn the middlegame the line leads to.
+  that position, so you learn the middlegame the line leads to. You choose the bot's level and the coach's mode
+  first, as on the Openings page.
 - **Where progress is kept:** `progress/courses/ponziani.json` (git-ignored).
 
 The lines come from a short hand-written seed, `backend/data/courses/seeds/ponziani.pgn`: the repertoire moves

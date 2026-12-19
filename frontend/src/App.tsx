@@ -12,12 +12,15 @@ import { GameReview } from './components/GameReview'
 import { MoveList } from './components/MoveList'
 import { NewGame } from './components/NewGame'
 import { OpeningsPanel } from './components/OpeningsPanel'
+import { PlayFrom } from './components/PlayFrom'
 import { PuzzlePanel } from './components/PuzzlePanel'
 import { SavedGames, matchup, savedOn } from './components/SavedGames'
 import type { BoardPreview } from './moveRefs'
 import { openingOf, previewMove } from './review'
 import { setSoundsOn, soundsOn } from './sounds'
-import { buildGame, moveLabel, useCoachGame, type CoachMode, type RetryMode, type ReviewSnapshot } from './useCoachGame'
+import {
+  buildGame, moveLabel, useCoachGame, type Assistance, type CoachMode, type RetryMode, type ReviewSnapshot,
+} from './useCoachGame'
 import { useCourses } from './useCourses'
 import { useOpenings } from './useOpenings'
 import { usePuzzles } from './usePuzzles'
@@ -131,12 +134,10 @@ export default function App() {
     setInstant(true)
     void savedGames.show(id)
   }
-  // Playing a game from an opening position: in Play, against the level of the last game, in the usual mode. If a
-  // game is in progress, the Openings page asks first.
+  // Playing a game from an opening position (from Openings or a course): first choose the opponent and the coach's
+  // mode (the last game's, to start with); then it's a game in Play.
   const [pendingPlay, setPendingPlay] = useState<{ moves: string[]; side: 'white' | 'black'; name: string } | null>(null)
-  const startFrom = (from: { moves: string[]; side: 'white' | 'black'; name: string }) => {
-    const level = coach.level ?? levels.find((l) => l.id === 'casual') ?? levels[0]
-    if (!level) return
+  const startFrom = (from: { moves: string[]; side: 'white' | 'black'; name: string }, level: Level, assistance: Assistance) => {
     setPendingPlay(null)
     setShowSetup(false)
     setFlipped(false)
@@ -144,16 +145,12 @@ export default function App() {
       from.moves,
       from.side,
       level,
-      coach.assistance,
+      assistance,
       `Playing on from the ${from.name} against ${level.name} (about ${level.elo}).`,
     )
     switchMode('play')
   }
-  const playFrom = (moves: string[], side: 'white' | 'black', name: string) => {
-    const inProgress = phase !== 'setup' && phase !== 'over'
-    if (inProgress) setPendingPlay({ moves, side, name })
-    else startFrom({ moves, side, name })
-  }
+  const playFrom = (moves: string[], side: 'white' | 'black', name: string) => setPendingPlay({ moves, side, name })
 
   const closeSaved = () => {
     setPreview(null)
@@ -569,22 +566,25 @@ export default function App() {
               onPlayOn={puzzles.startPlayOn}
               onPreview={showPreview}
             />
+          ) : (courseMode || openingsMode) && pendingPlay ? (
+            levels.length > 0 ? (
+              <PlayFrom
+                name={pendingPlay.name}
+                side={pendingPlay.side}
+                levels={levels}
+                initialLevel={coach.level?.id ?? 'casual'}
+                initialAssistance={coach.assistance}
+                replacing={phase !== 'setup' && phase !== 'over'}
+                onPlay={(level, assistance) => startFrom(pendingPlay, level, assistance)}
+                onCancel={() => setPendingPlay(null)}
+              />
+            ) : (
+              <p className="muted">Connecting to the engine…</p>
+            )
           ) : courseMode ? (
-            <CoursePanel
-              courses={courses}
-              onPlayFrom={playFrom}
-              confirmingPlay={pendingPlay !== null}
-              onConfirmPlay={() => pendingPlay && startFrom(pendingPlay)}
-              onCancelPlay={() => setPendingPlay(null)}
-            />
+            <CoursePanel courses={courses} onPlayFrom={playFrom} />
           ) : openingsMode ? (
-            <OpeningsPanel
-              openings={openings}
-              onPlayFrom={playFrom}
-              confirmingPlay={pendingPlay !== null}
-              onConfirmPlay={() => pendingPlay && startFrom(pendingPlay)}
-              onCancelPlay={() => setPendingPlay(null)}
-            />
+            <OpeningsPanel openings={openings} onPlayFrom={playFrom} />
           ) : savedMode ? (
             review && savedGames.open ? (
               reviewPanel({
