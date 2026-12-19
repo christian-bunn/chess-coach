@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from .advice import HINT_LEVELS, hint
 from .coach import describe_opponent_move, describe_user_move
 from .config import Settings
+from .courses import Course, CourseProgress, course as find_course, courses as all_courses
 from .engine import EngineService
 from .guide import plan
 from .grading import RETRY_CLASSIFICATIONS, Eval, MoveGrade, grade_move, san_line
@@ -46,6 +47,9 @@ async def lifespan(app: FastAPI):
     app.state.puzzles = PuzzleStore(settings.progress_dir / "puzzles.json")
     app.state.games = GameStore(settings.progress_dir / "games.json")
     app.state.repertoire = RepertoireStore(settings.progress_dir / "repertoire.json")
+    app.state.courses_dir = settings.progress_dir / "courses"
+    app.state.course_progress = {}  # course id -> CourseProgress, loaded the first time it's asked for
+    await asyncio.to_thread(all_courses)
     speech = Speech(settings.voices_dir)
     speech.start()
     app.state.speech = speech
@@ -107,6 +111,10 @@ class SaveGameIn(BaseModel):
     opening: str | None = Field(None, max_length=200)
     accuracy: float | None = None
     opponent_accuracy: float | None = None
+
+
+class LineReviewIn(BaseModel):
+    mistakes: int = Field(ge=0, le=1000)
 
 
 class ResultIn(BaseModel):
@@ -505,3 +513,88 @@ async def remove_from_repertoire(eid: str, request: Request) -> dict:
     if not _repertoire(request).remove(eid):
         raise HTTPException(404, "Not in the repertoire")
     return {"removed": True}
+
+
+# --------------------------------------------------------------------------------------- courses
+
+
+def _course(cid: str) -> Course:
+    found = find_course(cid)
+    if found is None:
+        raise HTTPException(404, "No such course")
+    return found
+
+
+def _course_progress(request: Request, c: Course) -> CourseProgress:
+    loaded: dict[str, CourseProgress] = request.app.state.course_progress
+    if c.id not in loaded:
+        loaded[c.id] = CourseProgress.load(request.app.state.courses_dir / f"{c.id}.json")
+    return loaded[c.id]
+
+
+def _course_line(c: Course, lid: str):
+    line = c.line(lid)
+    if line is None:
+        raise HTTPException(404, "No such line in this course")
+    return line
+
+
+@app.get("/api/courses")
+async def list_courses(request: Request) -> list[dict]:
+    """The courses, with how far the student has got in each."""
+    return [
+        {"id": c.id, "name": c.name, "side": c.side, "chapters": len(c.chapters), **_course_progress(request, c).summary(c)}
+        for c in all_courses()
+    ]
+
+
+@app.get("/api/courses/{cid}")
+async def get_course(cid: str, request: Request) -> dict:
+    """A course in full: its chapters, and every line with the student's progress on it (null while it's new)."""
+    c = _course(cid)
+    progress = _course_progress(request, c)
+    return {
+        "id": c.id,
+        "name": c.name,
+        "side": c.side,
+        "chapters": list(c.chapters),
+        "lines": [
+            {"id": line.id, "chapter": line.chapter, "moves": list(line.moves), "sans": list(line.sans),
+             "traps": list(line.traps), "notes": list(line.notes), "progress": progress.lines.get(line.id)}
+            for line in c.lines
+        ],
+        "summary": progress.summary(c),
+    }
+
+
+@app.post("/api/courses/{cid}/lines/{lid}/learn")
+async def learn_line(cid: str, lid: str, request: Request) -> dict:
+    """Mark a line learned (played through with its moves shown): it's due straight away, to play from memory."""
+    c = _course(cid)
+    _course_line(c, lid)
+    progress = _course_progress(request, c)
+    return {"line": progress.learn(lid), "summary": progress.summary(c)}
+
+
+@app.post("/api/courses/{cid}/lines/{lid}/review")
+async def review_line(cid: str, lid: str, body: LineReviewIn, request: Request) -> dict:
+    """Record a run of a learned line from memory. Only a due line's run counts: {"line", "counted", "summary"}."""
+    c = _course(cid)
+    _course_line(c, lid)
+    progress = _course_progress(request, c)
+    result = progress.review(lid, body.mistakes)
+    if result is None:
+        raise HTTPException(409, "Learn this line first")
+    line, counted = result
+    return {"line": line, "counted": counted, "summary": progress.summary(c)}
+
+
+@app.delete("/api/courses/{cid}/lines/{lid}")
+async def forget_line(cid: str, lid: str, request: Request) -> dict:
+    """Put a line back to new, to learn it again from the start."""
+    c = _course(cid)
+    _course_line(c, lid)
+    progress = _course_progress(request, c)
+    if not progress.forget(lid):
+        raise HTTPException(404, "That line is new already")
+    return {"summary": progress.summary(c)}

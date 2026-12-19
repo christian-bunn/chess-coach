@@ -278,6 +278,55 @@ takes you back.
   game's level and in your usual mode, so you practise the middlegame the opening leads to. If a game is in
   progress, it asks before replacing it.
 
+## Courses
+
+**🎓 Course** (top right) teaches a whole repertoire line by line, the way you'd drill it with flashcards. The
+first course is the **Ponziani Opening** for White (1.e4 e5 2.Nf3 Nc6 3.c3), in ten chapters: one for each way
+Black answers 3.c3, from the main lines (3...Nf6 4.d4 and 3...d5 4.Qa4) to the rare ones.
+
+- **One move for you everywhere:** at each of your turns the course has exactly one move, your repertoire move,
+  while Black's replies branch. Each line is one way the game can go, and it ends with your move.
+- **Learning a line:** **＋ Learn a new line** plays it through with you. Black's moves play themselves, and
+  yours are drawn on the board for you to play. Then you play it once from memory.
+- **Why each move:** every move, yours and Black's, says what it's for: "Attacks the knight on c6", "Gets the
+  knight on c6 out of the attack", "Takes control of d4, so the d-pawn can go there", "Uncovers an attack on the
+  queen on a4 by the bishop on d7", "Threatens Nxe5, winning the pawn on e5". While learning, you see why
+  before you play your move; from memory, only once you've played it (or asked to be shown it). At the end of a
+  line the whole line is there, move by move. Like the coach's comments, these come from the board and the
+  engine (`backend/app/explain.py`): what the move takes, attacks, uncovers, pins, develops or controls, and
+  what each side threatens according to Stockfish's threat search.
+- **Reviewing:** after that, each line comes back on its own schedule, like the puzzles: a day after a clean
+  run, then 3 days, a week, two weeks, …, and a run with a mistake brings it back the next day. **▶ Review due
+  lines** goes through the ones that are due, the most overdue first (the number on **🎓 Course** is how many).
+  Running a line that isn't due is practice, and doesn't change its schedule.
+- **A wrong move:** you're told it isn't your repertoire move, and the engine grades it. If it's good too, it
+  says so (it just isn't the repertoire's choice); if not, the coach says why. **Show me** draws your move on the
+  board. Either way the position counts as one mistake.
+- **Traps:** Black moves that the engine calls mistakes are marked, and when one comes up the course says so:
+  the line you're playing is how to punish it.
+- **Playing it out:** at the end of a line, **♟ Play on from here** starts a game against the computer from
+  that position, so you learn the middlegame the line leads to.
+- **Where progress is kept:** `progress/courses/ponziani.json` (git-ignored).
+
+The lines come from a short hand-written seed, `backend/data/courses/seeds/ponziani.pgn`: the repertoire moves
+chosen for White and the Black replies worth knowing. Stockfish grows it into the course,
+`backend/data/courses/ponziani.pgn`:
+
+```bash
+cd backend
+.venv/bin/python tools/grow_course.py data/courses/seeds/ponziani.pgn data/courses/ponziani.pgn \
+    --cache data/courses/seeds/engine-cache.json
+```
+
+The script checks each repertoire move in the seed against the engine, and warns if one gives away more than 3%
+win chance. Where the seed has no move for you, it puts in the engine's best. Black's replies in the seed are kept
+as they are; past them, up to each chapter's `ExpandTo` move, it adds Black's strong replies (within 6% of
+Black's best, two at most), and after that Black's best. It ends each line after your move at
+the chapter's `EndAt` move, or sooner once you're clearly winning. Black's mistakes get `?` and `??`, and every
+move gets its explanation as a PGN comment (after any comment the seed gives it, so you can add your own). With
+`--cache`, growing the course again after editing the seed only analyses the new positions. A course for another
+opening, or for Black (`[Side "black"]`), is a seed of its own; every `.pgn` in `backend/data/courses/` shows up.
+
 ## Saved games
 
 **💾 Save game** at the top of the game review keeps the game, review and all, in **📁 Saved** (top right,
@@ -320,6 +369,10 @@ cd backend && .venv/bin/python -m pytest       # Windows: .venv/Scripts/python -
 - `tests/test_puzzles.py` checks the puzzle schedule (with a fake clock), repeats, and saving to disk.
 - `tests/test_games.py` checks saving, listing and deleting saved games.
 - `tests/test_repertoire.py` checks the opening repertoire's schedule (with a fake clock).
+- `tests/test_courses.py` checks reading a course (its lines, chapters, traps and notes), finding two repertoire
+  moves for one position (transpositions included), each line's schedule, and that the shipped courses are sound.
+- `tests/test_explain.py` checks why moves are played, on Ponziani positions with made-up threat searches:
+  development, attacks, escapes, trades, taking back, winning material back, discovered attacks, pins and threats.
 
 ## How moves are graded
 
@@ -368,7 +421,7 @@ Thresholds are constants at the top of `backend/app/grading.py`.
 backend/app/
   main.py      FastAPI routes: /api/levels, /api/config, /api/analyze, /api/grade, /api/bot-move,
                /api/hint, /api/puzzles..., /api/games..., /api/openings..., /api/repertoire...,
-               /api/speech
+               /api/courses..., /api/speech
   engine.py    Two Stockfish processes (analysis + opponent), position cache, null-move threat search
   grading.py   win%, material counting, classification -> MoveGrade
   facts.py     Why a bad move is bad, and whether a threat is real, from the engine's lines
@@ -380,9 +433,13 @@ backend/app/
   puzzles.py   Puzzles from your mistakes, with spaced repetition
   games.py     Games saved from the review
   repertoire.py  Your opening repertoire, with spaced repetition
+  courses.py   Courses: repertoires read from PGN, learned line by line, each line with spaced repetition
+  explain.py   Why a move is played (for the courses): what it takes, attacks, meets, develops, opens or pins
   levels.py    Opponent strength presets
   config.py    Settings from env vars (COACH_ANALYSIS_DEPTH, COACH_ENGINE_THREADS, ...)
 backend/data/openings/  Lichess's openings list (a.tsv ... e.tsv: ECO code, name, moves)
+backend/data/courses/   Courses (PGN, one game per chapter), and the seeds they're grown from
+backend/tools/grow_course.py  Grows a course from its seed with Stockfish, and checks it
 frontend/public/sounds/  The board's sounds (move, capture, check, castle, promote, game start and end)
 frontend/src/
   useCoachGame.ts       Game state: turns, grading, retry / take-back flow, hints, key moments
@@ -391,13 +448,14 @@ frontend/src/
   usePuzzles.ts         Puzzles from your mistakes: the current one, your tries, and its schedule
   useSavedGames.ts      Saved games: the list, the one open, saving and deleting
   useOpenings.ts        Learning openings: choosing one, exploring its book moves, practising it
+  useCourses.ts         Courses: learning a line with its moves shown, and reviewing lines from memory
   clock.ts              Time controls and the chess clock
   captures.ts           What each side has taken, from the pieces left on the board
   sounds.ts             Which sound a move makes, and playing it through the Web Audio API
   voice.ts              Playing the coach's voice, with notation turned into words
   moveRefs.ts           Finding the moves a coach message mentions, so they can be shown on the board
   components/           Board, EvalBar, GameClock, Captures, CoachPanel, GameReview, PuzzlePanel,
-                        SavedGames, OpeningsPanel, MoveList, MoveRefText, NewGame
+                        SavedGames, OpeningsPanel, CoursePanel, MoveList, MoveRefText, NewGame
 backend.mjs             Starts the backend with the venv's uvicorn, on any OS
 ```
 
@@ -413,6 +471,7 @@ request, and the server caches analysis by position.
 5. ~~Opening names and book moves~~
 6. ~~Puzzles from your own mistakes, with spaced repetition~~
 7. ~~Saved games~~
+8. ~~Courses: a whole repertoire learned line by line (the Ponziani first)~~
 
 The opening names come from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings),
 which is in the public domain (CC0).

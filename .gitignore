@@ -10,6 +10,9 @@
 # Your puzzles and other progress
 /progress/
 
+# Stockfish's results from growing a course (tools/grow_course.py --cache)
+backend/data/courses/seeds/engine-cache.json
+
 # Python
 __pycache__/
 *.pyc

@@ -198,6 +198,55 @@ export interface RepertoireEntry {
   last_mistakes: number | null
 }
 
+/** How far the student has got in a course (mirrors backend/app/courses.py CourseProgress.summary). */
+export interface CourseSummary {
+  total: number
+  learned: number
+  new: number
+  due: number
+  mastered: number
+}
+
+export interface CourseInfo extends CourseSummary {
+  id: string
+  name: string
+  side: 'white' | 'black'
+  chapters: number
+}
+
+export interface LineProgress {
+  learned: string
+  due: string
+  /** Reviews in a row without a mistake. */
+  streak: number
+  reviews: number
+  lapses: number
+  last_mistakes: number | null
+}
+
+export interface CourseLine {
+  id: string
+  /** Index into the course's chapters. */
+  chapter: number
+  moves: string[]
+  sans: string[]
+  /** Indexes of the opponent's moves that are mistakes: the line shows how to punish them. */
+  traps: number[]
+  /** Why each move is played, from the board and the engine's threat searches ("" where there's nothing). */
+  notes: string[]
+  /** Null while the line is new. */
+  progress: LineProgress | null
+}
+
+export interface Course {
+  id: string
+  name: string
+  side: 'white' | 'black'
+  chapters: string[]
+  lines: CourseLine[]
+  summary: CourseSummary
+}
+
 export interface Repertoire {
   entries: RepertoireEntry[]
   total: number
@@ -248,5 +297,19 @@ export const api = {
       request<{ grade: MoveGrade; correct: boolean }>(`/puzzles/${id}/attempt`, { uci }, signal),
     result: (id: string, solved: boolean) => request<Puzzle>(`/puzzles/${id}/result`, { solved }),
     remove: (id: string) => request<{ removed: boolean }>(`/puzzles/${id}`, undefined, undefined, 'DELETE'),
+  },
+  courses: {
+    list: () => request<CourseInfo[]>('/courses'),
+    get: (id: string) => request<Course>(`/courses/${id}`),
+    /** Mark a line learned: it's due straight away, to play from memory. */
+    learn: (id: string, line: string) =>
+      request<{ line: LineProgress; summary: CourseSummary }>(`/courses/${id}/lines/${line}/learn`, {}),
+    /** Record a run from memory; it only counts as a review if the line was due. */
+    review: (id: string, line: string, mistakes: number) =>
+      request<{ line: LineProgress; counted: boolean; summary: CourseSummary }>(`/courses/${id}/lines/${line}/review`, {
+        mistakes,
+      }),
+    forget: (id: string, line: string) =>
+      request<{ summary: CourseSummary }>(`/courses/${id}/lines/${line}`, undefined, undefined, 'DELETE'),
   },
 }

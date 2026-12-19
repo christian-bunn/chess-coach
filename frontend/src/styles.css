@@ -779,6 +779,71 @@ button.move-ref:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* Courses: a repertoire learned line by line */
+
+.course-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--panel-raised);
+  overflow: hidden;
+}
+.course-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.course-chapter {
+  margin-bottom: 6px;
+}
+.course-chapter summary {
+  cursor: pointer;
+  padding: 6px 2px;
+}
+.course-chapter .opening-list {
+  margin: 4px 0 8px;
+}
+.course-line-moves {
+  font-weight: normal;
+  font-variant-numeric: tabular-nums;
+}
+/* Why each move is played: yours marked in green, the opponent's plain. */
+.course-notes {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.course-notes li {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--panel-raised);
+}
+.course-notes li.mine {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.course-notes strong {
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.course-why {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  line-height: 1.4;
+}
+.course-line-notes summary {
+  cursor: pointer;
+  margin-bottom: 6px;
+}
+.course-line-notes .course-notes {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
 /* Game review */
 
 .review {

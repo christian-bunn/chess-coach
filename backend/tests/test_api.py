@@ -31,6 +31,8 @@ def fresh_progress(client, folder):
     client.app.state.puzzles = PuzzleStore(folder / "puzzles.json")
     client.app.state.games = GameStore(folder / "games.json")
     client.app.state.repertoire = RepertoireStore(folder / "repertoire.json")
+    client.app.state.courses_dir = folder / "courses"
+    client.app.state.course_progress = {}
 
 
 def grade(client, moves):
@@ -255,3 +257,22 @@ def test_repertoire(client, tmp_path):
     assert client.post("/api/repertoire", json={**body, "moves": ["e2e5"]}).status_code == 400
     assert client.delete(f"/api/repertoire/{entry['id']}").json() == {"removed": True}
     assert client.post(f"/api/repertoire/{entry['id']}/review", json={"mistakes": 0}).status_code == 404
+
+
+def test_courses(client, tmp_path):
+    fresh_progress(client, tmp_path)
+    [listed] = [c for c in client.get("/api/courses").json() if c["id"] == "ponziani"]
+    assert listed["side"] == "white" and listed["learned"] == 0 and listed["new"] == listed["total"] > 0
+    course = client.get("/api/courses/ponziani").json()
+    first = course["lines"][0]
+    assert first["progress"] is None and first["sans"][:5] == ["e4", "e5", "Nf3", "Nc6", "c3"]
+    url = f"/api/courses/ponziani/lines/{first['id']}"
+    assert client.post(f"{url}/review", json={"mistakes": 0}).status_code == 409  # learn it first
+    learned = client.post(f"{url}/learn").json()
+    assert learned["summary"]["learned"] == 1 and learned["summary"]["due"] == 1
+    reviewed = client.post(f"{url}/review", json={"mistakes": 0}).json()
+    assert reviewed["counted"] and reviewed["line"]["streak"] == 1 and reviewed["summary"]["due"] == 0
+    assert (tmp_path / "courses" / "ponziani.json").is_file()
+    assert client.post("/api/courses/ponziani/lines/nope/learn").status_code == 404
+    assert client.get("/api/courses/nope").status_code == 404
+    assert client.delete(url).json()["summary"]["learned"] == 0

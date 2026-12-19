@@ -5,6 +5,7 @@ import { captures } from './captures'
 import { Board } from './components/Board'
 import { Captures } from './components/Captures'
 import { CoachPanel } from './components/CoachPanel'
+import { CoursePanel } from './components/CoursePanel'
 import { EvalBar } from './components/EvalBar'
 import { GameClock } from './components/GameClock'
 import { GameReview } from './components/GameReview'
@@ -17,6 +18,7 @@ import type { BoardPreview } from './moveRefs'
 import { openingOf, previewMove } from './review'
 import { setSoundsOn, soundsOn } from './sounds'
 import { buildGame, moveLabel, useCoachGame, type CoachMode, type RetryMode, type ReviewSnapshot } from './useCoachGame'
+import { useCourses } from './useCourses'
 import { useOpenings } from './useOpenings'
 import { usePuzzles } from './usePuzzles'
 import { useSavedGames } from './useSavedGames'
@@ -26,7 +28,7 @@ import { canSpeak, setServerVoice, stopSpeaking } from './voice'
 const MOVE_ARROW = 'rgba(74, 159, 216, 0.9)'
 const BEST_ARROW = 'rgba(129, 182, 76, 0.9)'
 
-type Mode = 'play' | 'puzzles' | 'saved' | 'openings'
+type Mode = 'play' | 'puzzles' | 'saved' | 'openings' | 'course'
 
 export default function App() {
   const [config, setConfig] = useState<CoachConfig>({ voice: false })
@@ -38,9 +40,11 @@ export default function App() {
   const puzzleGame = useCoachGame(puzzles.refresh)
   const savedGames = useSavedGames()
   const openings = useOpenings()
+  const courses = useCourses()
   const puzzleMode = mode === 'puzzles'
   const savedMode = mode === 'saved'
   const openingsMode = mode === 'openings'
+  const courseMode = mode === 'course'
   const { phase, plies, userColor, actions } = coach
   const [levels, setLevels] = useState<Level[]>([])
   const [backendError, setBackendError] = useState<string | null>(null)
@@ -100,6 +104,7 @@ export default function App() {
     setMode(next)
     if (next === 'puzzles') puzzles.refresh()
     if (next === 'saved') savedGames.refresh()
+    if (next === 'course') courses.refresh()
   }
 
   // Saving the game under review (the button then says so), and opening and deleting saved games.
@@ -241,7 +246,7 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return
-      if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || puzzleMode || (savedMode && !review)) return
+      if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || puzzleMode || courseMode || (savedMode && !review)) return
       if (openingsMode) {
         if (openings.line && !openings.practice) openings.step(openings.at + (e.key === 'ArrowLeft' ? -1 : 1))
         return
@@ -305,6 +310,19 @@ export default function App() {
         ? [{ startSquare: b.arrow.from, endSquare: b.arrow.to, color: openings.practice ? BEST_ARROW : MOVE_ARROW }]
         : [],
       onMove: (uci) => (openings.practice ? openings.practiceMove(uci) : openings.explore(uci)),
+    }
+  } else if (courseMode) {
+    const b = courses.board
+    const side = b?.orientation ?? 'white'
+    view = {
+      game: b?.game ?? new Chess(),
+      orientation: flipped ? (side === 'white' ? 'black' : 'white') : side,
+      interactive: b?.interactive ?? false,
+      userColor: b?.userColor ?? 'w',
+      lastMove: b?.lastMove ?? null,
+      badge: null,
+      arrows: b?.arrow ? [{ startSquare: b.arrow.from, endSquare: b.arrow.to, color: BEST_ARROW }] : [],
+      onMove: courses.move,
     }
   } else if (playingOn && !preview) {
     const color = puzzleGame.userColor
@@ -473,6 +491,10 @@ export default function App() {
             📚 Openings
             {!!openings.repertoire?.due && <span className="count">{openings.repertoire.due}</span>}
           </button>
+          <button className={courseMode ? 'active' : ''} onClick={() => switchMode('course')} aria-pressed={courseMode}>
+            🎓 Course
+            {!!courses.course?.summary.due && <span className="count">{courses.course.summary.due}</span>}
+          </button>
           <button
             className="icon"
             onClick={() => {
@@ -492,7 +514,9 @@ export default function App() {
               something to find. (Once a puzzle is finished, it follows the position you explore.) */}
           <EvalBar
             evaluation={
-              openingsMode
+              courseMode
+                ? (courses.drill?.status === 'done' ? courses.drill.finalEval : null)
+                : openingsMode
                 ? openings.practice
                   ? null
                   : openings.evaluation
@@ -544,6 +568,14 @@ export default function App() {
               canPlayOn={puzzles.canPlayOn}
               onPlayOn={puzzles.startPlayOn}
               onPreview={showPreview}
+            />
+          ) : courseMode ? (
+            <CoursePanel
+              courses={courses}
+              onPlayFrom={playFrom}
+              confirmingPlay={pendingPlay !== null}
+              onConfirmPlay={() => pendingPlay && startFrom(pendingPlay)}
+              onCancelPlay={() => setPendingPlay(null)}
             />
           ) : openingsMode ? (
             <OpeningsPanel
