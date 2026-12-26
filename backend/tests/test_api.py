@@ -7,7 +7,6 @@ from fastapi.testclient import TestClient
 from app.config import find_stockfish
 from app.grading import grade_move
 from app.levels import LEVELS
-from app.games import GameStore
 from app.main import app
 from app.puzzles import PuzzleStore
 from app.repertoire import RepertoireStore
@@ -29,7 +28,6 @@ def client():
 def fresh_progress(client, folder):
     """Point the app's puzzles, saved games and repertoire at an empty `folder`."""
     client.app.state.puzzles = PuzzleStore(folder / "puzzles.json")
-    client.app.state.games = GameStore(folder / "games.json")
     client.app.state.repertoire = RepertoireStore(folder / "repertoire.json")
     client.app.state.courses_dir = folder / "courses"
     client.app.state.course_progress = {}

@@ -1,0 +1,205 @@
+"""Bringing in games: what's read from each site and from a PGN, and not trusting any of it. No test goes online:
+the fixtures are handmade in the sites' own formats, with made-up players."""
+
+import json
+from pathlib import Path
+
+import chess
+import pytest
+
+from app import imports
+from app.imports import HttpProblem, ImportProblem, import_chesscom, import_lichess, import_pgn
+
+FIXTURES = Path(__file__).parent / "fixtures"
+PGN = (FIXTURES / "games.pgn").read_text()
+
+
+class Site:
+    """Stands in for the internet, and remembers what was asked for."""
+
+    def __init__(self, answers):
+        self.answers, self.asked = answers, []
+
+    def __call__(self, url, accept):
+        self.asked.append(url)
+        answer = next((a for end, a in self.answers.items() if end in url), HttpProblem(404))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer if isinstance(answer, bytes) else json.dumps(answer).encode()
+
+
+def chesscom():
+    return Site({
+        "/games/archives": {"archives": [f"https://api.chess.com/pub/player/pat_learner/games/2026/{m}" for m in ("10", "11")]},
+        "/games/2026/11": (FIXTURES / "chesscom_2026_11.json").read_bytes(),
+        "/games/2026/10": (FIXTURES / "chesscom_2026_10.json").read_bytes(),
+    })
+
+
+def lichess():
+    return Site({"lichess.org": (FIXTURES / "lichess.ndjson").read_bytes()})
+
+
+class TestChessCom:
+    def test_games_come_from_the_students_side_newest_first(self):
+        site = chesscom()
+        found = import_chesscom("Pat_Learner", fetch=site)
+        assert [(g.opponent, g.color, g.outcome, g.ended) for g in found.games] == [
+            ("sam-knight", "black", "loss", "time"),
+            ("rook_robin", "white", "win", "checkmate"),
+            ("slow.and.steady", "white", "draw", "agreement"),
+        ]
+        assert found.skipped == {"variant": 1, "unreadable": 1}  # Chess960, and one without its moves
+        latest, mate, daily = found.games
+        assert latest.result == "You ran out of time. Your opponent wins." and latest.speed == "blitz"
+        assert (latest.rating, latest.opponent_rating, latest.time_control) == (948, 905, "180+2")
+        assert latest.clocks[:4] == [181, 180, 180.5, 178]
+        assert mate.url == "https://www.chess.com/game/live/101" and mate.played_at == "2026-11-02T09:30:00+00:00"
+        assert mate.moves[-1] == "h5f7" and mate.opening == "King's Pawn Game: Wayward Queen Attack" and mate.eco == "C20"
+        # A clock that counts days says nothing about hurrying.
+        assert daily.speed == "daily" and daily.clocks is None and daily.time_control is None
+
+    def test_it_asks_only_for_what_it_needs(self):
+        site = chesscom()
+        found = import_chesscom("Pat_Learner", limit=2, fetch=site)
+        assert len(found.games) == 2
+        assert site.asked == [
+            "https://api.chess.com/pub/player/pat_learner/games/archives",
+            "https://api.chess.com/pub/player/pat_learner/games/2026/11",
+        ]
+
+    def test_time_controls_and_duplicates(self):
+        first = import_chesscom("pat_learner", speeds=["rapid"], fetch=chesscom())
+        assert [g.opponent for g in first.games] == ["rook_robin"]
+        again = import_chesscom("pat_learner", known={g.id for g in first.games}, fetch=chesscom())
+        assert again.duplicates == 1 and len(again.games) == 2
+        assert "2 new games." in again.text() and "1 game you already had." in again.text()
+
+    def test_the_list_of_months_cant_send_us_elsewhere(self):
+        site = Site({"/games/archives": {"archives": ["https://evil.example/pub/2026/11", "../../2026/11", 7, "nonsense"]},
+                     "/games/2026/11": {"games": []}})
+        with pytest.raises(ImportProblem):
+            import_chesscom("pat", fetch=site)
+        assert all(url.startswith("https://api.chess.com/pub/player/pat/games/") for url in site.asked)
+
+
+class TestLichess:
+    def test_games(self):
+        site = lichess()
+        found = import_lichess("pat_learner", limit=20, speeds=["blitz", "rapid"], fetch=site)
+        assert [(g.opponent, g.color, g.outcome, g.ended, g.url) for g in found.games] == [
+            ("rook_robin", "black", "win", "resignation", "https://lichess.org/AbCd1234"),
+            ("sam-knight", "white", "loss", "time", "https://lichess.org/EfGh5678"),
+        ]
+        assert found.skipped == {"variant": 1, "unfinished": 1}
+        assert len(site.asked) == 1 and "max=20&perfType=blitz,rapid&" in site.asked[0]
+
+    def test_the_same_game_pasted_is_a_duplicate(self):
+        found = import_lichess("pat_learner", fetch=lichess())
+        pgns = "\n".join(json.loads(line)["pgn"] for line in (FIXTURES / "lichess.ndjson").read_text().splitlines()[:2])
+        assert import_pgn(pgns, me=["PAT_LEARNER"], known={g.id for g in found.games}).duplicates == 2
+
+
+class TestPgn:
+    def test_many_games(self):
+        found = import_pgn(PGN)  # nobody said who "me" is, but one player is in all of them
+        assert [(g.opponent, g.color, g.outcome) for g in found.games] == [
+            ("Club Friend", "black", "draw"), ("Club Friend", "white", "win"),
+        ]
+        assert found.skipped == {"variant": 1, "unreadable": 1, "short": 1}
+        won = found.games[1]
+        assert len(won.moves) == 7 and won.clocks is None  # only the moves played, not the notes' variations
+        assert won.result == "Checkmate. You win!" and won.time_control is None
+
+    def test_whose_game_it_was(self):
+        one = PGN.split("\n\n[Event")[0]
+        unclear = import_pgn(one)
+        assert unclear.games == [] and vars(unclear.unclear[0])["white"] == "Pat Learner"
+        assert "which side you were" in unclear.text()
+        assert import_pgn(one, color="black").games[0].outcome == "loss"
+        assert import_pgn(one, me=["pat learner "]).games[0].color == "white"
+
+    def test_bare_moves(self):
+        [game] = import_pgn("1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#", color="white").games
+        # The board shows who won, even with no headers.
+        assert game.outcome == "win" and game.opponent == "Unknown" and game.played_at is None
+
+    def test_the_board_beats_the_header(self):
+        [game] = import_pgn('[Result "0-1"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 0-1', color="white").games
+        assert game.outcome == "win" and game.ended == "checkmate"
+
+    @pytest.mark.parametrize("text", ["", "  \n ", "hello there", "x" * 100, '[White "a"]\n\n', "1. e4"])
+    def test_not_a_game(self, text):
+        with pytest.raises(ImportProblem):
+            import_pgn(text)
+
+    def test_limits(self, monkeypatch):
+        with pytest.raises(ImportProblem, match="too much"):
+            import_pgn("1. e4 e5 " + " " * imports.MAX_PGN_CHARS)
+        found = import_pgn(PGN, me=["Pat Learner"], limit=1)
+        assert len(found.games) == 1 and "first 1 games" in found.note
+        monkeypatch.setattr(imports, "MAX_PLIES", 6)
+        assert import_pgn(PGN, me=["Pat Learner"]).skipped["unreadable"] == 2  # the 7-ply game too
+
+    def test_names_and_addresses_are_only_text(self):
+        hostile = (
+            '[White "../../etc/passwd\x07"]\n[Black "<img src=x onerror=alert(1)>' + "y" * 500 + '"]\n'
+            '[Site "javascript:alert(1)"]\n[Link "https://evil.example/www.chess.com/game/live/1"]\n[UTCDate "9999.99.99"]\n'
+            '[WhiteElo "99999999999999999999"]\n[TimeControl "1e9"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 1-0'
+        )
+        [game] = import_pgn(hostile, color="black").games
+        assert game.opponent == "../../etc/passwd" and game.url is None and game.played_at is None
+        assert game.opponent_rating is None and game.time_control is None
+        assert len(game.id) == 12 and set(game.id) <= set("0123456789abcdef")  # what its file is called
+        assert len(import_pgn(hostile, color="white").games[0].opponent) == imports.MAX_TEXT
+
+    def test_a_player_called_resign_can_win_on_time(self):
+        pgn = '[White "resign50"]\n[Black "b"]\n[Result "1-0"]\n[Termination "resign50 won on time"]\n\n1. e4 e5 2. Nf3 Nc6 1-0'
+        assert import_pgn(pgn, color="white").games[0].ended == "time"
+
+    def test_every_move_kept_is_legal(self):
+        for game in import_pgn(PGN).games:
+            board = chess.Board()
+            for uci in game.moves:
+                board.push(board.parse_uci(uci))
+
+
+class TestProblems:
+    @pytest.mark.parametrize("name", ["", "a", "../x", "a/b", "a b", "a?b=c", "x" * 31, "nom\n", "é" * 5, "a.b"])
+    def test_only_safe_usernames(self, name):
+        site = Site({})
+        if name == "nom\n":
+            name = "nom\nnom"
+        for bring in (import_chesscom, import_lichess):
+            with pytest.raises(ImportProblem, match="username"):
+                bring(name, fetch=site)
+        assert site.asked == []
+
+    @pytest.mark.parametrize("answer, words", [
+        (HttpProblem(404), "no player called"), (HttpProblem(403), "won't share"), (HttpProblem(410), "won't share"),
+        (HttpProblem(429), "slow down"), (HttpProblem(500), "having trouble"), (HttpProblem(302), "having trouble"),
+        (ImportProblem("We couldn't reach the site."), "couldn't reach"),
+    ])
+    def test_errors_are_in_plain_words(self, answer, words):
+        for bring in (import_chesscom, import_lichess):
+            with pytest.raises(ImportProblem, match=words):
+                bring("pat", fetch=Site({"http": answer}))
+
+    def test_nothing_there(self):
+        with pytest.raises(ImportProblem, match="hasn't played"):
+            import_chesscom("pat", fetch=Site({"archives": {"archives": []}}))
+        with pytest.raises(ImportProblem, match="no games like that"):
+            import_lichess("pat", fetch=Site({"lichess": b""}))
+
+    @pytest.mark.parametrize("body", [b"<html>", b"[]", b'{"archives": 5}'[:8], b"[" * 100_000])
+    def test_nonsense_from_the_site(self, body):
+        with pytest.raises(ImportProblem):
+            import_chesscom("pat", fetch=Site({"archives": body}))
+        assert import_lichess("pat", fetch=Site({"lichess": body})).skipped["unreadable"] == 1
+
+    def test_no_connection(self, monkeypatch):
+        def refuse(*args, **kwargs):
+            raise OSError("no route to host")
+        monkeypatch.setattr("socket.create_connection", refuse)
+        with pytest.raises(ImportProblem, match="internet connection"):
+            import_lichess("pat")

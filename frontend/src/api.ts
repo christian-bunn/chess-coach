@@ -73,10 +73,15 @@ export async function request<T>(path: string, body?: unknown, signal?: AbortSig
     headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
+  }).catch((e: unknown) => {
+    // Called off (the page moved on), which callers look for; anything else means nothing answered.
+    if (signal?.aborted) throw e
+    throw new Error("The coach isn't answering. Check that it's still running.")
   })
   if (!response.ok) {
     const detail = await response.json().then((j) => j.detail, () => null)
-    throw new Error(typeof detail === 'string' ? detail : `Server error (${response.status})`)
+    if (typeof detail === 'string') throw new Error(detail)
+    throw new Error(response.status >= 500 ? "The coach isn't answering. Check that it's still running." : `That didn't go through (${response.status}).`)
   }
   if ((method ?? (body === undefined ? 'GET' : 'POST')) !== 'GET' && !ONLY_ASKING.test(path)) window.dispatchEvent(new Event(SAVED))
   return response.json() as Promise<T>
@@ -135,24 +140,6 @@ export interface PuzzleSummary {
   /** When the next puzzle is due, if none is due now. */
   next_due: string | null
 }
-
-/** A saved game as listed (see backend/app/games.py). */
-export interface SavedGameSummary {
-  id: string
-  saved: string
-  moves: number
-  color: 'white' | 'black'
-  /** How it ended, or null if it was saved before the end. */
-  result: string | null
-  /** e.g. "Casual (~1400)" */
-  opponent: string | null
-  assistance: string | null
-  opening: string | null
-  accuracy: number | null
-  opponent_accuracy: number | null
-}
-
-export type SaveGameRequest = Omit<SavedGameSummary, 'id' | 'saved' | 'moves'> & { snapshot: unknown }
 
 /** A named line from Lichess's openings list. */
 export interface OpeningLine {
@@ -290,13 +277,6 @@ export const api = {
     review: (id: string, mistakes: number) =>
       request<{ entry: RepertoireEntry; counted: boolean }>(`/repertoire/${id}/review`, { mistakes }),
     remove: (id: string) => request<{ removed: boolean }>(`/repertoire/${id}`, undefined, undefined, 'DELETE'),
-  },
-  games: {
-    list: () => request<SavedGameSummary[]>('/games'),
-    /** A saved game in full: its summary plus the review snapshot the page saved. */
-    get: <Snapshot>(id: string) => request<SavedGameSummary & { snapshot: Snapshot }>(`/games/${id}`),
-    save: (body: SaveGameRequest) => request<{ id: string }>('/games', body),
-    remove: (id: string) => request<{ removed: boolean }>(`/games/${id}`, undefined, undefined, 'DELETE'),
   },
   puzzles: {
     summary: () => request<PuzzleSummary>('/puzzles'),

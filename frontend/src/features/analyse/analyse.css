@@ -1,0 +1,309 @@
+/* The analysis board, and what your games say. */
+
+.analyse-buttons,
+.analyse-play,
+.analyse-aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.analyse-verdict {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.analyse-engine,
+.analyse-moves,
+.analyse-tools,
+.analyse-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.analyse-moves,
+.analyse-tools {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.analyse-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.analyse-lines button,
+.analyse-line-empty {
+  /* Always the same height, so nothing moves while the engine thinks. */
+  height: 38px;
+}
+.analyse-line-empty {
+  display: block;
+  border-radius: var(--radius-small);
+  background: var(--raised);
+  opacity: 0.45;
+}
+.analyse-lines button {
+  width: 100%;
+  min-height: 0;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 10px 0 6px;
+  font-weight: 450;
+}
+.analyse-lines button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.analyse-lines b {
+  flex: none;
+  min-width: 3.5em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.analyse-lines b.white {
+  background: #f3ede6;
+  color: #3b3143;
+}
+.analyse-lines b.black {
+  background: #3b3143;
+  color: #f3ede6;
+}
+.analyse-aside {
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+}
+.analyse-aside span {
+  flex: 1 1 160px;
+}
+
+/* Setting up */
+
+.analyse-palette {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 400px;
+}
+.analyse-palette button {
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 3px;
+  background: #cdbba6;
+}
+.analyse-palette button:hover:not(:disabled) {
+  background: #e3d2bd;
+}
+.analyse-palette button[aria-pressed='true'] {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+.analyse-palette .analyse-eraser,
+.analyse-palette .analyse-eraser:hover:not(:disabled) {
+  grid-column: 1 / -1;
+  aspect-ratio: auto;
+  padding: 7px;
+  background: var(--raised);
+}
+.analyse-paste {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 550;
+}
+.analyse-paste textarea {
+  font-family: ui-monospace, monospace;
+  font-size: 0.88rem;
+  font-weight: 400;
+  resize: vertical;
+}
+.analyse-openings-found {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.analyse-openings-found button {
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  text-align: left;
+  font-weight: 450;
+}
+.analyse-openings-found .muted {
+  font-size: 0.88rem;
+}
+
+/* What your games say */
+
+.analyse-weaknesses {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.analyse-weakness {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  gap: 6px 16px;
+  align-items: center;
+}
+.analyse-weakness > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.analyse-weakness h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.analyse-place {
+  align-self: start;
+  font-family: var(--display);
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent-text);
+}
+.analyse-example {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border-radius: var(--radius-small);
+  background: var(--raised);
+  font-size: 0.94rem;
+  text-decoration: none;
+}
+.analyse-example:hover {
+  background: var(--hover);
+}
+.analyse-colour {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.analyse-stats {
+  display: flex;
+  gap: 40px;
+}
+.analyse-record > div {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  border-radius: 99px;
+  overflow: hidden;
+}
+.analyse-record i {
+  flex-basis: 0;
+}
+.analyse-record .win {
+  background: var(--good);
+}
+.analyse-record .draw {
+  background: var(--muted);
+}
+.analyse-record .loss {
+  background: var(--bad);
+}
+.analyse-phases {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.analyse-phases > div {
+  display: grid;
+  grid-template-columns: 7em 1fr 9em;
+  align-items: center;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.analyse-openings {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.analyse-openings table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.analyse-openings th,
+.analyse-openings td {
+  padding: 8px 10px 8px 0;
+  text-align: right;
+  font-weight: 450;
+}
+.analyse-openings th:first-child {
+  text-align: left;
+}
+.analyse-openings td:nth-child(3) {
+  width: 190px;
+  text-align: left;
+}
+.analyse-openings th:nth-child(3) {
+  text-align: left;
+}
+.analyse-openings thead th {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.analyse-openings tbody tr {
+  border-top: 1px solid var(--line);
+}
+.analyse-openings .games-side {
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
+@media (max-width: 1000px) {
+  .rev-narrow .analyse-palette {
+    max-width: none;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .rev-narrow .analyse-palette button:not(.analyse-eraser) {
+    /* Two rows of pieces and the board, all on one screen. */
+    aspect-ratio: auto;
+    height: 46px;
+  }
+  .rev-narrow .analyse-palette svg {
+    height: 100%;
+  }
+}
+@media (max-width: 760px) {
+  .analyse-weakness {
+    grid-template-columns: 26px minmax(0, 1fr);
+  }
+  .analyse-weakness > .btn {
+    grid-column: 1 / -1;
+  }
+  .analyse-phases > div {
+    grid-template-columns: 6em 1fr 3em;
+  }
+  .analyse-phases small,
+  .analyse-openings th:nth-child(5),
+  .analyse-openings td:nth-child(5) {
+    display: none;
+  }
+  .analyse-openings td:nth-child(3) {
+    width: 90px;
+  }
+}

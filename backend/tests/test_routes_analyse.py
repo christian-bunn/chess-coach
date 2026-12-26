@@ -1,0 +1,205 @@
+"""The games and analysis endpoints, with the student's files in a temporary folder and nothing going online."""
+
+import json
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import imports
+from app.background import Analyser, GameLibrary
+from app.config import find_stockfish
+from app.main import app
+from app.puzzles import PuzzleStore
+from app.routes import analyse, games
+from app.today import Weakness
+from tests.test_background import CountingEngine
+
+try:
+    find_stockfish()
+except RuntimeError:
+    pytest.skip("Stockfish is not installed", allow_module_level=True)
+
+FIXTURES = Path(__file__).parent / "fixtures"
+PGN = '[White "Me"]\n[Black "Rival"]\n[UTCDate "2026.11.02"]\n[Result "0-1"]\n\n1. e4 d5 2. Qg4 Bxg4 3. d4 dxe4 0-1\n'
+
+
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture(autouse=True)
+def fresh(client, tmp_path):
+    """An empty library, with a stand-in for Stockfish that never waits for the app's own engine."""
+    state = client.app.state
+    before = {name: getattr(state, name) for name in ("library", "analyser", "puzzles")}
+    state.library, state.puzzles = GameLibrary(tmp_path / "games"), PuzzleStore(tmp_path / "puzzles.json")
+
+    async def start():
+        return CountingEngine()
+
+    state.analyser = Analyser(state.library, start, puzzles=lambda: state.puzzles)
+    yield
+    client.portal.call(state.analyser.close)
+    for name, value in before.items():
+        setattr(state, name, value)
+
+
+def wait_until_done(client):
+    for _ in range(500):
+        if client.get("/api/analyse/queue").json()["state"] == "idle":
+            return
+        time.sleep(0.01)
+    raise AssertionError("The analysis never finished")
+
+
+def bring_in(client, **body):
+    return client.post("/api/games/import-pgn", json={"text": PGN, "color": "white", **body})
+
+
+def test_paste_analyse_and_open(client):
+    found = bring_in(client).json()
+    assert found == {"added": 1, "duplicates": 0, "unclear": [], "text": "1 new game."}
+    wait_until_done(client)
+    [listed] = client.get("/api/games").json()
+    assert listed["status"] == "done" and listed["opponent"] == "Rival" and listed["moves"] == 6
+    game = client.get(f"/api/games/{listed['id']}").json()
+    assert len(game["snapshot"]["plies"]) == 6 and game["uci"][:2] == ["e2e4", "d7d5"]
+    assert game["report"]["mistakes"][0]["move"] == "2.Qg4" and game["report"]["focus"]["id"] == "hanging"
+    # The report can be had for a review the page is holding, too.
+    report = client.post("/api/analyse/report", json={"snapshot": game["snapshot"]}).json()
+    assert report["mistakes"] == game["report"]["mistakes"] and report["outcome"] == "loss"
+    assert len(client.app.state.puzzles.all()) == 1  # and its blunder is a puzzle now
+    assert bring_in(client).json()["duplicates"] == 1
+    assert client.delete(f"/api/games/{listed['id']}").json() == {"removed": True}
+    assert client.get(f"/api/games/{listed['id']}").status_code == 404
+
+
+def test_whose_game(client):
+    asked = bring_in(client, color=None).json()
+    assert asked["added"] == 0 and asked["unclear"] == [
+        {"white": "Me", "black": "Rival", "played_at": asked["unclear"][0]["played_at"]}
+    ]
+    assert bring_in(client, color=None, me="rival").json()["added"] == 1
+    assert client.get("/api/games").json()[0]["color"] == "black"
+
+
+def test_from_a_site(client, monkeypatch):
+    def fetch(url, accept):
+        assert url.startswith("https://lichess.org/api/games/user/pat_learner?max=30&perfType=blitz&")
+        return (FIXTURES / "lichess.ndjson").read_bytes()
+
+    monkeypatch.setitem(games.SITES, "lichess", lambda *args: imports.import_lichess(*args, fetch=fetch))
+    body = {"site": "lichess", "username": " pat_learner ", "limit": 30, "speeds": ["blitz"]}
+    assert client.post("/api/games/import", json=body).json()["added"] == 2
+    queue = client.get("/api/analyse/queue").json()
+    assert queue["accounts"] == {"lichess": "pat_learner"}  # for next time
+    wait_until_done(client)
+    assert client.post("/api/games/import", json=body).json()["duplicates"] == 2
+
+
+@pytest.mark.parametrize("body, status", [
+    ({"site": "lichess", "username": "../../etc"}, 400), ({"site": "elsewhere.com", "username": "pat"}, 422),
+    ({"site": "lichess", "username": "pat", "limit": 100000}, 422), ({"site": "lichess", "username": "x" * 99}, 422),
+])
+def test_bad_requests(client, body, status):
+    answer = client.post("/api/games/import", json=body)
+    assert answer.status_code == status
+    if status == 400:
+        assert "username" in answer.json()["detail"]
+
+
+def test_not_a_pgn(client):
+    answer = client.post("/api/games/import-pgn", json={"text": "hello"})
+    assert answer.status_code == 400 and "PGN" in answer.json()["detail"]
+
+
+def test_the_queue(client):
+    client.post("/api/analyse/queue", json={"paused": True, "puzzles": False})
+    bring_in(client)
+    queue = client.get("/api/analyse/queue").json()
+    assert queue["state"] == "paused" and queue["waiting"] == 1 and queue["puzzles"] is False
+    gid = client.get("/api/games").json()[0]["id"]
+    assert client.get(f"/api/games/{gid}").json()["snapshot"] is None
+    assert client.post("/api/analyse/queue", json={"stop": True}).json()["stopped"] == 1
+    assert client.post("/api/analyse/queue", json={"again": True}).json()["waiting"] == 1
+    assert client.post("/api/analyse/queue", json={"first": "nope"}).status_code == 404
+    client.post("/api/analyse/queue", json={"first": gid, "paused": False})
+    wait_until_done(client)
+    assert client.get("/api/games").json()[0]["status"] == "done" and client.app.state.puzzles.all() == []
+
+
+def test_saving_a_review(client):
+    bring_in(client)
+    wait_until_done(client)
+    snapshot = client.get(f"/api/games/{client.get('/api/games').json()[0]['id']}").json()["snapshot"]
+    gid = client.post("/api/games", json={"snapshot": snapshot, "opponent": "Biscuit", "assistance": "graded"}).json()["id"]
+    saved = client.get(f"/api/games/{gid}").json()
+    assert saved["source"] == "app" and saved["snapshot"] == snapshot and saved["status"] == "done"
+    bad = {**snapshot, "plies": [{"uci": "e2e5"}]}
+    assert client.post("/api/games", json={"snapshot": bad}).status_code == 400
+    assert client.post("/api/analyse/report", json={"snapshot": bad}).status_code == 400
+    broken = {**snapshot, "plies": [{"uci": "e2e4", "grade": {"classification": "blunder", "color": "white"}}]}
+    assert client.post("/api/analyse/report", json={"snapshot": broken}).status_code == 400
+
+
+def test_what_the_games_say(client):
+    empty = client.get("/api/analyse/overview").json()
+    assert empty["games"] == 0 and empty["weaknesses"] == [] and "no reviewed games yet" in empty["note"]
+    assert analyse.signals(client.app.state) == {"weaknesses": ()}
+    client.post("/api/games/import-pgn", json={"text": "\n".join(PGN.replace("11.02", f"11.{n:02}") for n in range(1, 4)),
+                                               "color": "white"})
+    wait_until_done(client)
+    said = client.get("/api/analyse/overview").json()
+    assert said["games"] == 3 and not said["enough"] and said["weaknesses"][0]["id"] == "hanging"
+    assert said["results"]["white"]["losses"] == 3
+    [weakness] = analyse.signals(client.app.state)["weaknesses"]
+    assert isinstance(weakness, Weakness) and weakness.theme == "hangingPiece" and not weakness.certain
+
+
+def test_old_saved_games_are_there(client, tmp_path):
+    bring_in(client)
+    wait_until_done(client)
+    snapshot = client.get(f"/api/games/{client.get('/api/games').json()[0]['id']}").json()["snapshot"]
+    old = {"id": "0123456789ab", "saved": "2026-10-24T09:00:00+00:00", "color": "white", "opponent": "Casual (~1400)",
+           "result": "Checkmate. You win!", "assistance": "graded",
+           "snapshot": {**snapshot, "result": "Checkmate. You win!"}}
+    folder = tmp_path / "progress"
+    folder.mkdir()
+    (folder / "games.json").write_text(json.dumps({"games": [old]}))
+
+    class Settings:
+        progress_dir = folder
+
+    class State:
+        pass
+
+    state = State()
+    games.setup(state, Settings)
+    assert [(g["opponent"], g["outcome"]) for g in state.library.list()] == [("Casual", "win")]
+
+
+def test_the_queue_carries_on_when_the_server_starts(monkeypatch, tmp_path):
+    waiting = GameLibrary(tmp_path / "games")
+    waiting.add(imports.import_pgn(PGN, color="white").games)
+
+    async def start(path):
+        return CountingEngine()
+
+    monkeypatch.setenv("COACH_PROGRESS_DIR", str(tmp_path))
+    monkeypatch.setattr("app.routes.analyse.LowPriorityStockfish.start", start)
+    monkeypatch.setattr(Analyser, "QUIET", 0.0)  # the engine has only just been started
+    before = dict(app.state._state)
+    try:
+        with TestClient(app) as started:
+            library = started.app.state.library
+            for _ in range(500):  # without asking it for anything
+                if library.with_status("done"):
+                    break
+                time.sleep(0.01)
+            assert library.with_status("done")
+    finally:
+        app.state._state.update(before)

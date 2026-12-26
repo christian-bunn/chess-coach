@@ -52,6 +52,17 @@ export function keyMoments(review: ReviewSnapshot): MoveGrade[] {
   return sideGrades(review, true).filter((g) => KEY_GRADES.has(g.classification) || g.missed_mate_in !== null)
 }
 
+/** The few of those that cost the most, in the order they were played: what to go back to first. */
+export function costliest(moments: MoveGrade[], limit = 5): MoveGrade[] {
+  const cost = (g: MoveGrade) => g.win_loss + (g.missed_mate_in !== null && g.missed_mate_in <= 3 ? 15 : 0)
+  return moments.filter(hadBetter).sort((a, b) => cost(b) - cost(a)).slice(0, limit).sort((a, b) => a.ply - b.ply)
+}
+
+/** A comment without its first word, where that's only the grade ("Mistake. ..."), which is shown already. */
+export function withoutGrade(message: string): string {
+  return message.replace(/^(Inaccuracy|Mistake|Blunder)[.!] (?=\S)/, '')
+}
+
 /** A comment without the sentence naming the better move ("3.d4 was better."), which would give the answer away
  * while retrying. */
 export function withoutAnswer(message: string): string {

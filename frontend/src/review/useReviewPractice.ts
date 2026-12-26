@@ -1,8 +1,8 @@
 import type { Chess } from 'chess.js'
 import { useRef, useState } from 'react'
 import { api, type Classification, type MoveGrade } from '../api'
-import { GOOD_GRADES, GRADE_META } from '../board/grades'
-import { buildGame, moveLabel, type ReviewSnapshot } from '../board/game'
+import { GOOD_GRADES } from '../board/grades'
+import { buildGame, type ReviewSnapshot } from '../board/game'
 
 /**
  * thinking: waiting for the student's move
@@ -30,7 +30,6 @@ export interface PracticeBoard {
   lastMove: { from: string; to: string } | null
   best: { from: string; to: string } | null
   badge: { square: string; classification: Classification } | null
-  caption: string
 }
 
 /**
@@ -88,12 +87,6 @@ export function useReviewPractice(review: ReviewSnapshot | null) {
       lastMove: tried ? { from: tried.slice(0, 2), to: tried.slice(2, 4) } : null,
       best: status === 'shown' && best ? { from: best.slice(0, 2), to: best.slice(2, 4) } : null,
       badge: attempt ? { square: attempt.uci.slice(2, 4), classification: attempt.classification } : null,
-      caption:
-        status === 'shown'
-          ? `The best move: ${moveLabel(practice.ply - 1, original.grade?.best_san ?? '')}`
-          : attempt
-            ? `${moveLabel(practice.ply - 1, attempt.san)} · ${GRADE_META[attempt.classification].label}`
-            : `You played ${moveLabel(practice.ply - 1, original.san)}. Find something better.`,
     }
   }
 

@@ -1,0 +1,288 @@
+/* A game's review, beside the board (GameReview.tsx). */
+
+.rev {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.rev section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rev-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rev-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* The story */
+
+.rev .rev-story {
+  gap: 14px;
+}
+.rev-accuracy {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+.rev-phases {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 18px;
+  margin: 0;
+}
+.rev-phases > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.rev-phases dt {
+  /* The number under the name: side by side they don't fit a narrow panel. */
+  display: flex;
+  flex-direction: column;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.rev-phases dt b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.rev-phases dd {
+  margin: 0;
+}
+.rev-turn {
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+  font-weight: 450;
+}
+.rev-turn span {
+  flex: 1;
+}
+.rev-turn .icon {
+  color: var(--accent-text);
+}
+.rev-focus {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+}
+.rev-focus.clean {
+  background: var(--good-soft);
+}
+.rev-kicker {
+  font-size: 0.84rem;
+  font-weight: 650;
+  color: var(--accent-text);
+}
+.rev-focus.clean .rev-kicker {
+  color: var(--good);
+}
+.rev-focus .rev-buttons {
+  margin-top: 4px;
+}
+
+/* The graph, and stepping along it */
+
+.rev-graph {
+  margin: 0;
+}
+.rev-graph-plot {
+  position: relative;
+  height: 110px;
+  border-radius: var(--radius-small);
+  background: var(--raised);
+  cursor: pointer;
+  /* Sliding a finger along it moves through the game; up and down still scrolls the page. */
+  touch-action: pan-y;
+}
+.rev-graph svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.rev-graph-plot i {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  border-radius: 50%;
+  border: 1.5px solid var(--surface);
+  pointer-events: none;
+}
+.rev-graph-area {
+  fill: var(--accent);
+  opacity: 0.55;
+}
+.rev-graph-even,
+.rev-graph-at {
+  vector-effect: non-scaling-stroke;
+}
+.rev-graph-even {
+  stroke: var(--muted);
+  stroke-dasharray: 4 4;
+}
+.rev-graph-at {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.rev-graph figcaption {
+  margin-top: 4px;
+  font-size: 0.84rem;
+}
+.rev-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.rev-narrow {
+  display: none;
+}
+.rev-selected {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rev-selected p {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  /* Room for two lines, so what's below stays put from move to move. */
+  min-height: 3em;
+  align-content: center;
+}
+
+/* Key moments */
+
+.rev-moments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rev-moments > li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  background: var(--raised);
+}
+.rev-moments > li.selected {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.rev-moments .btn:not(.primary, .quiet) {
+  background: var(--surface);
+}
+.rev-moment {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  font-weight: 450;
+}
+.rev-moment:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+.rev-practice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 10px;
+  border-left: 3px solid var(--accent);
+}
+.rev-practice.right {
+  border-left-color: var(--good);
+}
+.rev-practice.wrong,
+.rev-practice.error {
+  border-left-color: var(--bad);
+}
+
+/* All the moves */
+
+.rev-moves {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  font-variant-numeric: tabular-nums;
+}
+.rev-moves li {
+  display: grid;
+  grid-template-columns: 2.4em 1fr 1fr;
+  align-items: center;
+}
+.rev-moves button {
+  justify-self: start;
+  gap: 0;
+  padding: 2px 7px;
+  min-height: 0;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  font-weight: 500;
+}
+.rev-moves button:hover:not(:disabled) {
+  background: var(--raised);
+}
+.rev-moves button[aria-current] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.rev-counts summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.rev-counts table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.rev-counts th,
+.rev-counts td {
+  padding: 2px 6px;
+  text-align: right;
+  font-weight: 450;
+}
+.rev-counts thead th {
+  color: var(--muted);
+}
+.rev-counts tbody th {
+  text-align: left;
+}
+
+@media (max-width: 1000px) {
+  .rev-narrow {
+    display: block;
+  }
+  .rev-wide {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .rev-moves button {
+    min-height: 34px;
+  }
+}

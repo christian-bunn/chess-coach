@@ -1,0 +1,61 @@
+{
+ "games": [
+  {
+   "url": "https://www.chess.com/game/live/101",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.11.02\"]\n[Round \"-\"]\n[White \"Pat_Learner\"]\n[Black \"rook_robin\"]\n[Result \"1-0\"]\n[UTCDate \"2026.11.02\"]\n[UTCTime \"09:30:00\"]\n[WhiteElo \"905\"]\n[BlackElo \"948\"]\n[TimeControl \"600\"]\n[Termination \"Pat_Learner won by checkmate\"]\n\n1. e4 {[%clk 0:09:58.2]} 1... e5 {[%clk 0:09:55]} 2. Qh5 {[%clk 0:09:50.1]} 2... Nc6 {[%clk 0:09:41]} 3. Bc4 {[%clk 0:09:48]} 3... Nf6 {[%clk 0:09:39.5]} 4. Qxf7# {[%clk 0:09:45]} 1-0\n",
+   "time_control": "600",
+   "end_time": 1793612000,
+   "rated": true,
+   "time_class": "rapid",
+   "rules": "chess",
+   "white": {
+    "rating": 905,
+    "result": "win",
+    "username": "Pat_Learner"
+   },
+   "black": {
+    "rating": 948,
+    "result": "checkmated",
+    "username": "rook_robin"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/102",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.11.03\"]\n[Round \"-\"]\n[White \"sam-knight\"]\n[Black \"Pat_Learner\"]\n[Result \"1-0\"]\n[UTCDate \"2026.11.03\"]\n[UTCTime \"09:30:00\"]\n[WhiteElo \"905\"]\n[BlackElo \"948\"]\n[TimeControl \"180+2\"]\n[Termination \"sam-knight won on time\"]\n\n1. d4 {[%clk 0:03:01]} 1... d5 {[%clk 0:03:00]} 2. c4 {[%clk 0:03:00.5]} 2... e6 {[%clk 0:02:58]} 3. Nc3 {[%clk 0:02:59]} 3... Nf6 {[%clk 0:02:51]} 1-0\n",
+   "time_control": "180+2",
+   "end_time": 1793698400,
+   "rated": true,
+   "time_class": "blitz",
+   "rules": "chess",
+   "white": {
+    "rating": 905,
+    "result": "win",
+    "username": "sam-knight"
+   },
+   "black": {
+    "rating": 948,
+    "result": "timeout",
+    "username": "Pat_Learner"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/103",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.11.02\"]\n[Round \"-\"]\n[White \"Pat_Learner\"]\n[Black \"wild960\"]\n[Result \"1-0\"]\n[UTCDate \"2026.11.02\"]\n[UTCTime \"09:30:00\"]\n[WhiteElo \"905\"]\n[BlackElo \"948\"]\n[TimeControl \"600\"]\n[Termination \"Pat_Learner won by resignation\"]\n[Variant \"Chess960\"]\n[FEN \"bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w HFhf - 0 1\"]\n\n1. e4 {[%clk 0:09:58.2]} 1... e5 {[%clk 0:09:55]} 2. Qh5 {[%clk 0:09:50.1]} 2... Nc6 {[%clk 0:09:41]} 3. Bc4 {[%clk 0:09:48]} 3... Nf6 {[%clk 0:09:39.5]} 4. Qxf7# {[%clk 0:09:45]} 1-0\n",
+   "time_control": "600",
+   "end_time": 1793784800,
+   "rated": true,
+   "time_class": "rapid",
+   "rules": "chess960",
+   "white": {
+    "rating": 905,
+    "result": "win",
+    "username": "Pat_Learner"
+   },
+   "black": {
+    "rating": 948,
+    "result": "resigned",
+    "username": "wild960"
+   }
+  }
+ ]
+}

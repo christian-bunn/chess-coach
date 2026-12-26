@@ -1,9 +1,11 @@
-import { Empty, Page } from '../../ui'
+import { useRoute } from '../../router'
+import { AnalysisBoard } from './AnalysisBoard'
+import '../games/games.css'
+import './analyse.css'
+import { Patterns } from './Patterns'
 
+/** Analyse: the board for trying things, and what the student's games say. (The games themselves: features/games.) */
 export default function AnalysePage() {
-  return (
-    <Page title="Analysis board">
-      <Empty icon="search" title="On its way">The analysis board is being built.</Empty>
-    </Page>
-  )
+  const { parts } = useRoute()
+  return parts[1] === 'patterns' ? <Patterns /> : <AnalysisBoard />
 }
