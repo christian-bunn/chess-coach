@@ -1,0 +1,31 @@
+/* The Learn page: a card for each part, with how far along it is. */
+
+.learn-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.learn-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.learn-card .icon {
+  color: var(--accent-text);
+}
+.learn-card p {
+  color: var(--muted);
+}
+.learn-standing {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 10px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.learn-standing strong {
+  color: var(--text);
+  font-weight: 600;
+}
