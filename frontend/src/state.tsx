@@ -45,13 +45,13 @@ export function useApp(): AppState {
 export function AppProvider({ children }: { children: ReactNode }) {
   const { parts } = useRoute()
   const mistakes = usePuzzles()
-  // The game's clock only runs while it's on screen.
-  const coach = useCoachGame(mistakes.refresh, parts[0] !== 'play')
+  const [pending, setPending] = useState<PlayFromRequest | null>(null)
+  // The game's clock only runs while it's on screen, which it isn't behind the page for choosing the next one.
+  const coach = useCoachGame(mistakes.refresh, parts[0] !== 'play' || parts[1] === 'new' || (parts[1] === 'from' && pending !== null))
   const [levels, setLevels] = useState<Level[]>([])
   const [config, setConfig] = useState<CoachConfig>({ voice: false })
   const [offline, setOffline] = useState(false)
   const [connection, setConnection] = useState(0)
-  const [pending, setPending] = useState<PlayFromRequest | null>(null)
 
   const connect = () => {
     api.levels().then(

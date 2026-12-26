@@ -33,7 +33,7 @@ def test_the_path_through_the_drills(client):
     found = client.get("/api/endgames").json()
     assert [d["id"] for g in found["groups"] for d in g["drills"]] == [d.id for d in load_drills()]
     assert found["next"]["kind"] == "endgame" and found["next"]["id"] == load_drills()[0].id
-    assert found["summary"] == {"total": len(load_drills()), "tried": 0, "due": 0, "mastered": 0}
+    assert found["summary"] == {"total": len(load_drills()), "tried": 0, "done": 0, "due": 0, "mastered": 0}
     assert client.get("/api/endgames/drills/nonsense").status_code == 404
 
 
@@ -83,6 +83,32 @@ def test_a_hint_and_a_whole_drill_played_through(client):
     (record,) = client.app.state.activity.records()
     assert (record["kind"], record["ok"], record["seconds"]) == ("endgame", True, 48)
     assert record["detail"] == {"drill": "square-rule", "group": "King and pawn"}
+
+
+def test_how_quickly_a_drill_was_won(client):
+    url = "/api/endgames/drills/two-rooks/result"
+    def result(**more):
+        return client.post(url, json={"start": "0", "passed": True, "clean": True, **more}).json()
+
+    first = result(moves=9)
+    assert first["quickest"] and first["progress"]["best_moves"] == 9
+    slower = result(moves=11)
+    assert not slower["quickest"] and slower["progress"]["best_moves"] == 9
+    assert result(moves=6, clean=False)["progress"]["best_moves"] == 9  # with help, it doesn't count
+    assert not result()["quickest"]
+    held = client.post("/api/endgames/drills/catch-pawn/result",
+                       json={"start": "0", "passed": True, "clean": True, "moves": 12}).json()
+    assert held["progress"]["best_moves"] is None and not held["quickest"]
+
+
+def test_the_mate_the_engine_saw_from_the_start(client):
+    url = "/api/endgames/drills/two-rooks"
+    hint = client.post(f"{url}/hint", json={"start": "0", "moves": []}).json()
+    first = client.post(f"{url}/move", json={"start": "0", "moves": [], "uci": hint["uci"]}).json()
+    assert first["mate_in"] > 0
+    line = [hint["uci"], first["reply"]["uci"]]
+    hint = client.post(f"{url}/hint", json={"start": "0", "moves": line}).json()
+    assert client.post(f"{url}/move", json={"start": "0", "moves": line, "uci": hint["uci"]}).json()["mate_in"] is None
 
 
 def test_a_drawing_drill_can_be_held(client):

@@ -179,6 +179,28 @@
   color: var(--muted);
   font-size: 0.9rem;
 }
+.courses-chapter-aside {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.courses-ask {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.92rem;
+}
+.courses-line-item:has(.courses-ask) {
+  flex-wrap: wrap;
+}
+.courses-line-item .courses-ask {
+  flex: 1 0 100%;
+}
+.courses-reset {
+  display: flex;
+}
 
 /* A line on the board */
 
@@ -245,6 +267,19 @@
   gap: 0.35em;
   font-family: var(--display);
   font-size: 1.3rem;
+}
+.courses-story-move button {
+  min-height: 0;
+  padding: 0 4px;
+  margin-left: -4px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.courses-story-move button:hover {
+  background: var(--accent-soft);
 }
 .courses-story-move .icon {
   color: var(--good);

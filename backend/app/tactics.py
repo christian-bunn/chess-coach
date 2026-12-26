@@ -562,6 +562,9 @@ def after_puzzle(strength: Strength, puzzle_rating: float, score: float) -> Stre
 Mode = Literal["rated", "theme", "survival", "sprint"]
 RUNS = ("survival", "sprint")
 
+Level = Literal["easier", "normal", "harder"]
+LEVELS: dict[str, int] = {"easier": -300, "normal": 0, "harder": 300}  # what the student can ask of rated puzzles
+
 EASIER = 50  # rated puzzles are aimed this far under the student's rating: a bit more often solved than not
 WARM_UP = 200  # and a warm-up this far
 SPREAD = 60  # they vary by about this much
@@ -578,6 +581,8 @@ HISTORY = 3000  # rating points kept in full; older ones are thinned to one a da
 # Survival and Sprint are the same climb every time, whatever the student's rating, so scores can be compared.
 CLIMB = {"survival": (450, 25), "sprint": (400, 22)}  # the first puzzle's rating, and how much harder each one is
 RUN_LENGTH = 100
+DAILY = (1000, 1500)  # the ratings the puzzle of the day is drawn from
+DAILY_ANSWERS = 3  # and the most moves there are to find in it
 HARDEST = 2700
 
 
@@ -636,7 +641,8 @@ class TacticsStore:
             "again": {},  # missed puzzle: {"due": ISO time, "solved": times since}
             "days": {},  # day: [answered, solved]
             "runs": [],  # {"at", "mode", "score", "seconds"}
-            "current": {},  # what's being solved, so that a reload shows the same puzzle: "rated" or tags: puzzle
+            # What's being solved, so that a reload shows the same puzzle: "rated", "rated:harder" or tags: puzzle
+            "current": {},
             "since_repeat": 0,
         }
 
@@ -691,13 +697,14 @@ class TacticsStore:
 
     # Choosing puzzles
 
-    def next(self, tags: Sequence[str] = ()) -> Shown | None:
+    def next(self, tags: Sequence[str] = (), level: Level = "normal") -> Shown | None:
         """The puzzle to do now: a rated one, or with `tags` one of those themes (or of anything, for "mix"). It stays
-        the same until it's answered. None if there are no puzzles at all."""
-        key = "+".join(tags) or "rated"
+        the same until it's answered. `level` is for rated ones, and each level has its own puzzle waiting. None if
+        there are no puzzles at all."""
+        key = "+".join(tags) or ("rated" if level == "normal" else f"rated:{level}")
         current = self.puzzles.get(self.data["current"].get(key, ""))
         if current is None:
-            current = self._choose(tags)
+            current = self._choose(tags, 0 if tags else LEVELS[level])
             if current is None:
                 return None
             self._lately.append(current.about)
@@ -705,7 +712,7 @@ class TacticsStore:
             self._save()
         return Shown(current, self.answered(current.id))
 
-    def _choose(self, tags: Sequence[str]) -> Puzzle | None:
+    def _choose(self, tags: Sequence[str], offset: int = 0) -> Puzzle | None:
         themes = [t for t in tags if t in THEMES]
         if self.data["since_repeat"] >= BETWEEN_REPEATS:
             back = [p for p in self.missed() if not themes or any(t in p.themes for t in themes)]
@@ -715,7 +722,7 @@ class TacticsStore:
         if theme is not None:
             level = self._theme_strength(theme).rating - EASIER
         else:
-            level = self._strength().rating - (WARM_UP if MIX in tags else EASIER)
+            level = self._strength().rating - (WARM_UP if MIX in tags else EASIER) + offset
         # Some long solutions have a low rating, because each step is simple. They're still a lot for a newer player.
         most = 99 if theme is not None else next((n for below, n in LONGEST if level < below), 99)
         pool = self._fresh(self.rng.gauss(level, SPREAD), POOL, theme, most)
@@ -730,6 +737,12 @@ class TacticsStore:
         unseen = {*self.data["seen"], *skip, *self.data["current"].values()}
         return (self.puzzles.near(level, count, theme, unseen, most_answers)
                 or self.puzzles.near(level, count, theme, skip, most_answers))
+
+    def daily(self) -> Puzzle | None:
+        """The puzzle of the day: the same one all day, whatever has been solved."""
+        low, high = DAILY
+        pool = [p for p in self.puzzles.all if low <= p.rating <= high and p.answers <= DAILY_ANSWERS] or self.puzzles.all
+        return random.Random(self._today()).choice(pool) if pool else None
 
     def missed(self) -> list[Puzzle]:
         """The missed puzzles that are due again, the longest due first."""
@@ -756,6 +769,13 @@ class TacticsStore:
     def answered(self, pid: str) -> bool:
         """Whether the student has answered this puzzle before, so that another go isn't a first try."""
         return pid in self.data["seen"]
+
+    def answered_today(self, pid: str) -> bool:
+        return self.data["seen"].get(pid) == self._today()
+
+    def owed(self, pid: str) -> bool:
+        """Whether it was missed, and hasn't been solved often enough since."""
+        return pid in self.data["again"]
 
     def record(self, pid: str, mode: Mode, solved: bool, hinted: bool = False) -> Recorded:
         """The first answer to a puzzle, which is the one that counts. `solved`: every move right at the first try."""

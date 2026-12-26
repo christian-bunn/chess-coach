@@ -38,7 +38,8 @@ export function useRoute(): Route {
 export function navigate(to: string, { replace = false } = {}) {
   if (read() === to) return
   if (replace) {
-    window.history.replaceState(null, '', `#${to}`)
+    // The entry keeps what it knew about itself (how far down it was scrolled: ui/scroll.ts).
+    window.history.replaceState(window.history.state, '', `#${to}`)
     window.dispatchEvent(new HashChangeEvent('hashchange'))
   } else {
     window.location.hash = to

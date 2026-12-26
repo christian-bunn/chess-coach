@@ -1,0 +1,27 @@
+/* Your mistakes: what the shared puzzle and review styles don't cover. */
+
+/* The card is already the raised colour, so plain buttons on it use the darker one, links that look like buttons too. */
+.puzzle .moment-actions .btn:not(.primary, .danger) {
+  background: var(--surface);
+}
+.puzzle-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+}
+.moment .puzzle-hint p {
+  margin: 0;
+}
+.puzzle-hint .icon {
+  flex: none;
+  margin-top: 3px;
+}
+.puzzle-removing {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.puzzle-removing p {
+  margin: 0;
+}

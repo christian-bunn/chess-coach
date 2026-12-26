@@ -60,6 +60,8 @@ export interface Level {
 export interface Analysis {
   eval: Eval
   lines: { uci: string; san: string; eval: Eval; pv: string[] }[]
+  /** How many half-moves ahead the engine looked. */
+  depth?: number | null
 }
 
 /** Sent to the window when something of the student's may have been saved: a puzzle solved, a line learned. The day's
@@ -73,7 +75,7 @@ function unreachable(): Error {
 }
 // Requests that ask something and save nothing, though they're POSTs: the engine's opinion of a position or a move,
 // a hint, checking an answer.
-const ONLY_ASKING = /^\/(analyze|grade|hint|bot-move|speech|openings)\b|\/(check|move|hint|attempt|report|questions)$/
+const ONLY_ASKING = /^\/(analyze|grade|hint|bot-move|speech|openings|threat)\b|\/(check|move|hint|attempt|report|questions|pgn)$/
 
 /** Ask the backend for something. A `body` makes it a POST; what went wrong comes back as an Error to show. */
 export async function request<T>(path: string, body?: unknown, signal?: AbortSignal, method?: string): Promise<T> {
@@ -191,6 +193,24 @@ export interface OpeningPosition {
   moves: BookMove[]
 }
 
+/** How many of the student's own games, and how they went. (A game with no result is only in `games`.) */
+export interface Tally {
+  games: number
+  wins: number
+  draws: number
+  losses: number
+}
+
+/** What the student's own games as one colour did in a position (backend/app/openings.py, OwnGames.at). */
+export interface OwnGames extends Tally {
+  /** False when the position is further into a game than is looked up. */
+  counted: boolean
+  /** Each move played there, most games first. */
+  moves: (Tally & { uci: string; san: string })[]
+  /** The latest few of the games, and how many moves in the position was. */
+  recent: { id: string; opponent: string; outcome: 'win' | 'draw' | 'loss' | null; played_at: string | null; ply: number }[]
+}
+
 export interface PracticeStep {
   /** False once the moves have left the opening's lines. */
   on_line: boolean
@@ -243,6 +263,9 @@ export const api = {
     explore: (moves: string[], signal?: AbortSignal) => request<OpeningPosition>('/openings/explore', { moves }, signal),
     practice: (target: string[], moves: string[], signal?: AbortSignal) =>
       request<PracticeStep>('/openings/practice', { target, moves }, signal),
+    /** The student's own games as `color` that reached the position after `moves`. */
+    mine: (moves: string[], color: 'white' | 'black', signal?: AbortSignal) =>
+      request<OwnGames>('/openings/mine', { moves, color }, signal),
   },
   repertoire: {
     list: () => request<Repertoire>('/repertoire'),
@@ -261,12 +284,14 @@ export const api = {
     /** Save the last move in `moves` as a puzzle, if it was a mistake (the backend checks). */
     save: (moves: string[]) => request<{ saved: boolean; id: string | null }>('/puzzles', { moves }),
     attempt: (id: string, uci: string, signal?: AbortSignal) =>
-      request<{ grade: MoveGrade; correct: boolean }>(`/puzzles/${id}/attempt`, { uci }, signal),
+      request<{ grade: MoveGrade; correct: boolean; close: boolean }>(`/puzzles/${id}/attempt`, { uci }, signal),
     /** `seconds`: how long it took, for the time on the Progress page. */
     result: (id: string, solved: boolean, seconds?: number) => request<Puzzle>(`/puzzles/${id}/result`, { solved, seconds }),
     /** Why the engine's move is the one, a move at a time. It takes the engine a few seconds the first time. */
     why: (id: string, signal?: AbortSignal) => request<Walk>(`/puzzles/${id}/why`, undefined, signal),
     remove: (id: string) => request<{ removed: boolean }>(`/puzzles/${id}`, undefined, undefined, 'DELETE'),
+    /** The game it's from, and the move in it (1 = White's first). An error if that game isn't kept here. */
+    game: (id: string, signal?: AbortSignal) => request<{ id: string; move: number }>(`/puzzles/${id}/game`, undefined, signal),
   },
   courses: {
     list: () => request<CourseInfo[]>('/courses'),

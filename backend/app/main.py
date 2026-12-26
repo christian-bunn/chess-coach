@@ -19,6 +19,7 @@ from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from .activity import ActivityLog
+from .backup import daily as back_up
 from .config import PROJECT_ROOT, Settings
 from .engine import EngineService
 from .openings import load as load_openings
@@ -30,6 +31,8 @@ from .speech import Speech
 async def lifespan(app: FastAPI):
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
     settings = Settings.from_env()
+    # Before anything opens the student's files: a copy of them as they were when the coach was started.
+    await asyncio.to_thread(back_up, settings.progress_dir)
     engines = EngineService(settings)
     await engines.start()
     app.state.engines = engines

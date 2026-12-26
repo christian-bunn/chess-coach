@@ -3,7 +3,7 @@ import { Button, Chip, Failed, Icon, Loading, Page, ProgressBar } from '../../ui
 import { endgames, type DrillCard } from './api'
 import { DrillPage } from './Drill'
 import './endgames.css'
-import { SmallBoard, Standing, useFetched } from './parts'
+import { SmallBoard, Standing, countMoves, useFetched } from './parts'
 
 /** /learn/endgames: every drill, from the easiest up. /learn/endgames/<drill>: one of them. */
 export default function EndgamesPage() {
@@ -45,9 +45,9 @@ function Path() {
               </Button>
             )}
             <div className="endgames-total">
-              <ProgressBar value={path.summary.tried / path.summary.total} label="Drills tried" />
+              <ProgressBar value={path.summary.done / path.summary.total} label="Drills done" />
               <span className="muted">
-                {path.summary.tried} of {path.summary.total} tried
+                {path.summary.done} of {path.summary.total} done
                 {path.summary.due > 0 && ` · ${path.summary.due} due`}
                 {path.summary.mastered > 0 && ` · ${path.summary.mastered} mastered`}
               </span>
@@ -87,6 +87,7 @@ function Step({ drill, next }: { drill: DrillCard; next: boolean }) {
             {drill.stretch && <Chip>A stretch</Chip>}
             <Standing progress={progress} />
           </span>
+          {progress.best_moves !== null && <span className="endgames-quickest">Quickest win: {countMoves(progress.best_moves)}</span>}
         </span>
         <Icon name="right" className="icon endgames-go" />
       </Link>

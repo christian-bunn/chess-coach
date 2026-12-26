@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from typing import Literal
 
@@ -10,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ..config import Settings
-from ..openings import BookLine, continuations, featured, name_of, opening, practice_moves, search
+from ..openings import BookLine, OwnGames, continuations, featured, name_of, opening, practice_moves, search
 from ..repertoire import Entry, RepertoireStore
 from .common import MovesIn, activity, replay
 
@@ -19,6 +20,7 @@ router = APIRouter()
 
 def setup(state, settings: Settings) -> None:
     state.repertoire = RepertoireStore(settings.progress_dir / "repertoire.json")
+    state.own_games = OwnGames()
 
 
 def signals(state) -> dict:
@@ -28,6 +30,10 @@ def signals(state) -> dict:
 
 class PracticeIn(MovesIn):
     target: list[str] = Field(max_length=100)  # the opening being practised (UCI, from the start)
+
+
+class MineIn(MovesIn):
+    color: Literal["white", "black"]  # the side the student had
 
 
 class RepertoireIn(BaseModel):
@@ -81,6 +87,14 @@ async def explore_opening(body: MovesIn) -> dict:
             for c in continuations(board)
         ],
     }
+
+
+@router.post("/api/openings/mine")
+async def own_games(body: MineIn, request: Request) -> dict:
+    """What the student's own games did in the position after `moves` (see OwnGames.at)."""
+    board, state = replay(body.moves), request.app.state
+    # In a thread: the first time, every game has to be read.
+    return await asyncio.to_thread(state.own_games.at, state.library, board, body.color)
 
 
 @router.post("/api/openings/practice")

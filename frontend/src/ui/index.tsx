@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from 'react'
 import { Link } from '../router'
 import { Icon, type IconName } from './icons'
+import { useTitle } from './title'
 
 export { Icon, type IconName } from './icons'
 
@@ -46,6 +47,7 @@ export function Page({ title, intro, back, actions, children }: {
   actions?: ReactNode
   children: ReactNode
 }) {
+  useTitle(title)
   return (
     <div className="page">
       <header className="page-head">

@@ -150,7 +150,7 @@
   flex-direction: column;
   gap: 8px;
 }
-.rev-selected p {
+.rev-selected .rev-what {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -158,6 +158,31 @@
   /* Room for two lines, so what's below stays put from move to move. */
   min-height: 3em;
   align-content: center;
+}
+
+.rev-line {
+  font-size: 0.92rem;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.step-buttons .rev-mistake {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+}
+.rev-mistake.right {
+  flex-direction: row-reverse;
+}
+.rev-narrow .rev-practice {
+  margin-top: 10px;
+}
+
+/* Taking the game elsewhere */
+
+.rev-export p {
+  font-size: 0.92rem;
 }
 
 /* Key moments */

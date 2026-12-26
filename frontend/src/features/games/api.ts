@@ -76,6 +76,11 @@ export const games = {
     request<Queue>('/analyse/queue', change),
 }
 
+export const SPEEDS: { id: Speed; label: string }[] = [
+  { id: 'rapid', label: 'Rapid' }, { id: 'blitz', label: 'Blitz' }, { id: 'bullet', label: 'Bullet' },
+  { id: 'classical', label: 'Classical' }, { id: 'daily', label: 'Daily' },
+]
+
 export const SOURCES: Record<Source, string> = { app: 'Played here', 'chess.com': 'Chess.com', lichess: 'Lichess', pgn: 'PGN' }
 
 /** "24 Oct 2026" */

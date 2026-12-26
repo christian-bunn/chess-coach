@@ -1,86 +1,104 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BEST_ARROW } from '../../board/arrows'
 import { BoardStage } from '../../board/BoardStage'
 import { gameFrom, squaresOf } from '../../board/game'
 import { GOOD_GRADES } from '../../board/grades'
+import { analyseAddress } from '../../board/links'
+import { StepButtons } from '../../board/StepButtons'
+import { useMoveKeys } from '../../board/useMoveKeys'
 import { navigate } from '../../router'
 import { useApp } from '../../state'
 import { fromNow } from '../../time'
 import { Button, Callout, Chip, Icon, ProgressBar } from '../../ui'
-import * as api from './api'
-import { count, dueLines, isMine, label, learnedToday, newLines, runAddress, type Mode } from './lines'
+import type * as api from './api'
+import { count, isMine, label, learnedToday, newLines, runAddress, type Mode, type Queue } from './lines'
 import { Moves } from './Moves'
 import { useKeys } from './useKeys'
-import { useRun } from './useRun'
+import { useQueue, type Step } from './useQueue'
+import { forgetRun, useRun } from './useRun'
 
 const PLENTY = 3 // new lines in a day, before it's worth stopping to let them sink in
 const REACTIONS = ['Yes', "That's it", 'Right', 'Good', 'Exactly']
 
 /** A line on the board: learning it with its moves shown, or playing it from memory. */
-export function Run({ course, line, mode, everything, reload, again }: {
+export function Run({ course, line, mode, queue, finished, onRecorded, afresh }: {
   course: api.Course
   line: api.CourseLine
   mode: Mode
-  /** Going through everything that's due, in any course. */
-  everything: boolean
-  reload: () => Promise<void>
-  /** Run it once more, from the start. */
-  again: () => void
+  /** What the session goes on to. */
+  queue: Queue
+  /** Coming back to this line after finishing it: how many of its moves were on the board. */
+  finished: number | null
+  onRecorded: (progress: api.LineProgress) => void
+  /** The next address is a new run, even if it's this line's again. */
+  afresh: () => void
 }) {
   const { playFrom } = useApp()
-  const run = useRun(course, line, mode, reload)
+  const run = useRun(course, line, mode, finished !== null, onRecorded)
   const { at, status } = run
-  const [look, setLook] = useState<number | null>(null) // a position picked from the finished line
-  const [more, setMore] = useState<api.NextLine | null | undefined>(undefined)
+  const session = useQueue(course, line, mode, queue, run)
+  const { next } = session
+  // An earlier position being looked at. While the line is being played, null is the position to move from.
+  const [look, setLook] = useState<number | null>(finished !== null && finished < at ? finished : null)
   const home = `/learn/courses/${course.id}`
   const done = status === 'done'
+  const lookingBack = look !== null && !done
   const yourTurn = status === 'thinking' || status === 'wrong'
   const them = course.side === 'white' ? 'Black' : 'White'
   const onBoard = look ?? at
 
-  // What follows: another line that's due, or else a new one.
+  // A new move brings the board back to where the line has got to.
+  const seen = useRef(at)
   useEffect(() => {
-    if (!run.recorded || mode === 'learn') return
-    if (everything) {
-      api.next().then((found) => setMore(found.due[0] ?? null), () => setMore(null))
-      return
-    }
-    const due = dueLines(course).find((l) => l.id !== line.id)
-    const fresh = newLines(course)[0]
-    const found = due ?? fresh
-    setMore(found ? { kind: due ? 'review' : 'learn', course: course.id, name: course.name, line: found.id, title: found.title } : null)
-  }, [run.recorded])
+    if (seen.current === at) return
+    seen.current = at
+    setLook(null)
+  }, [at])
+  const step = (ply: number) => setLook(ply >= at && !done ? null : Math.max(0, Math.min(at, ply)))
+  useMoveKeys(at > 0 ? {
+    back: () => step(onBoard - 1),
+    forward: () => step(onBoard + 1),
+    first: () => step(0),
+    last: () => step(at),
+  } : null)
 
-  const goTo = (to: api.NextLine) =>
-    navigate(runAddress(to.course, to.line, to.kind === 'review' ? 'review' : 'learn', everything), { replace: true })
-  const fromMemory = () => navigate(runAddress(course.id, line.id, 'review', everything), { replace: true })
+  const goTo = (address: string) => {
+    afresh()
+    navigate(address, { replace: true })
+  }
+  const thisLine = (how: Mode) => {
+    forgetRun(course.id, line.id)
+    goTo(runAddress(course.id, line.id, how, session.queue))
+  }
 
   const primary: { text: string; go: () => void } | null =
     status === 'intro'
       ? { text: 'Start', go: run.begin }
-      : status === 'wrong' && mode === 'review' && !run.shown
-        ? { text: 'Show me', go: run.show }
-        : done && run.unsaved
-          ? { text: 'Try saving again', go: () => void run.record() }
-          : !done || !run.recorded
-            ? null
-            : mode === 'learn'
-              ? { text: 'Play it from memory', go: fromMemory }
-              : more
-                ? { text: more.kind === 'review' ? 'Next line to review' : `Learn: ${more.title}`, go: () => goTo(more) }
-                : more === null
-                  ? { text: everything ? 'All courses' : 'Back to the course', go: () => navigate(everything ? '/learn/courses' : home) }
-                  : null
-  useKeys(primary?.go ?? null, {
-    ...(yourTurn && mode === 'review' && !run.shown && { h: run.show }),
-    ...(done && {
-      ArrowLeft: () => setLook(Math.max(0, onBoard - 1)),
-      ArrowRight: () => setLook(Math.min(line.moves.length, onBoard + 1)),
-    }),
-  })
+      : lookingBack
+        ? { text: 'Back to your move', go: () => setLook(null) }
+        : status === 'wrong' && mode === 'review' && !run.shown
+          ? { text: run.hinted ? 'Show me' : 'Give me a hint', go: run.help }
+          : done && run.unsaved
+            ? { text: 'Try saving again', go: () => void run.record() }
+            : !done || !run.recorded
+              ? null
+              : mode === 'learn'
+                ? { text: 'Play it from memory', go: () => thisLine('review') }
+                : session.stuck
+                  ? { text: 'Look again', go: session.lookAgain }
+                  : next && session.nextTo
+                    ? { text: nextLabel(next), go: () => goTo(session.nextTo!) }
+                    : next === null
+                      ? { text: queue.everything ? 'All courses' : 'Back to the course', go: () => navigate(queue.everything ? '/learn/courses' : home) }
+                      : null
+  const canAsk = yourTurn && mode === 'review' && !run.shown && !lookingBack
+  useKeys(primary?.go ?? null, canAsk ? { h: run.help } : {})
 
   const last = line.moves[onBoard - 1]
-  const target = yourTurn && run.shown ? squaresOf(line.moves[at]) : null
+  const target = yourTurn && run.shown && !lookingBack ? squaresOf(line.moves[at]) : null
+  const soFar = line.moves.slice(0, onBoard)
+  const game = gameFrom(soFar)
+  const { left } = session
   return (
     <BoardStage
       // From memory, the line's name would give the game away.
@@ -89,39 +107,64 @@ export function Run({ course, line, mode, everything, reload, again }: {
       back={{ to: home, label: 'Course' }}
       taken={false}
       board={{
-        game: gameFrom(line.moves.slice(0, onBoard)), orientation: course.side, userColor: course.side === 'white' ? 'w' : 'b',
-        interactive: yourTurn, lastMove: last ? squaresOf(last) : null, badge: null,
+        game, orientation: course.side, userColor: course.side === 'white' ? 'w' : 'b',
+        interactive: yourTurn && !lookingBack, lastMove: last ? squaresOf(last) : null, badge: null,
         arrows: target ? [{ startSquare: target.from, endSquare: target.to, color: BEST_ARROW }] : [],
-        marks: status === 'wrong' && run.wrong ? { [run.wrong.uci.slice(2, 4)]: 'bad' } : undefined,
+        highlight: canAsk && run.hinted ? squaresOf(line.moves[at]).from : null,
+        marks: status === 'wrong' && run.wrong && !lookingBack ? { [run.wrong.uci.slice(2, 4)]: 'bad' } : undefined,
         onMove: run.move, animate: look === null,
       }}
+      under={status !== 'intro' && <StepButtons at={onBoard} of={at} onStep={step} />}
     >
       <div className="courses-run">
         <header className="courses-run-head">
           <Chip tone={mode === 'learn' ? 'accent' : 'info'}>{mode === 'learn' ? 'Learning' : 'From memory'}</Chip>
           <ProgressBar value={at / line.moves.length} label="How far through the line" tone={done ? 'good' : 'accent'} />
+          {mode === 'review' && left !== undefined && left !== null && left > 0 && (queue.everything || queue.lines || left > 1) && (
+            <span className="muted">{left} left</span>
+          )}
         </header>
         <div className="courses-run-body">
           {status === 'intro' ? (
             <Intro title={course.chapters[line.chapter]} text={course.intros[line.chapter]} />
           ) : done ? (
-            <Done course={course} line={line} mode={mode} run={run} caughtUp={everything && more === null}>
+            <Done
+              course={course} line={line} mode={mode} run={run} onStep={step}
+              caughtUp={queue.everything && run.recorded !== null && next === null} stuck={mode === 'review' ? session.stuck : null}
+            >
               <div className="courses-actions">
                 {primary && <Button variant="primary" size="large" icon="forward" onClick={primary.go}>{primary.text}</Button>}
-                {!gameFrom(line.moves).isGameOver() && (
-                  <Button icon="pawn" onClick={() => playFrom({ moves: line.moves, side: course.side, name: course.name, back: home })}>
+                {onBoard > 0 && !game.isGameOver() && (
+                  <Button
+                    icon="pawn" title="Play a game from the position on the board"
+                    onClick={() => playFrom({
+                      moves: soFar, side: course.side, name: course.name,
+                      back: `${runAddress(course.id, line.id, mode, queue)}&finished=${onBoard}`,
+                    })}
+                  >
                     Play on from here
                   </Button>
                 )}
-                {mode === 'review' && <Button icon="refresh" onClick={again}>Again</Button>}
+                <Button to={analyseAddress({ moves: line.moves, at: onBoard, side: course.side })} icon="search">Analyse this</Button>
+                {mode === 'review' && !(next?.course === course.id && next.line === line.id) && (
+                  <Button icon="refresh" onClick={() => thisLine('review')}>Again</Button>
+                )}
                 {mode === 'review' && run.missed.length > 0 && (
-                  <Button icon="eye" onClick={() => navigate(runAddress(course.id, line.id, 'learn', everything), { replace: true })}>
-                    See the moves again
-                  </Button>
+                  <Button icon="eye" onClick={() => thisLine('learn')}>See the moves again</Button>
                 )}
               </div>
-              <Moves course={course} line={line} upTo={at} shown={onBoard} onPick={setLook} />
+              <Moves course={course} line={line} upTo={at} shown={onBoard} onPick={step} />
+              {onBoard > 0 && <Story line={line} at={onBoard - 1} quiet />}
             </Done>
+          ) : lookingBack ? (
+            <>
+              {onBoard > 0
+                ? <Story line={line} at={onBoard - 1} quiet />
+                : <p className="courses-prompt">This is where the line starts.</p>}
+              <div className="courses-actions">
+                <Button variant="primary" icon="forward" onClick={() => setLook(null)}>Back to your move</Button>
+              </div>
+            </>
           ) : at < run.skip ? (
             <p className="courses-prompt">You know how this one starts, so here are the first moves…</p>
           ) : mode === 'learn' ? (
@@ -132,21 +175,40 @@ export function Run({ course, line, mode, everything, reload, again }: {
         </div>
         {!done && (
           <footer className="courses-run-foot">
-            {primary && (
-              <Button variant="primary" icon={status === 'intro' ? 'start' : 'eye'} onClick={primary.go}>{primary.text}</Button>
+            {!lookingBack && (primary || canAsk || session.skipTo) && (
+              <div className="courses-actions">
+                {primary && (
+                  <Button variant="primary" icon={status === 'intro' ? 'start' : run.hinted ? 'eye' : 'bulb'} onClick={primary.go}>{primary.text}</Button>
+                )}
+                {canAsk && status !== 'wrong' && (
+                  <Button
+                    icon={run.hinted ? 'eye' : 'bulb'} onClick={run.help}
+                    title={`${run.hinted ? 'Draw the move on the board' : 'Point at the piece to move'} (H). It counts as one to go over.`}
+                  >
+                    {run.hinted ? 'Show me' : 'Hint'}
+                  </Button>
+                )}
+                {session.skipTo && (
+                  <Button variant="quiet" icon="forward" title="Come back to this line after the others" onClick={() => goTo(session.skipTo!)}>
+                    Skip for now
+                  </Button>
+                )}
+              </div>
             )}
-            {yourTurn && mode === 'review' && !run.shown && status !== 'wrong' && (
-              <Button icon="bulb" onClick={run.show} title="Draw the move on the board (H). It counts as one to go over.">
-                Show me
-              </Button>
-            )}
-            {at > 0 && <Moves course={course} line={line} upTo={at} />}
+            {at > 0 && <Moves course={course} line={line} upTo={at} shown={onBoard} onPick={step} />}
           </footer>
         )}
       </div>
     </BoardStage>
   )
 }
+
+const nextLabel = (next: Step) =>
+  next.kind === 'learn'
+    ? `Learn: ${next.title}`
+    : next.kind === 'review'
+      ? 'Next line to review'
+      : `Once more: ${next.title || 'one from earlier'}`
 
 function Intro({ title, text }: { title: string; text: string }) {
   return (
@@ -159,11 +221,13 @@ function Intro({ title, text }: { title: string; text: string }) {
 }
 
 /** A move with its story: the plan first, then, smaller, what it does on the board. */
-function Story({ line, at, quiet = false, children }: {
+function Story({ line, at, quiet = false, onShow, children }: {
   line: api.CourseLine
   at: number
   /** Something already played, rather than the move to think about now. */
   quiet?: boolean
+  /** Put its position on the board. */
+  onShow?: () => void
   children?: ReactNode
 }) {
   const [idea, note] = [line.ideas[at], line.notes[at]]
@@ -171,7 +235,9 @@ function Story({ line, at, quiet = false, children }: {
     <div className={`courses-story ${quiet ? 'quiet' : ''}`}>
       <strong className="courses-story-move">
         {children}
-        {label(at, line.sans[at])}
+        {onShow
+          ? <button type="button" title="Show it on the board" onClick={onShow}>{label(at, line.sans[at])}</button>
+          : label(at, line.sans[at])}
         {line.traps.includes(at) && <Chip tone="bad">A mistake</Chip>}
       </strong>
       {idea && <p>{idea}</p>}
@@ -212,7 +278,7 @@ function Learning({ course, line, run, them }: PanelProps) {
 }
 
 function Remembering({ course, line, run, them }: PanelProps) {
-  const { at, status, right, wrong, shown } = run
+  const { at, status, missed, right, wrong, shown, hinted } = run
   const theirs = at > 0 && !isMine(course, at - 1) ? label(at - 1, line.sans[at - 1]) : null
   const grade = wrong?.grade
   return (
@@ -230,10 +296,12 @@ function Remembering({ course, line, run, them }: PanelProps) {
             {!grade
               ? 'Have another go.'
               : GOOD_GRADES.has(grade.classification)
-                ? "That's a good move too, but this course has another plan. Have another go."
+                ? `That's a good move too, but this course has another plan. ${missed.includes(at) ? '' : "It doesn't count against you. "}Have another go.`
                 : `${grade.message ?? "It's not as good as it looks."} Have another go.`}
           </p>
         </Callout>
+      ) : hinted ? (
+        <p className="courses-prompt">It's the piece that's lit up. Where does it go?</p>
       ) : (
         <p className="courses-prompt">
           {theirs ? <>{them} played <strong>{theirs}</strong>. What's your move?</> : "You're White. How do you start?"}
@@ -248,10 +316,14 @@ function Remembering({ course, line, run, them }: PanelProps) {
   )
 }
 
-function Done({ course, line, mode, run, caughtUp, children }: Omit<PanelProps, 'them'> & {
+function Done({ course, line, mode, run, onStep, caughtUp, stuck, children }: Omit<PanelProps, 'them'> & {
   mode: Mode
+  /** Put the position after this many moves on the board. */
+  onStep: (ply: number) => void
   /** That was the last line due, in any course. */
   caughtUp: boolean
+  /** Why what's due next isn't known. */
+  stuck: string | null
   children: ReactNode
 }) {
   const { missed, recorded, unsaved } = run
@@ -281,6 +353,11 @@ function Done({ course, line, mode, run, caughtUp, children }: Omit<PanelProps, 
           </p>
         </div>
       </div>
+      {stuck && recorded && (
+        <Callout tone="bad" title="Couldn't see what's due next">
+          <p>This line is saved. {stuck}</p>
+        </Callout>
+      )}
       {caughtUp && (
         <Callout tone="good" title="You're all caught up">
           <p>That was the last line due.</p>
@@ -296,14 +373,14 @@ function Done({ course, line, mode, run, caughtUp, children }: Omit<PanelProps, 
           <p>That's plenty. They'll stick better after a night's sleep, so this is a good place to stop.</p>
         </Callout>
       )}
-      {missed.map((i) => <Story key={i} line={line} at={i} quiet />)}
+      {missed.map((i) => <Story key={i} line={line} at={i} quiet onShow={() => onStep(i + 1)} />)}
       <Callout tone="info" title="What to do from here">
         <p>{line.closing}</p>
       </Callout>
       {children}
       <details className="courses-recap">
         <summary>The line, move by move</summary>
-        {line.sans.map((_, i) => ((isMine(course, i) || line.ideas[i]) && i >= 2 ? <Story key={i} line={line} at={i} quiet /> : null))}
+        {line.sans.map((_, i) => ((isMine(course, i) || line.ideas[i]) && i >= 2 ? <Story key={i} line={line} at={i} quiet onShow={() => onStep(i + 1)} /> : null))}
       </details>
     </>
   )

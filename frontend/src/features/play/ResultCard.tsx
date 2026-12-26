@@ -19,6 +19,8 @@ interface ResultCardProps {
   canReview: boolean
   onReview: () => void
   onRematch: () => void
+  /** The same again with the other colour. Left out where the position decides who has which. */
+  onSwap?: () => void
   onRecordAgain: () => void
 }
 
@@ -29,7 +31,7 @@ function headline(outcome: Outcome, level: Level | null): string {
 
 /** How the game went, and what to do next. */
 export function ResultCard({
-  outcome, level, levels, plies, setPlies, userColor, assistance, recorded, canReview, onReview, onRematch, onRecordAgain,
+  outcome, level, levels, plies, setPlies, userColor, assistance, recorded, canReview, onReview, onRematch, onSwap, onRecordAgain,
 }: ResultCardProps) {
   const buttons = useRef<HTMLDivElement>(null)
   useEffect(() => buttons.current?.querySelector('button')?.focus({ preventScroll: true }), [])
@@ -79,10 +81,11 @@ export function ResultCard({
 
       <div className="play-after" ref={buttons}>
         {canReview && <Button variant="primary" size="large" icon="chart" onClick={onReview}>Review the game</Button>}
-        <Button size="large" icon="refresh" onClick={onRematch} title={setPlies ? 'The same position again' : 'The same opponent, with the colours swapped'}>
+        <Button size="large" icon="refresh" onClick={onRematch} title={setPlies ? 'The same position again' : 'The same opponent and the same colour'}>
           Rematch
         </Button>
-        <Button size="large" to={newOpponent ? `/play/new?bot=${newOpponent.id}` : '/play/new'}>New opponent</Button>
+        {onSwap && <Button size="large" icon="flip" onClick={onSwap} title={`The same opponent, with you as ${userColor === 'white' ? 'Black' : 'White'}`}>Swap colours</Button>}
+        <Button size="large" className={onSwap ? 'play-after-wide' : ''} to={newOpponent ? `/play/new?bot=${newOpponent.id}` : '/play/new'}>New opponent</Button>
       </div>
       {newOpponent && (
         <p className="play-next">

@@ -1,9 +1,12 @@
-import { Suspense, lazy, useEffect, useRef, useState, type ComponentType, type LazyExoticComponent } from 'react'
+import { Component, Suspense, lazy, useEffect, useRef, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
 import { SAVED, api } from './api'
 import { Link, useRoute } from './router'
 import { useApp } from './state'
 import { JustDone, TodayCount, useToday } from './today'
-import { Button, Icon, Loading, type IconName } from './ui'
+import { Button, Callout, Icon, Loading, type IconName } from './ui'
+import { useScrollMemory } from './ui/scroll'
+import { Shortcuts, showShortcuts } from './ui/Shortcuts'
+import { setSection } from './ui/title'
 
 type PageComponent = LazyExoticComponent<ComponentType>
 
@@ -54,8 +57,32 @@ function Logo() {
   )
 }
 
+/** A page that can't be shown (its code didn't arrive because the coach was closed, or something in it went wrong)
+ * says so in its own place. Without this, one page failing would take the menu and everything else with it. Going
+ * to another page clears it. */
+class Guard extends Component<{ at: string; children: ReactNode }, { failed: boolean; at: string }> {
+  state = { failed: false, at: this.props.at }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  static getDerivedStateFromProps(props: { at: string }, state: { failed: boolean; at: string }) {
+    return props.at === state.at ? null : { failed: false, at: props.at }
+  }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className="page">
+        <Callout tone="bad" title="This page didn't open">
+          <p>If the coach was closed or has just been updated, open it again and reload. Nothing you've done is lost.</p>
+          <Button size="small" icon="refresh" onClick={() => window.location.reload()}>Reload</Button>
+        </Callout>
+      </div>
+    )
+  }
+}
+
 export default function App() {
-  const { parts } = useRoute()
+  const { parts, path, query } = useRoute()
   const { offline, connection, mistakes, coach } = useApp()
   const { address, Page } = pageFor(parts)
   const section = `/${parts[0] ?? ''}`
@@ -87,19 +114,17 @@ export default function App() {
       setFresh((n) => n + 1)
     }
   }, [offline])
+  // A new page starts at the top; Back returns to where the page was left.
+  useScrollMemory(`${path}?${query}`)
+  // The browser's tab and history say where you are (the page adds its own name: ui/title.ts).
   useEffect(() => {
-    document.querySelector('.content')?.scrollTo({ top: 0 })
-  }, [address])
-  // The browser's tab and history say where you are.
-  useEffect(() => {
-    const here = section === '/settings' ? 'Settings' : NAV.find((n) => n.to === section && n.to !== '/')?.label
-    document.title = here ? `${here} · Chess Coach` : 'Chess Coach'
+    setSection(section === '/settings' ? 'Settings' : (NAV.find((n) => n.to === section && n.to !== '/')?.label ?? ''))
   }, [section])
 
   const count: Record<string, number> = { '/tactics': mistakes.summary?.due ?? 0, '/learn': linesDue }
   const playing = coach.phase !== 'setup' && coach.phase !== 'over'
   const links = NAV.map(({ to, label, icon }) => (
-    <Link key={to} to={to} className={`nav-link ${section === to ? 'active' : ''}`} aria-current={section === to ? 'page' : undefined}>
+    <Link key={to} to={to} title={label} className={`nav-link ${section === to ? 'active' : ''}`} aria-current={section === to ? 'page' : undefined}>
       <Icon name={icon} size={22} />
       <span>{label}</span>
       {!!count[to] && <em title={`${count[to]} due`}>{count[to]}</em>}
@@ -113,7 +138,11 @@ export default function App() {
         {links}
         <div className="nav-gap" />
         {section !== '/' && <TodayCount plan={today.plan} />}
-        <Link to="/settings" className={`nav-link ${section === '/settings' ? 'active' : ''}`}>
+        <button type="button" className="nav-link" title="Keyboard shortcuts (?)" onClick={showShortcuts}>
+          <Icon name="keys" size={22} />
+          <span>Shortcuts</span>
+        </button>
+        <Link to="/settings" title="Settings" className={`nav-link ${section === '/settings' ? 'active' : ''}`} aria-current={section === '/settings' ? 'page' : undefined}>
           <Icon name="gear" size={22} />
           <span>Settings</span>
         </Link>
@@ -129,12 +158,15 @@ export default function App() {
             <span>It's still starting, or it's been closed. If it's closed, open Chess Coach again; this page will carry on by itself.</span>
           </div>
         )}
-        <Suspense fallback={<Loading />}>
-          <Page key={`${address} ${fresh}`} />
-        </Suspense>
+        <Guard at={`${path} ${fresh}`}>
+          <Suspense fallback={<Loading />}>
+            <Page key={`${address} ${fresh}`} />
+          </Suspense>
+        </Guard>
       </main>
       {today.justDone && section !== '/' && <JustDone done={today.justDone} onClose={today.dismiss} />}
       <nav className="tabbar" aria-label="Main">{links}</nav>
+      <Shortcuts />
     </div>
   )
 }

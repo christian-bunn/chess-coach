@@ -1,4 +1,4 @@
-import { request } from '../../api'
+import { request, type Analysis } from '../../api'
 import type { PhaseName } from '../../review/report'
 
 /** Something that keeps going wrong (backend/app/insights.py, weaknesses). */
@@ -12,7 +12,18 @@ export interface Weakness {
   practice: string
   /** False while there are too few games to be sure. */
   certain: boolean
-  example: { game: string; ply: number; move: string; opponent: string; played_at: string | null; text: string }
+  example: Example
+  /** Every one of them, the newest first. */
+  examples: Example[]
+}
+
+export interface Example {
+  game: string
+  ply: number
+  move: string
+  opponent: string
+  played_at: string | null
+  text: string
 }
 
 export interface Results {
@@ -38,6 +49,36 @@ export interface Overview {
   openings: (Results & { name: string; color: 'white' | 'black'; opening_accuracy: number | null })[]
   phases: { phases: Record<PhaseName, { accuracy: number | null; games: number }>; weakest: PhaseName | null; text: string }
   trend: { text: string }
+  /** Games played with hints and take-backs: in the weaknesses, but not in the results or the averages. */
+  coached: number
+  /** How many games there are before any filter, and what they can be narrowed down to. */
+  all_games: number
+  choices: { sources: string[]; speeds: string[] }
 }
 
-export const fetchOverview = () => request<Overview>('/analyse/overview')
+/** Only some of the games: from one place, at one speed, or played since a day ("2026-10-24"). */
+export interface OverviewFilter {
+  source?: string
+  speed?: string
+  since?: string
+}
+
+export function fetchOverview(only: OverviewFilter = {}, signal?: AbortSignal) {
+  const query = new URLSearchParams(Object.entries(only).filter(([, value]) => value))
+  return request<Overview>(`/analyse/overview${query.size ? `?${query}` : ''}`, undefined, signal)
+}
+
+/** The first game in some pasted PGN: its moves (UCI), and where it starts from if that isn't the usual place. */
+export const readPgn = (text: string) => request<{ moves: string[]; fen: string | null }>('/analyse/pgn', { text })
+
+/** A longer look at a position than api.analyze takes. */
+export const lookDeeper = (moves: string[], fen?: string, signal?: AbortSignal) =>
+  request<Analysis>('/analyze', { moves, fen, deep: true }, signal)
+
+/** What the side that has just moved is threatening, or null if it isn't threatening anything. */
+export interface Threat {
+  uci: string
+  san: string
+}
+export const fetchThreat = (moves: string[], fen?: string, signal?: AbortSignal) =>
+  request<Threat | null>('/threat', { moves, fen }, signal)

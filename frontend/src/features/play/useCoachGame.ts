@@ -3,13 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, type Classification, type Eval, type Level, type MoveGrade } from '../../api'
 import {
   UNTIMED, afterMove, cannotMate, describeTimeControl, newClock, startClock, stopClock, timeControl, timeLeft,
-  TIME_CONTROLS, type Clock,
+  type Clock,
 } from '../../board/clock'
 import { buildGame, moveLabel, other, toMove, type Ply, type ReviewSnapshot, type Side } from '../../board/game'
 import { GOOD_GRADES } from '../../board/grades'
 import { play } from '../../board/sounds'
 import { playApi, type PracticeOpening, type RecordedGame } from './api'
-import { keepGame, keptGame } from './kept'
+import { keepGame, keptGame, whenKeptElsewhere } from './kept'
 import { speak, stopSpeaking, whenQuiet } from './voice'
 
 export { buildGame, moveLabel, type Ply, type ReviewSnapshot, type Side } from '../../board/game'
@@ -98,7 +98,11 @@ export interface GameState {
   resigned: boolean
   /** The game's clocks, or null for an untimed game. */
   clock: Clock | null
-  /** The time control for new games (an id from TIME_CONTROLS, or UNTIMED). */
+  /** What the side that made each move had left after it (ms). Null for a move made off the clock. */
+  clocks: (number | null)[]
+  /** This game's own time control (an id for timeControl(), or UNTIMED). Null in a game kept by an older version. */
+  timing: string | null
+  /** The time control for new games (an id for timeControl(), or UNTIMED). */
   timeControl: string
   /** How the game ended if a side ran out of time. */
   timedOut: string | null
@@ -112,6 +116,10 @@ export interface GameState {
   startedFrom: string | null
   /** The opening the opponent is steered into, if the student chose one to practise. */
   practising: Pick<PracticeOpening, 'name' | 'moves'> | null
+  /** How many moves there have to be before the student can offer a draw (again). */
+  drawAgainAt: number
+  /** The game is being played in another tab: this one only shows it, until the student comes back here. */
+  elsewhere: boolean
 }
 
 const SETTING_KEYS = {
@@ -195,6 +203,13 @@ function outcomeOnBoard(game: Chess, userColor: Side): Outcome | null {
   return null
 }
 
+const AGREED: Outcome = { result: 'draw', how: 'by agreement', text: 'Draw by agreement.' }
+// The opponent goes by the engine: it agrees to a draw unless it's more than a pawn better, but not in the first 30
+// moves. Turned down, the student can ask again five moves later.
+const DRAW_FROM = 60
+const DRAW_AGAIN_AFTER = 10
+const DRAW_WITHIN = 100
+
 const RESIGNED: Outcome = { result: 'loss', how: 'by resignation', text: 'You resigned. Your opponent wins this one.' }
 
 /** `loser` ran out of time: they lose, unless the other side couldn't checkmate anyway (a draw). */
@@ -208,6 +223,26 @@ function outcomeOnTime(game: Chess, loser: Side, userColor: Side): Outcome {
   return draw
     ? { result: 'draw', how: 'on time', text: "Your opponent ran out of time, but you can't checkmate: it's a draw." }
     : { result: 'win', how: 'on time', text: 'Your opponent ran out of time. You win!' }
+}
+
+/** `clocks` once `side` has made the next move and has `clock` left. */
+function noteClock(s: GameState, clock: Clock | null, side: Side): GameState['clocks'] {
+  return clock ? [...s.plies.map((_, i) => s.clocks[i] ?? null), clock[side]] : s.clocks
+}
+
+/** The clocks as they stood after `ply` moves, stopped. */
+function clockAt(s: GameState, ply: number): Clock | null {
+  if (!s.clock) return null
+  const now = stopClock(s.clock)
+  const full = (timeControl(s.timing ?? s.timeControl)?.minutes ?? 5) * 60_000
+  const left = (side: Side) => {
+    for (let i = ply - 1; i >= s.setPlies; i--) {
+      // A game kept by an older version didn't note the time: what's left now will do, if there is any.
+      if ((i % 2 === 0) === (side === 'white')) return s.clocks[i] ?? (now[side] || full)
+    }
+    return full // it hadn't moved yet
+  }
+  return { ...now, white: left('white'), black: left('black') }
 }
 
 function wantsRetry(grade: MoveGrade, mode: RetryMode): boolean {
@@ -248,6 +283,8 @@ const INITIAL: GameState = {
   assistance: 'coached',
   resigned: false,
   clock: null,
+  clocks: [],
+  timing: null,
   timeControl: UNTIMED,
   timedOut: null,
   outcome: null,
@@ -255,6 +292,8 @@ const INITIAL: GameState = {
   setPlies: 0,
   startedFrom: null,
   practising: null,
+  drawAgainAt: 0,
+  elsewhere: false,
 }
 
 const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -293,8 +332,9 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
       ASSISTANCE,
       loadSetting(SETTING_KEYS.legacyAssisted, ['on', 'off'], 'on') === 'off' ? 'unassisted' : 'coached',
     ),
-    timeControl: loadSetting(SETTING_KEYS.timeControl, [UNTIMED, ...TIME_CONTROLS.map((t) => t.id)], UNTIMED),
+    timeControl: timeControl(loadText(SETTING_KEYS.timeControl) ?? '')?.id ?? UNTIMED,
     ...kept?.game,
+    elsewhere: main && document.hidden, // opened behind the tab that's being played in, perhaps
   }))
   // Async handlers read and write through this ref so they never act on a stale snapshot.
   const stateRef = useRef(state)
@@ -366,26 +406,28 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
   const runBot = async () => {
     const signal = pending.current.signal
     update((s) => ({ ...s, phase: 'bot', failed: null }))
-    const { plies, level, practising } = stateRef.current
+    const { plies, level, practising, clock: before } = stateRef.current
     const botSide = other(stateRef.current.userColor)
+    const pause = thinkingTime(buildGame(plies), plies, before && before[botSide])
+    const asked = Date.now()
+    // Its clock runs while it thinks, and stops at the most it can be charged.
+    const most = Math.max(pause, MAX_BOT_THINK_MS)
+    if (before) update((s) => ({ ...s, clock: startClock(before, botSide) }))
+    const stop = setTimeout(() => {
+      if (!signal.aborted) update((s) => (s.clock?.running === botSide ? { ...s, clock: stopClock(s.clock) } : s))
+    }, most)
     try {
       // The opponent waits for the comment on the student's move to be read, so the board stays in step with
       // the voice, and never answers instantly (thinkingTime). Its move is worked out meanwhile.
-      const before = stateRef.current.clock
-      const pause = thinkingTime(buildGame(plies), plies, before && before[botSide])
-      const asked = Date.now()
-      let thought = 0
-      const reply = playApi.botMove(plies.map((p) => p.uci), level?.id ?? 'casual', practising?.moves, signal).then((g) => {
-        thought = Math.max(pause, Math.min(Date.now() - asked, MAX_BOT_THINK_MS))
-        return g
-      })
+      const reply = playApi.botMove(plies.map((p) => p.uci), level?.id ?? 'casual', practising?.moves, signal)
       const [grade] = await Promise.all([reply, whenQuiet(signal), wait(pause)])
       if (signal.aborted) return
-      const clock = stateRef.current.clock
-      if (clock && clock[botSide] - thought <= 0) {
+      const thought = Math.min(Date.now() - asked, most)
+      if (before && before[botSide] <= thought) {
         timeUp(botSide)
         return
       }
+      const clock = before && afterMove(before, botSide, thought)
       // In a coached game, the opponent's mistakes, misses and blunders are explained too (and its inaccuracies,
       // when the coach comments on every move). The backend only writes a comment for those.
       const { assistance, coachMode } = stateRef.current
@@ -401,7 +443,8 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
         finishTurn(
           {
             ...s,
-            clock: s.clock && afterMove(s.clock, botSide, thought),
+            clock,
+            clocks: noteClock(s, clock, botSide),
             plies: [...s.plies, { uci: grade.uci, san: grade.san, grade }],
             evals: [...s.evals.slice(0, grade.ply), grade.eval_after],
             messages: note ? [...s.messages, note] : s.messages,
@@ -411,7 +454,11 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
       )
       if (note) announce(note.id)
     } catch (error) {
-      if (!signal.aborted) fail(error, 'bot')
+      if (signal.aborted) return
+      update((s) => ({ ...s, clock: before })) // it's asked again, with the time it had
+      fail(error, 'bot')
+    } finally {
+      clearTimeout(stop)
     }
   }
 
@@ -478,8 +525,8 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
     return [message('info', [from, help, tc && describeTimeControl(tc), tip].filter(Boolean).join('\n'), undefined, { context: moves })]
   }
 
-  /** Start a game. Only a coached game gets comments, hints, retries and take-backs. `timing`: an id from
-   * TIME_CONTROLS, or UNTIMED. `practising`: an opening for the opponent to steer into. */
+  /** Start a game. Only a coached game gets comments, hints, retries and take-backs. `timing`: an id for
+   * timeControl(), or UNTIMED. `practising`: an opening for the opponent to steer into. */
   const newGame = (
     color: Side | 'random',
     level: Level,
@@ -505,6 +552,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
       assistance,
       timeControl: timing,
       clock: tc ? newClock(tc) : null,
+      timing,
       userColor,
       level,
       id: newId(),
@@ -532,6 +580,8 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
   const playOnFrom = (moves: string[], color: Side, level: Level, assistance: Assistance, intro: string) => {
     cancelPending()
     stopSpeaking()
+    replies.current.abort() // a hint for the last game isn't one for this
+    replies.current = new AbortController()
     spent.current = 0
     const tc = main ? timeControl(stateRef.current.timeControl) : null
     const game = new Chess()
@@ -546,6 +596,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
       id: newId(),
       setPlies: plies.length,
       clock: tc && newClock(tc),
+      timing: tc?.id ?? UNTIMED,
       userColor: color,
       level,
       plies,
@@ -579,13 +630,17 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
       return
     }
     stopSpeaking() // the student has moved on
-    update((s) => ({
-      ...s,
-      clock: s.clock && afterMove(stopClock(s.clock), s.userColor),
-      plies: [...s.plies, { uci, san, grade: null }],
-      hintArrow: null,
-      pieceHint: null,
-    }))
+    update((s) => {
+      const clock = s.clock && afterMove(stopClock(s.clock), s.userColor)
+      return {
+        ...s,
+        clock,
+        clocks: noteClock(s, clock, s.userColor),
+        plies: [...s.plies, { uci, san, grade: null }],
+        hintArrow: null,
+        pieceHint: null,
+      }
+    })
     void gradeLastMove()
   }
 
@@ -601,6 +656,9 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
       ...s,
       plies: s.plies.slice(0, grade.ply - 1),
       evals: s.evals.slice(0, grade.ply),
+      // The time it took is gone, but the seconds for having moved go back with the move.
+      clock: s.clock && { ...s.clock, [s.userColor]: Math.max(0, s.clock[s.userColor] - s.clock.increment) },
+      clocks: s.clocks.slice(0, grade.ply - 1),
       phase: 'user',
       pendingRetry: null,
       retryingPly: reveal ? null : grade.ply,
@@ -613,7 +671,8 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
 
   /**
    * Go back to the position after `ply` moves and play on from there (coached games only): everything after it is
-   * taken back. If it's the opponent's move there, they play.
+   * taken back, and the clocks go back with it. If it's the opponent's move there, they play. A game that had ended
+   * becomes another game, kept separately when it ends in its turn.
    */
   const rewindTo = (ply: number) => {
     const s = stateRef.current
@@ -621,8 +680,14 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
     cancelPending()
     stopSpeaking()
     const label = ply > 0 ? moveLabel(ply - 1, s.plies[ply - 1].san) : 'the start'
+    if (s.outcome) spent.current = 0 // that time was counted with the game that ended
     update((s) => ({
       ...s,
+      ...(s.outcome && { id: newId(), recorded: null }),
+      clock: clockAt(s, ply),
+      clocks: s.clocks.slice(0, ply),
+      hints: INITIAL.hints,
+      drawAgainAt: 0,
       plies: s.plies.slice(0, ply),
       setPlies: Math.min(s.setPlies, ply),
       evals: s.evals.slice(0, ply + 1),
@@ -658,7 +723,6 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
   /** Ask for hint `level` (1: the idea, 2: the piece, 3: the move) and post it in the feed. */
   const hint = (level: 1 | 2 | 3) => {
     const s = stateRef.current
-    const at = s.plies.length
     const moves = s.plies.map((p) => p.uci)
     const note = message('hint', '', undefined, { loading: true, hintLevel: level, speak: true, context: moves })
     update((s) => ({ ...s, messages: [...s.messages, note] }))
@@ -667,7 +731,8 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
       async (signal) => {
         const result = await api.hint({ moves, student_color: s.userColor, level }, signal)
         // Only show the piece or the move on the board if the student hasn't moved on in the meantime.
-        if (stateRef.current.plies.length === at) {
+        const now = stateRef.current.plies
+        if (now.length === moves.length && now.every((p, i) => p.uci === moves[i])) {
           const { move, square } = result
           if (move) update((s) => ({ ...s, hintArrow: { from: move.slice(0, 2), to: move.slice(2, 4) } }))
           else if (square) update((s) => ({ ...s, pieceHint: square }))
@@ -695,44 +760,59 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
     hint(step === 0 ? 2 : 3)
   }
 
-  /** Give up the game. */
-  const resign = () => {
-    const s = stateRef.current
-    if (s.phase === 'setup' || s.phase === 'over') return
+  /** End the game some other way than on the board. */
+  const endGame = (outcome: Outcome, how: Partial<GameState> = {}) => {
     cancelPending()
     stopSpeaking()
     update((s) => ({
       ...s,
       phase: 'over',
-      resigned: true,
-      outcome: RESIGNED,
+      outcome,
       clock: s.clock && stopClock(s.clock),
       pendingRetry: null,
       retryingPly: null,
       hintArrow: null,
       pieceHint: null,
-      messages: [...s.messages, message('over', RESIGNED.text)],
+      messages: [...s.messages, message('over', outcome.text)],
+      ...how,
     }))
+  }
+
+  /** Give up the game. */
+  const resign = () => {
+    const { phase } = stateRef.current
+    if (phase !== 'setup' && phase !== 'over') endGame(RESIGNED, { resigned: true })
+  }
+
+  /** Offer a draw, on the student's move. The opponent's answer comes from the engine's evaluation (DRAW_FROM). */
+  const offerDraw = () => {
+    const s = stateRef.current
+    const played = s.plies.length
+    if (!studentToMove(s) || played < s.drawAgainAt) return
+    const name = s.level?.name ?? 'Your opponent'
+    const turnDown = (text: string, drawAgainAt: number) =>
+      update((s) => ({ ...s, drawAgainAt, messages: [...s.messages, message('info', text)] }))
+    if (played < DRAW_FROM) {
+      turnDown(`${name} won't agree to a draw in the first 30 moves.`, DRAW_FROM)
+      return
+    }
+    const now = s.evals[played]
+    const forBot = s.userColor === 'white' ? -1 : 1 // evaluations are from White's side
+    const agrees = !!now && (now.mate !== null ? now.mate * forBot < 0 : now.cp !== null && now.cp * forBot <= DRAW_WITHIN)
+    if (agrees) {
+      play('end')
+      endGame(AGREED)
+    } else {
+      turnDown(`${name} turns down the draw and plays on. You can ask again in ${DRAW_AGAIN_AFTER / 2} moves.`, played + DRAW_AGAIN_AFTER)
+    }
   }
 
   /** `loser` ran out of time. */
   const timeUp = (loser: Side) => {
-    cancelPending()
-    stopSpeaking()
     play('end')
-    const outcome = outcomeOnTime(buildGame(stateRef.current.plies), loser, stateRef.current.userColor)
-    update((s) => ({
-      ...s,
-      phase: 'over',
-      timedOut: outcome.text,
-      outcome,
-      pendingRetry: null,
-      retryingPly: null,
-      hintArrow: null,
-      pieceHint: null,
-      clock: s.clock && { ...stopClock(s.clock), [loser]: 0 },
-      messages: [...s.messages, message('over', outcome.text)],
-    }))
+    const { plies, userColor, clock } = stateRef.current
+    const outcome = outcomeOnTime(buildGame(plies), loser, userColor)
+    endGame(outcome, { timedOut: outcome.text, clock: clock && { ...stopClock(clock), [loser]: 0 } })
   }
 
   /** Open the game review, on the game as it stands now. (Outside coached games, only once it's over.) */
@@ -752,10 +832,16 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
     const s = stateRef.current
     if (!s.outcome || !s.level || s.recorded === 'sending') return
     update((s) => ({ ...s, recorded: 'sending' }))
+    const tc = s.clock && timeControl(s.timing ?? '')
+    const timed = tc && {
+      time_control: `${tc.minutes * 60}${tc.increment ? `+${tc.increment}` : ''}`,
+      clocks: s.plies.map((_, i) => (s.clocks[i] == null ? null : Math.round(s.clocks[i] / 100) / 10)),
+    }
     const recorded = await playApi
       .finished({
         id: s.id, bot: s.level.id, side: s.userColor, mode: s.assistance, result: s.outcome.result,
         seconds: Math.round(spent.current / 1000), started_from: s.startedFrom, set_plies: s.setPlies, snapshot: snapshot(s),
+        ...timed,
       })
       .catch(() => 'failed' as const)
     if (stateRef.current.id === s.id) update((now) => ({ ...now, recorded }))
@@ -795,15 +881,17 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
 
   // The student's clock runs while it's their move and the game is on screen; it stops while the coach offers a
   // retry, while the review is open, and when another section is showing.
-  const clockRuns = state.clock !== null && myTurn && !state.reviewOpen && !paused
+  // (The opponent's is started and stopped by runBot.)
+  const clockRuns = state.clock !== null && myTurn && !state.reviewOpen && !paused && !state.elsewhere
+  const running = state.clock?.running ?? null
   useEffect(() => {
     update((s) => {
       if (!s.clock) return s
       if (clockRuns && s.clock.running === null) return { ...s, clock: startClock(s.clock, s.userColor) }
-      if (!clockRuns && s.clock.running !== null) return { ...s, clock: stopClock(s.clock) }
+      if (!clockRuns && s.clock.running === s.userColor) return { ...s, clock: stopClock(s.clock) }
       return s
     })
-  }, [clockRuns])
+  }, [clockRuns, running])
   // Running out of time ends the game.
   useEffect(() => {
     const c = state.clock
@@ -816,7 +904,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
   }, [state.clock])
 
   // The game in Play: how long the student has been at it, keeping it through a reload, and recording it at the end.
-  const atIt = main && !paused && !state.reviewOpen && state.phase !== 'setup' && state.phase !== 'over'
+  const atIt = main && !paused && !state.elsewhere && !state.reviewOpen && state.phase !== 'setup' && state.phase !== 'over'
   useEffect(() => {
     if (!atIt) return
     since.current = Date.now()
@@ -827,25 +915,72 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
   }, [atIt])
   useEffect(() => {
     if (!main) return
-    const keep = () => keepGame(stateRef.current, spent.current + (since.current ? Date.now() - since.current : 0))
+    const keep = () => {
+      if (stateRef.current.elsewhere) return // the other tab's to keep
+      keepGame(stateRef.current, spent.current + (since.current ? Date.now() - since.current : 0))
+    }
     keep()
+    // Leaving the window may be going to another tab, which charges the clock up to now.
     window.addEventListener('pagehide', keep)
-    return () => window.removeEventListener('pagehide', keep)
+    window.addEventListener('blur', keep)
+    return () => {
+      window.removeEventListener('pagehide', keep)
+      window.removeEventListener('blur', keep)
+    }
   }, [state])
+  /** Take up a kept game where it was left. */
+  const carryOn = () => {
+    const { phase, messages } = stateRef.current
+    nextMessageId = Math.max(nextMessageId, ...messages.map((m) => m.id + 1))
+    if (phase === 'grading') void gradeLastMove()
+    else if (phase === 'bot') void runBot()
+    else if (phase === 'error') retryFailed()
+  }
   const resumed = useRef(!kept)
   useEffect(() => {
     if (resumed.current) return
     resumed.current = true
-    nextMessageId = Math.max(nextMessageId, ...state.messages.map((m) => m.id + 1))
-    if (state.phase === 'grading') void gradeLastMove()
-    else if (state.phase === 'bot') void runBot()
-    else if (state.phase === 'error') retryFailed()
+    if (!stateRef.current.elsewhere) carryOn()
+  }, [])
+  // With the app open in two tabs, the game is played in the one being used. The other follows it and does nothing
+  // of its own (it would keep its old game over this one), until the student comes back to it.
+  useEffect(() => {
+    if (!main) return
+    const adopt = (elsewhere: boolean) => {
+      const found = keptGame()
+      if (found) spent.current = found.spent
+      update((s) => ({ ...s, hintArrow: null, pieceHint: null, ...found?.game, elsewhere }))
+    }
+    const stopFollowing = whenKeptElsewhere(() => {
+      cancelPending()
+      replies.current.abort()
+      replies.current = new AbortController()
+      stopSpeaking()
+      adopt(true)
+    })
+    const back = () => {
+      if (!stateRef.current.elsewhere || document.hidden) return
+      adopt(false)
+      carryOn()
+    }
+    const signs = ['focus', 'pointerdown', 'keydown'] as const
+    signs.forEach((sign) => window.addEventListener(sign, back))
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      stopFollowing()
+      signs.forEach((sign) => window.removeEventListener(sign, back))
+      document.removeEventListener('visibilitychange', back)
+    }
   }, [])
   useEffect(() => {
-    if (main && state.phase === 'over' && state.recorded === null) void record()
-  }, [state.phase, state.recorded])
+    if (main && !state.elsewhere && state.phase === 'over' && state.recorded === null) void record()
+  }, [state.phase, state.recorded, state.elsewhere])
 
   const canReview = state.phase !== 'setup' && state.plies.some((p) => p.grade) && (coached || state.phase === 'over')
+  // Taking back goes to the student's last turn, whoever's move it is now. A set position's own moves stay.
+  const played = state.plies.length
+  const lastTurn = played - 1 - ((played - 1) % 2 === (state.userColor === 'white' ? 0 : 1) ? 0 : 1)
+  const canTakeBack = coached && state.phase !== 'setup' && state.phase !== 'over' && lastTurn >= state.setPlies
   // During an unassisted game, grades and the evaluation stay hidden (they'd be help).
   const gradesHidden = state.assistance === 'unassisted' && state.phase !== 'over'
 
@@ -859,10 +994,13 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
     canPiece: coached && myTurn && hints.piece < 2,
     gradesHidden,
     canReview,
+    canTakeBack,
+    canOfferDraw: myTurn && played >= state.drawAgainAt,
     actions: {
       newGame, playMove, tryAgain, continueGame, retryFailed, requestIdea, revealPiece,
-      openReview, closeReview, resign, rewindTo, playOnFrom, setRetryMode, setCoachMode, setVoice, setTimeControl, setStartedFrom,
+      openReview, closeReview, resign, offerDraw, rewindTo, playOnFrom, setRetryMode, setCoachMode, setVoice, setTimeControl, setStartedFrom,
       recordAgain: () => void record(),
+      takeBack: () => canTakeBack && rewindTo(lastTurn),
     },
   }
 }

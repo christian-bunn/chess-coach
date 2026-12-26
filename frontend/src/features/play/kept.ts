@@ -12,6 +12,7 @@ const FINISHED_FOR = 30 * 60_000
 const FIELDS = [
   'id', 'userColor', 'level', 'plies', 'evals', 'phase', 'messages', 'pendingRetry', 'retryingPly', 'hints', 'failed',
   'assistance', 'resigned', 'clock', 'timedOut', 'outcome', 'recorded', 'setPlies', 'startedFrom', 'practising',
+  'timing', 'clocks', 'drawAgainAt', // an older version's games don't have these
 ] as const satisfies readonly (keyof GameState)[]
 type Kept = Pick<GameState, (typeof FIELDS)[number]>
 
@@ -32,6 +33,15 @@ export function keepGame(state: GameState, spent: number) {
   } catch {
     // storage is full or unavailable: the game just won't survive a reload
   }
+}
+
+/** `changed` is called when another tab has kept its game, which is then the one to go on with. */
+export function whenKeptElsewhere(changed: () => void) {
+  const stored = (e: StorageEvent) => {
+    if (e.key === KEY && e.newValue) changed()
+  }
+  window.addEventListener('storage', stored)
+  return () => window.removeEventListener('storage', stored)
 }
 
 /** The game that was being played when the page was last open, if there was one. */

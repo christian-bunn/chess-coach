@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -92,6 +92,9 @@ class FinishedGameIn(BaseModel):
     # For a game played on from a position: what it's from ("Italian Game"), and how many of the moves were there.
     started_from: str | None = Field(None, max_length=200)
     set_plies: int = Field(0, ge=0)
+    # For a timed game: "600+5" (seconds, plus seconds a move), and what the mover had left (seconds) after each move.
+    time_control: str | None = Field(None, pattern=r"^\d{1,6}(\+\d{1,4})?$")
+    clocks: list[Annotated[float, Field(ge=0)] | None] | None = Field(None, max_length=2000)
     snapshot: PlayedSnapshot
 
 
@@ -139,7 +142,7 @@ async def _add_to_library(state, body: FinishedGameIn, bot) -> str | None:
     try:
         library_id = await asyncio.to_thread(
             library.add_played, body.snapshot.model_dump(), opponent=bot.name, opponent_rating=bot.rating,
-            mode=body.mode, seconds=body.seconds,
+            mode=body.mode, seconds=body.seconds, time_control=body.time_control, clocks=body.clocks,
         )
         if analyser := getattr(state, "analyser", None):
             analyser.wake()  # a move that was never graded (the last one, when resigning) still needs it

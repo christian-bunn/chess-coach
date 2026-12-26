@@ -32,7 +32,7 @@ from . import openings
 from .coach import describe_opponent_move, describe_user_move
 from .engine import Analysis, Line
 from .grading import Eval, grade_move
-from .imports import ImportedGame
+from .imports import ImportedGame, _time_control
 from .insights import REPORT_VERSION, game_report, outcome_of
 from .puzzles import PuzzleStore, puzzle_id
 from .storage import iso, opened, read_json, write_json
@@ -163,9 +163,10 @@ class GameLibrary:
     @_alone
     def add_played(
         self, snapshot: dict[str, Any], *, opponent: str | None, opponent_rating: int | None, mode: str | None,
-        seconds: float | None = None,
+        seconds: float | None = None, time_control: str | None = None, clocks: list[float | None] | None = None,
     ) -> str:
-        """Keep a game played here, from the page's review of it (ReviewSnapshot). Returns its id.
+        """Keep a game played here, from the page's review of it (ReviewSnapshot). Returns its id. `time_control` and
+        `clocks` are as in ImportedGame.
 
         If some of the moves played were never graded, it waits for the background analysis like an imported game. The
         same game sent twice in a row is only kept once.
@@ -177,20 +178,24 @@ class GameLibrary:
             if g["source"] == "app" and recent and (self.get(g["id"]) or {}).get("moves") == moves:
                 return g["id"]
         gid = secrets.token_hex(6)
-        self._keep_played(gid, iso(now), snapshot, opponent, opponent_rating, mode, seconds)
+        self._keep_played(gid, iso(now), snapshot, opponent, opponent_rating, mode, seconds, time_control, clocks)
         self._save_index()
         self._save_reports()
         return gid
 
     def _keep_played(
         self, gid: str, at: str, snapshot: dict[str, Any], opponent: str | None, opponent_rating: int | None,
-        mode: str | None, seconds: float | None = None,
+        mode: str | None, seconds: float | None = None, time_control: str | None = None,
+        clocks: list[float | None] | None = None,
     ) -> None:
         moves, fen = [p["uci"] for p in snapshot["plies"]], snapshot.get("fen")
         board = chess.Board(fen) if fen else chess.Board()
         for uci in moves:
             board.push_uci(uci)
         named = None if fen else openings.opening(board)
+        control, speed = _time_control(time_control)
+        # Clocks that don't go with the moves would say the wrong thing about them.
+        timed = control and clocks and len(clocks) == len(moves) and any(c is not None for c in clocks)
         game = {
             **_blank(self.clock()), "id": gid, "source": "app", "played_at": at, "added": at,
             "color": snapshot["userColor"], "outcome": outcome_of(snapshot.get("result")),
@@ -199,7 +204,8 @@ class GameLibrary:
             # Hints and take-backs change what the numbers mean, so these don't count towards averages.
             "helped": mode == "coached",
             "opening": named.name if named else None, "eco": named.eco if named else None, "moves": moves,
-            "snapshot": snapshot, "seconds": seconds,
+            "snapshot": snapshot, "seconds": seconds, "time_control": control, "speed": speed,
+            "clocks": clocks if timed else None,
         }
         graded = [bool(p.get("grade")) for p in snapshot["plies"]]
         try:

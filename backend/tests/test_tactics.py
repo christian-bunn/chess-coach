@@ -14,7 +14,7 @@ import pytest
 
 from app.engine import Line
 from app.tactics import (
-    BETWEEN_REPEATS, COMES_BACK, ENOUGH, GROUPS, PATTERNS, RUN_LENGTH, SETTLED, START_DEVIATION, TELLING, THEMES, Puzzle,
+    BETWEEN_REPEATS, COMES_BACK, DAILY, ENOUGH, GROUPS, PATTERNS, RUN_LENGTH, SETTLED, START_DEVIATION, TELLING, THEMES, Puzzle,
     PuzzleSet, Strength, TacticsStore, after_puzzle, example, expected, judge, load_puzzles, rested, story,
 )
 
@@ -346,6 +346,40 @@ def test_a_warm_up_is_easier_and_a_set_can_mix_themes(store):
     both = solve(store, 20, tags=("fork", "pin"), mode="theme")
     assert all({"fork", "pin"} & set(p.themes) for p in both)
     assert any("fork" not in p.themes for p in both) and any("pin" not in p.themes for p in both)
+
+
+def test_harder_and_easier_puzzles(store):
+    averages = {}
+    for level in ("easier", "normal", "harder"):
+        found = []
+        for _ in range(12):
+            found.append(store.next(level=level).puzzle)
+            store.data["current"].clear()
+            store.data["seen"][found[-1].id] = "2026-01-01"
+        averages[level] = sum(p.rating for p in found) / len(found)
+    assert abs(averages["normal"] - 950) < 80
+    assert averages["easier"] < averages["normal"] - 200 and averages["harder"] > averages["normal"] + 200
+
+
+def test_each_level_has_its_own_puzzle_waiting(store):
+    normal, harder = store.next().puzzle, store.next(level="harder").puzzle
+    assert normal is not harder
+    assert store.next().puzzle is normal and store.next(level="harder").puzzle is harder
+    assert store.data["current"]["rated"] == normal.id  # where older files have it
+
+
+def test_the_puzzle_of_the_day_stays_for_the_day(store):
+    first = store.daily()
+    assert DAILY[0] <= first.rating <= DAILY[1] and not store.answered_today(first.id)
+    store.record(first.id, "theme", True)
+    solve(store, 3)
+    assert store.daily() is first and store.answered_today(first.id)
+    days = set()
+    for _ in range(10):
+        store.clock.now += timedelta(days=1)
+        days.add(store.daily().id)
+        assert not store.answered_today(store.daily().id)
+    assert len(days) >= 9
 
 
 @pytest.mark.parametrize("mode", ["survival", "sprint"])

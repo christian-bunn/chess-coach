@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { TIME_CONTROLS, UNTIMED, timeControl } from '../../board/clock'
+import { MOST_INCREMENT, MOST_MINUTES, TIME_CONTROLS, UNTIMED, timeControl } from '../../board/clock'
 import { Board } from '../../board/Board'
 import { gameFrom, squaresOf, type Side } from '../../board/game'
 import { useApp, type PlayFromRequest } from '../../state'
@@ -74,6 +74,17 @@ function Choosing({
   const [practice, setPractice] = useState(last.practice)
   const [assistance, setAssistance] = useState(lastAssistance)
   const [timing, setTiming] = useState(lastTiming)
+  // A time control of their own, as it's typed; null when it's one of the buttons.
+  const [custom, setCustom] = useState(() => {
+    const tc = timeControl(lastTiming)
+    return tc && !TIME_CONTROLS.some((t) => t.id === tc.id) ? { minutes: String(tc.minutes), seconds: String(tc.increment) } : null
+  })
+  const typeCustom = (typed: { minutes: string; seconds: string }) => {
+    setCustom(typed)
+    const tc = timeControl(`${typed.minutes}+${typed.seconds || 0}`)
+    if (tc) setTiming(tc.id)
+  }
+  const badClock = custom !== null && !timeControl(`${custom.minutes}+${custom.seconds || 0}`)
   const bot = bots.find((b) => b.id === botId) ?? bots[0]
   const mine = openings.filter((o) => o.side === color)
   const practising = from ? null : (mine.find((o) => o.id === practice) ?? null)
@@ -173,24 +184,58 @@ function Choosing({
           <Choice label="Clock">
             <div className="play-times">
               {[{ id: UNTIMED, label: 'None' }, ...TIME_CONTROLS].map((t) => (
-                <button key={t.id} type="button" className={timing === t.id ? 'active' : ''} aria-pressed={timing === t.id} onClick={() => setTiming(t.id)}>
+                <button
+                  key={t.id} type="button" className={!custom && timing === t.id ? 'active' : ''} aria-pressed={!custom && timing === t.id}
+                  onClick={() => {
+                    setCustom(null)
+                    setTiming(t.id)
+                  }}
+                >
                   {t.label}
                 </button>
               ))}
+              <button
+                type="button" className={custom ? 'active' : ''} aria-pressed={!!custom}
+                onClick={() => {
+                  const tc = timeControl(timing)
+                  if (!custom) typeCustom({ minutes: String(tc?.minutes ?? 20), seconds: String(tc?.increment ?? 0) })
+                }}
+              >
+                Custom
+              </button>
             </div>
-            {timing.includes('+') && <p className="play-note">Minutes each, then the seconds you get back after every move.</p>}
+            {custom && (
+              <div className="play-custom">
+                <label>
+                  <input
+                    type="number" min={1} max={MOST_MINUTES} inputMode="numeric" value={custom.minutes}
+                    onChange={(e) => typeCustom({ ...custom, minutes: e.target.value })}
+                  />
+                  minutes each
+                </label>
+                <label>
+                  <input
+                    type="number" min={0} max={MOST_INCREMENT} inputMode="numeric" value={custom.seconds}
+                    onChange={(e) => typeCustom({ ...custom, seconds: e.target.value })}
+                  />
+                  seconds a move
+                </label>
+              </div>
+            )}
+            {badClock && <p className="play-note" role="status">Between 1 and {MOST_MINUTES} whole minutes, and up to {MOST_INCREMENT} seconds a move.</p>}
+            {!custom && timing.includes('+') && <p className="play-note">Minutes each, then the seconds you get back after every move.</p>}
           </Choice>
 
           <div className="play-start">
             <p className="play-note">
               {[
                 from ? COLOURS[from.side] : COLOURS[color], MODES.find((m) => m.id === assistance)?.label,
-                timeControl(timing)?.label ?? 'No clock', practising?.name,
+                badClock ? null : (timeControl(timing)?.label ?? 'No clock'), practising?.name,
               ].filter(Boolean).join(' · ')}
             </p>
             {playing && <p className="play-note">This ends your game against {playing}, with no result.</p>}
             <div ref={startRow}>
-              <Button variant="primary" size="large" icon="start" onClick={start}>Play {bot.name}</Button>
+              <Button variant="primary" size="large" icon="start" onClick={start} disabled={badClock}>Play {bot.name}</Button>
               {onCancel && <Button size="large" onClick={onCancel}>{playing && !from ? 'Back to my game' : 'Cancel'}</Button>}
             </div>
           </div>

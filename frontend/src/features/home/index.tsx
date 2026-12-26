@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from '../../router'
 import { useApp } from '../../state'
 import { Button, Failed, Icon, Loading, Page } from '../../ui'
+import type { GameSummary } from '../games/api'
 import { homeApi, type Home, type RatingNow, type Streak, type Week } from './api'
 import { dayNumber } from './days'
 import './home.css'
@@ -69,15 +70,18 @@ export default function HomePage() {
         </Link>
       )}
       <div className="home-columns">
-        {plan.total > 0 ? (
-          <PlanCard plan={plan} playing={playing} onChange={(p) => show({ ...home, plan: p })} />
-        ) : (
-          <section className="card home-plan home-nothing">
-            <h2>Start with a game</h2>
-            <p className="muted">{plan.text}</p>
-            <Button variant="primary" size="large" icon="pawn" to="/play/new">Play a game</Button>
-          </section>
-        )}
+        <div className="home-main">
+          {plan.total > 0 ? (
+            <PlanCard plan={plan} playing={playing} onChange={(p) => show({ ...home, plan: p })} />
+          ) : (
+            <section className="card home-plan home-nothing">
+              <h2>Start with a game</h2>
+              <p className="muted">{plan.text}</p>
+              <Button variant="primary" size="large" icon="pawn" to="/play/new">Play a game</Button>
+            </section>
+          )}
+          <QuickStarts />
+        </div>
         <aside className="home-side">
           {playing && !gameIsNext && (
             <div className="card home-game">
@@ -89,6 +93,7 @@ export default function HomePage() {
             </div>
           )}
           <StreakCard streak={home.streak} week={home.week} today={dayNumber(plan.day) - dayNumber(home.week.start)} />
+          {home.last_game && <LastGame game={home.last_game} />}
           <Link to="/progress" className="card pressable home-ratings">
             <Rating name="Tactics" now={home.ratings.tactics} days={home.ratings.days} none="Starts with your first rated puzzle" />
             <Rating name="Playing" now={home.ratings.playing} days={home.ratings.days} none="Starts with a game without the coach" />
@@ -97,6 +102,45 @@ export default function HomePage() {
         </aside>
       </div>
     </Page>
+  )
+}
+
+/** Straight to the things people open the app for, whatever the plan says. */
+function QuickStarts() {
+  // Today's puzzle is the same all day; it's ticked once it's been answered.
+  const [daily, setDaily] = useState<{ done: boolean } | null>(null)
+  useEffect(() => {
+    homeApi.dailyPuzzle().then(setDaily, () => {})
+  }, [])
+  return (
+    <nav className="home-quick" aria-label="Or go straight to">
+      <span className="muted">Or go straight to</span>
+      <div>
+        {daily && (
+          <Button to="/tactics/daily" icon={daily.done ? 'check' : 'star'}>{daily.done ? 'Today’s puzzle, done' : 'Today’s puzzle'}</Button>
+        )}
+        <Button to="/tactics/rated" icon="target">Rated puzzles</Button>
+        <Button to="/play/new" icon="pawn">A game</Button>
+        <Button to="/analyse" icon="search">The analysis board</Button>
+      </div>
+    </nav>
+  )
+}
+
+const OUTCOME = { win: 'You won', loss: 'You lost', draw: 'A draw' } as const
+
+function LastGame({ game }: { game: GameSummary }) {
+  const how = game.outcome ? OUTCOME[game.outcome] : 'Not finished'
+  const accuracy = game.accuracy === null ? null : `${Math.round(game.accuracy)}% accuracy`
+  return (
+    <div className="card home-last">
+      <h3>Your last game</h3>
+      <p className="muted">
+        {how} against {game.opponent}, as {game.color}{accuracy && `, ${accuracy}`}.
+        {game.status !== 'done' && ' It hasn’t been gone over yet.'}
+      </p>
+      <Button to={`/analyse/games/${game.id}`} icon="search">{game.status === 'done' ? 'Review it' : 'Open it'}</Button>
+    </div>
   )
 }
 
@@ -129,6 +173,9 @@ function StreakCard({ streak, week, today }: { streak: Streak; week: Week; today
         ))}
       </ol>
       {!streak.today && <p className="muted home-week-goal">{week.text}</p>}
+      {week.minutes > 0 && week.minutes_goal > 0 && (
+        <p className="muted home-week-goal">About {week.minutes} of {week.minutes_goal} minutes this week.</p>
+      )}
     </div>
   )
 }

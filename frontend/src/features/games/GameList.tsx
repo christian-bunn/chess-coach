@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, navigate, useRoute } from '../../router'
 import { Button, Empty, Icon, Tabs } from '../../ui'
 import { rememberList } from './lastList'
-import { SOURCES, day, type GameSummary, type Source } from './api'
+import { SOURCES, SPEEDS, day, type GameSummary, type Source } from './api'
 
 const OUTCOMES = { win: { letter: 'W', label: 'Won' }, draw: { letter: 'D', label: 'Drawn' }, loss: { letter: 'L', label: 'Lost' } }
 const PAGE = 60 // rows drawn at a time, so a long list opens at once
@@ -12,6 +12,22 @@ const RESULTS = [
   { id: 'all', label: 'All' }, { id: 'win', label: 'Won' }, { id: 'draw', label: 'Drawn' }, { id: 'loss', label: 'Lost' },
 ] as const
 const COLOURS = [{ id: 'both', label: 'Either colour' }, { id: 'white', label: 'White' }, { id: 'black', label: 'Black' }] as const
+// How much help there was, in games played here.
+const MODES = [{ id: 'coached', label: 'Coached' }, { id: 'graded', label: 'Graded' }, { id: 'unassisted', label: 'Unassisted' }] as const
+
+/** The biggest first, or the smallest; games without the number go last either way. */
+const by = (value: (g: GameSummary) => number | null, sign: 1 | -1) => (a: GameSummary, b: GameSummary) => {
+  const [x, y] = [value(a), value(b)]
+  if (x === null || y === null) return Number(x === null) - Number(y === null)
+  return sign * (x - y)
+}
+// They come newest first already.
+const SORTS: { id: string; label: string; compare: ((a: GameSummary, b: GameSummary) => number) | null }[] = [
+  { id: 'newest', label: 'Newest first', compare: null },
+  { id: 'best', label: 'Most accurate first', compare: by((g) => g.accuracy, -1) },
+  { id: 'worst', label: 'Least accurate first', compare: by((g) => g.accuracy, 1) },
+  { id: 'rating', label: 'Strongest opponent first', compare: by((g) => g.opponent_rating, -1) },
+]
 
 /** Every game, narrowed down by what's in the address (so coming back from a review finds the same list). */
 export function GameList({ games, drawnTo = 0 }: { games: GameSummary[]; drawnTo?: number }) {
@@ -20,6 +36,9 @@ export function GameList({ games, drawnTo = 0 }: { games: GameSummary[]; drawnTo
   const result = query.get('result') ?? 'all'
   const colour = query.get('as') ?? 'both'
   const from = query.get('from') ?? 'all'
+  const speed = query.get('speed') ?? 'any'
+  const mode = query.get('mode') ?? 'any'
+  const sort = SORTS.find((s) => s.id === query.get('sort')) ?? SORTS[0]
   const narrow = (name: string, value: string, nothing: string) => {
     const next = new URLSearchParams(query)
     if (value === nothing) next.delete(name)
@@ -31,16 +50,18 @@ export function GameList({ games, drawnTo = 0 }: { games: GameSummary[]; drawnTo
 
   const found = useMemo(() => {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean)
-    return games.filter(
+    const some = games.filter(
       (g) =>
         (result === 'all' || g.outcome === result) && (colour === 'both' || g.color === colour) && (from === 'all' || g.source === from) &&
+        (speed === 'any' || g.speed === speed) && (mode === 'any' || g.mode === mode) &&
         words.every((w) => `${g.opponent} ${g.opening ?? ''}`.toLowerCase().includes(w)),
     )
-  }, [games, text, result, colour, from])
+    return sort.compare ? some.sort(sort.compare) : some
+  }, [games, text, result, colour, from, speed, mode, sort])
 
   // Coming back to a list that was scrolled a long way down (`drawnTo`), there has to be that much of it.
   const [drawn, setDrawn] = useState(PAGE + Math.ceil(drawnTo / ROW))
-  const narrowed = `${text}|${result}|${colour}|${from}`
+  const narrowed = `${text}|${result}|${colour}|${from}|${speed}|${mode}|${sort.id}`
   const before = useRef(narrowed)
   useEffect(() => {
     if (before.current !== narrowed) setDrawn(PAGE)
@@ -55,7 +76,10 @@ export function GameList({ games, drawnTo = 0 }: { games: GameSummary[]; drawnTo
   }, [drawn, found])
 
   const sources = (Object.keys(SOURCES) as Source[]).filter((s) => games.some((g) => g.source === s))
-  const filtered = result !== 'all' || colour !== 'both' || from !== 'all' || text !== ''
+  // One that's chosen is always there, or it couldn't be taken off.
+  const speeds = SPEEDS.filter((s) => s.id === speed || games.some((g) => g.speed === s.id))
+  const modes = MODES.filter((m) => m.id === mode || games.some((g) => g.mode === m.id))
+  const filtered = result !== 'all' || colour !== 'both' || from !== 'all' || speed !== 'any' || mode !== 'any' || text !== ''
   return (
     <>
       <div className="games-filters">
@@ -73,6 +97,21 @@ export function GameList({ games, drawnTo = 0 }: { games: GameSummary[]; drawnTo
             {sources.map((s) => <option key={s} value={s}>{SOURCES[s]}</option>)}
           </select>
         )}
+        {(speeds.length > 1 || speed !== 'any') && (
+          <select value={speed} onChange={(e) => narrow('speed', e.target.value, 'any')} aria-label="How fast the game was">
+            <option value="any">Any speed</option>
+            {speeds.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </select>
+        )}
+        {(modes.length > 1 || mode !== 'any') && (
+          <select value={mode} onChange={(e) => narrow('mode', e.target.value, 'any')} aria-label="How much help you had">
+            <option value="any">Any help</option>
+            {modes.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+          </select>
+        )}
+        <select value={sort.id} onChange={(e) => narrow('sort', e.target.value, 'newest')} aria-label="Order">
+          {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+        </select>
         <span className="muted" role="status">{found.length} {found.length === 1 ? 'game' : 'games'}</span>
       </div>
       {found.length === 0 ? (

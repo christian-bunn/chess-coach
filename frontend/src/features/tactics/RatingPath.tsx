@@ -5,8 +5,13 @@ const EDGE = { top: 14, right: 12, bottom: 12, left: 44 }
 /** The least the chart covers from top to bottom, so ten points don't look like a cliff. */
 const SPAN = 120
 
-/** The rating after each of the last rated puzzles, as a line. Point at it to read one. */
-export function RatingPath({ history }: { history: { at: string; rating: number }[] }) {
+/** The rating after each of the last rated puzzles, as a line. Point at it to read one. With `span` and `label` it
+ * draws anything else that goes up and down. */
+export function RatingPath({ history, span = SPAN, label = 'Your rating over the last rated puzzles' }: {
+  history: { at: string; rating: number }[]
+  span?: number
+  label?: string
+}) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [chosen, setChosen] = useState<number | null>(null)
@@ -20,7 +25,7 @@ export function RatingPath({ history }: { history: { at: string; rating: number 
 
   const ratings = history.map((h) => h.rating)
   const low = Math.min(...ratings), high = Math.max(...ratings)
-  const room = Math.max(0, SPAN - (high - low)) / 2
+  const room = Math.max(0, span - (high - low)) / 2
   const [bottom, top] = [low - room, high + room]
   const x = (i: number) => EDGE.left + (i / Math.max(1, ratings.length - 1)) * (width - EDGE.left - EDGE.right)
   const y = (rating: number) => EDGE.top + ((top - rating) / (top - bottom)) * (HEIGHT - EDGE.top - EDGE.bottom)
@@ -34,7 +39,7 @@ export function RatingPath({ history }: { history: { at: string; rating: number 
   return (
     <div
       className="tactics-path" ref={box} style={{ height: HEIGHT }} role="img" onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setChosen(null)}
-      aria-label={`Your rating over the last ${ratings.length} rated puzzles: from ${ratings[0]} to ${ratings[last]}, lowest ${low}, highest ${high}.`}
+      aria-label={`${label}, ${ratings.length} of them: from ${ratings[0]} to ${ratings[last]}, lowest ${low}, highest ${high}.`}
     >
       {width > 0 && (
         <svg width={width} height={HEIGHT} aria-hidden>

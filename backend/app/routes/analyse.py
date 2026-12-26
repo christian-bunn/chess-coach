@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+import io
 from contextlib import asynccontextmanager
+from datetime import date
+from typing import Literal
 
+import chess
+import chess.pgn
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ..background import PUZZLES_PER_GAME, UNTRIED_PUZZLES, Analyser, LowPriorityStockfish
 from ..config import Settings
+from ..imports import MAX_PGN_CHARS, SPEEDS
 from ..insights import by_phase, game_report, outcome_of, overview, top_weaknesses
 from ..today import Weakness
 from .common import replay
@@ -101,9 +107,61 @@ async def change_queue(body: QueueIn, request: Request) -> dict:
 
 
 @router.get("/overview")
-async def what_games_say(request: Request) -> dict:
-    """insights.overview over every analysed game: weaknesses, results by colour and opening, phases and trend."""
-    return await asyncio.to_thread(overview, request.app.state.library.reports())
+async def what_games_say(
+    request: Request,
+    source: Literal["app", "chess.com", "lichess", "pgn"] | None = None,
+    speed: Literal["bullet", "blitz", "rapid", "classical", "daily"] | None = None,
+    since: date | None = None,
+) -> dict:
+    """insights.overview over every analysed game, or only those from one place, at one speed, or played since a day:
+    weaknesses, results by colour and opening, phases and trend. `choices` is what there is to narrow it down to."""
+    every = request.app.state.library.reports()
+    wanted = [
+        r for r in every
+        if (source is None or r["source"] == source) and (speed is None or r["speed"] == speed)
+        and (since is None or (r["played_at"] or "")[:10] >= since.isoformat())
+    ]
+    sources, speeds = {r["source"] for r in every}, {r["speed"] for r in every}
+    return {
+        **await asyncio.to_thread(overview, wanted),
+        "all_games": len(every),
+        "choices": {
+            "sources": [s for s in ("app", "chess.com", "lichess", "pgn") if s in sources],
+            "speeds": [s for s in SPEEDS if s in speeds],
+        },
+    }
+
+
+class PgnIn(BaseModel):
+    text: str = Field(max_length=MAX_PGN_CHARS)
+
+
+@router.post("/pgn")
+async def read_pgn(body: PgnIn) -> dict:
+    """The first game in some pasted PGN, for the analysis board: {moves (UCI), fen (None from the normal start)}.
+    It copes with what the page's own reader doesn't: comments and marks in any order, and several games at once."""
+    return await asyncio.to_thread(_first_game, body.text)
+
+
+def _first_game(text: str) -> dict:
+    try:
+        game = chess.pgn.read_game(io.StringIO(text.lstrip("\ufeff")))
+        start = game.board() if game else None
+    except ValueError:  # a position or a kind of chess it doesn't know
+        raise HTTPException(400, "We couldn't read where that game starts from.") from None
+    moves = list(game.mainline_moves()) if game else []
+    if start is not None and (type(start) is not chess.Board or start.chess960):
+        raise HTTPException(400, "That game isn't standard chess, so this board can't show it.")
+    if game and game.errors:
+        if not moves:
+            raise HTTPException(400, "We couldn't read any moves in that. A game's moves look like 1. e4 e5 2. Nf3.")
+        end = game.end().board()
+        side = "White" if end.turn else "Black"
+        raise HTTPException(400, f"{side}'s move {end.fullmove_number} in that game can't be played. Check it, or paste only the moves before it.")
+    if not moves:
+        raise HTTPException(400, "There are no moves in that. A game's moves look like 1. e4 e5 2. Nf3.")
+    fen = start.fen()
+    return {"moves": [m.uci() for m in moves], "fen": None if fen == chess.STARTING_FEN else fen}
 
 
 class ReportIn(BaseModel):

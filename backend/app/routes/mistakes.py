@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections import OrderedDict
 from dataclasses import asdict, dataclass
 
@@ -10,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ..config import Settings
+from ..background import GameLibrary
 from ..coach import describe_user_move
 from ..engine import EngineService
 from ..grading import RETRY_CLASSIFICATIONS, MoveGrade, material_balance
@@ -43,12 +45,15 @@ class ResultIn(BaseModel):
 class AttemptOut:
     grade: MoveGrade
     correct: bool
+    close: bool  # a good move, but not the one: it doesn't count either way
 
 
 # The grades of a move that the opponent could punish, as against one that only passed something up.
 PUNISHED = frozenset({"inaccuracy", "mistake", "blunder"})
 # A puzzle counts as solved by a move as good as the engine's, or nearly.
 SOLVED_GRADES = frozenset({"best", "great", "excellent", "book"})
+# Good, but there's something better to find: neither a solve nor a miss.
+CLOSE_GRADES = frozenset({"good"})
 
 
 def _puzzles(request: Request) -> PuzzleStore:
@@ -122,11 +127,16 @@ def _save_as_puzzle(
 @router.post("/api/puzzles/{pid}/attempt")
 async def attempt_puzzle(pid: str, body: AttemptIn, request: Request) -> AttemptOut:
     """Grade a move tried on a puzzle, with the coach's comment, and whether it solves it."""
-    board = replay(_puzzle(request, pid).moves)
+    puzzle = _puzzle(request, pid)
+    board = replay(puzzle.moves)
     move = legal_move(board, body.uci)
     grade = await grade_played(engine_service(request), board, move)
     grade.message = describe_user_move(grade, board)
-    return AttemptOut(grade, grade.classification in SOLVED_GRADES or grade.delivers_mate)
+    correct, close = grade.classification in SOLVED_GRADES or grade.delivers_mate, grade.classification in CLOSE_GRADES
+    if close and puzzle.best == move.uci():
+        # A deeper look can come to prefer another move, but this is the one the puzzle gives as its solution.
+        correct = True
+    return AttemptOut(grade, correct, close and not correct)
 
 
 @router.get("/api/puzzles/{pid}/why")
@@ -180,6 +190,34 @@ def _as_far_as_it_pays(board: chess.Board, line: list[chess.Move]) -> list[chess
         probe.push(move)
         balance.append(material_balance(probe, student))
     return line[:5] if len(line) >= 5 and balance[4] > balance[2] else line[:3]
+
+
+@router.get("/api/puzzles/{pid}/game")
+async def puzzle_game(pid: str, request: Request) -> dict:
+    """The game a puzzle is from, and the move in it that went wrong (1 = White's first)."""
+    puzzle = _puzzle(request, pid)
+    # The list doesn't hold the moves, so the games' own files have to be read.
+    gid = await asyncio.to_thread(_game_of, request.app.state.library, puzzle)
+    if gid is None:
+        raise HTTPException(404, "The game this is from isn't here")
+    return {"id": gid, "move": len(puzzle.moves) + 1}
+
+
+def _game_of(library: GameLibrary, puzzle: Puzzle) -> str | None:
+    """The latest game that reached the puzzle's position by the same moves and went wrong there in the same way. If
+    there's none, the latest that only reached it: in a coached game the bad move may have been taken back."""
+    n, reached = len(puzzle.moves), None
+    for summary in library.list():
+        if summary["color"] != puzzle.color or summary["moves"] < n:
+            continue
+        game = library.get(summary["id"])
+        # A game from a set position can have the same moves and nothing else in common.
+        if game is None or (game["snapshot"] or {}).get("fen") or game["moves"][:n] != puzzle.moves:
+            continue
+        if game["moves"][n : n + 1] == [puzzle.played]:
+            return summary["id"]
+        reached = reached or summary["id"]
+    return reached
 
 
 @router.post("/api/puzzles/{pid}/result")

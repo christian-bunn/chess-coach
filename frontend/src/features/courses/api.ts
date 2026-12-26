@@ -8,6 +8,8 @@ export interface Counts {
   new: number
   due: number
   mastered: number
+  /** When the first of the learned lines is due (in the past if one is waiting); null if none is learned. */
+  next_due: string | null
 }
 
 interface About {
@@ -91,4 +93,10 @@ export const learn = (course: string, id: string, seconds: number) =>
 /** Record a run from memory. */
 export const review = (course: string, id: string, mistakes: number, seconds: number) =>
   request<Recorded>(`${line(course, id)}/review`, { mistakes, seconds })
+/** Put a line back to new. */
+export const forget = (course: string, id: string) =>
+  request<{ summary: Counts }>(line(course, id), undefined, undefined, 'DELETE')
+/** Put a whole course back to new. The backend keeps what was learned in a file beside the new one. */
+export const forgetAll = (course: string) =>
+  request<{ summary: Counts }>(`/courses/${course}/progress`, undefined, undefined, 'DELETE')
 export const grade = (moves: string[]) => request<MoveGrade>('/grade', { moves })

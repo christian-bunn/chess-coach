@@ -4,6 +4,8 @@ import { BEST_ARROW, MOVE_ARROW, THREAT_ARROW } from '../../board/arrows'
 import type { BoardProps, Mark } from '../../board/Board'
 import { BoardStage } from '../../board/BoardStage'
 import { gameFrom, squaresOf } from '../../board/game'
+import { analyseAddress } from '../../board/links'
+import { useMoveKeys } from '../../board/useMoveKeys'
 import { navigate } from '../../router'
 import { Button, Callout, Failed, Icon, Loading, Page } from '../../ui'
 import { lessonsApi, type Lesson } from './api'
@@ -25,7 +27,7 @@ const arrow = (uci: string, color: string): Arrow => ({ startSquare: uci.slice(0
 
 function Player({ lesson }: { lesson: Lesson }) {
   const run = useLesson(lesson)
-  const { step, attempt, index } = run
+  const { step, attempt, index, furthest } = run
   const { phase } = attempt
   const game = useMemo(() => gameFrom(attempt.line, step.fen), [attempt.line, step.fen])
   const last = attempt.line.at(-1)
@@ -65,6 +67,14 @@ function Player({ lesson }: { lesson: Lesson }) {
   const primary = run.finished
     ? () => navigate(after ? `/learn/basics/${after.id}` : '/learn/basics')
     : ready ? run.next : step.type === 'move' && phase === 'wrong' ? run.retry : null
+  // A step's own moves are only one or two, so here the arrows go through the steps, as far as the student has got.
+  const forward = index < furthest ? () => run.goTo(index + 1) : ready && index < lesson.steps.length - 1 ? run.next : undefined
+  useMoveKeys(run.finished ? null : {
+    back: run.previous ?? undefined,
+    forward,
+    first: () => run.goTo(0),
+    last: () => run.goTo(furthest),
+  })
   const options = step.type === 'choice' ? step.options : []
   useKeys(primary, {
     ...(ready || run.finished ? {} : { h: run.hint }),
@@ -73,7 +83,7 @@ function Player({ lesson }: { lesson: Lesson }) {
 
   return (
     <BoardStage title={lesson.title} back={BACK} board={board} taken={false}>
-      <StepLine total={lesson.steps.length} at={run.finished ? lesson.steps.length : index} />
+      <StepLine total={lesson.steps.length} at={index} reached={furthest} finished={run.finished} onPick={run.goTo} />
       {run.finished ? (
         <Finished lesson={lesson} firstTry={run.firstTry} onAgain={run.restart} />
       ) : (
@@ -123,9 +133,14 @@ function Player({ lesson }: { lesson: Lesson }) {
             {step.type === 'move' && phase === 'wrong' && (
               <Button variant="primary" size="large" icon="refresh" onClick={run.retry}>Try again</Button>
             )}
+            {run.previous && <Button variant="quiet" icon="back" onClick={run.previous} title="The step before (←)">Back</Button>}
+            {!ready && index < furthest && <Button variant="quiet" icon="forward" onClick={forward} title="The next step (→)">Go on</Button>}
             {!ready && !attempt.hinted && <Button variant="quiet" icon="bulb" onClick={run.hint}>Hint</Button>}
             {!ready && (attempt.hinted || phase === 'wrong') && attempt.shown.length === 0 && (
               <Button variant="quiet" icon="eye" onClick={run.showMe}>Show me</Button>
+            )}
+            {phase === 'right' && (
+              <Button variant="quiet" icon="search" to={analyseAddress({ fen: step.fen, moves: attempt.line, side: step.side })}>Analyse this</Button>
             )}
             {run.resumed && index > 0 && <Button variant="quiet" icon="first" onClick={run.restart}>From the start</Button>}
           </div>
@@ -135,11 +150,23 @@ function Player({ lesson }: { lesson: Lesson }) {
   )
 }
 
-/** How far through the lesson: a piece of the line for each step. */
-function StepLine({ total, at }: { total: number; at: number }) {
+/** How far through the lesson: a piece of the line for each step. The ones that have been reached can be gone back to. */
+function StepLine({ total, at, reached, finished, onPick }: {
+  total: number
+  at: number
+  reached: number
+  finished: boolean
+  onPick: (step: number) => void
+}) {
   return (
-    <div className="lessons-line" role="progressbar" aria-label="Steps done" aria-valuemin={0} aria-valuemax={total} aria-valuenow={at}>
-      {Array.from({ length: total }, (_, i) => <span key={i} className={i < at ? 'done' : i === at ? 'now' : ''} />)}
+    <div className="lessons-line" role="group" aria-label="Steps">
+      {Array.from({ length: total }, (_, i) => (
+        <button
+          key={i} type="button" onClick={() => onPick(i)} disabled={finished || i > reached}
+          className={`${finished || i < reached ? 'done' : ''} ${!finished && i === at ? 'now' : ''}`}
+          aria-current={!finished && i === at ? 'step' : undefined} aria-label={`Step ${i + 1} of ${total}`} title={`Step ${i + 1} of ${total}`}
+        />
+      ))}
     </div>
   )
 }

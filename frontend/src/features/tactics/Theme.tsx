@@ -46,7 +46,7 @@ function Practice({ title, tags, count, back = BACK }: { title: string; tags: st
   return (
     <Trainer
       key={`${key}${count}`} title={title} back={back} source={source} known={tags} count={count} more
-      keep={count ? `${key}-${count}-${today}` : undefined}
+      keep={`${key}-${count ?? 'on'}-${today}`}
       empty={
         <Empty icon="target" title="No puzzles for this one" action={<Button variant="primary" to="/tactics">Back to Tactics</Button>}>
           Try another theme.

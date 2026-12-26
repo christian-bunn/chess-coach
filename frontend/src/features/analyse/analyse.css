@@ -35,7 +35,7 @@
   flex-direction: column;
   gap: 4px;
 }
-.analyse-lines button,
+.analyse-line,
 .analyse-line-empty {
   /* Always the same height, so nothing moves while the engine thinks. */
   height: 38px;
@@ -46,19 +46,141 @@
   background: var(--raised);
   opacity: 0.45;
 }
-.analyse-lines button {
+.analyse-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--raised);
+}
+.analyse-line span {
+  display: flex;
+  align-self: stretch;
+  /* A long line slides sideways rather than being cut off. */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.analyse-line button,
+.analyse-other button {
+  flex: none;
+  min-height: 0;
+  padding: 0 5px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font-weight: 450;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.analyse-line button:hover:not(:disabled),
+.analyse-line button:focus-visible,
+.analyse-other button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.analyse-line button:focus-visible {
+  outline-offset: -2px;
+}
+.analyse-verdict small {
+  font-family: var(--body, inherit);
+  font-size: 0.78rem;
+  font-weight: 450;
+  white-space: nowrap;
+}
+.analyse-other {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  max-height: 84px;
+  overflow-y: auto;
+}
+.analyse-other button {
+  padding: 2px 5px;
+}
+.analyse-book {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.analyse-book h3 {
+  font-size: 0.94rem;
+}
+.analyse-book ul {
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.analyse-book li button {
   width: 100%;
   min-height: 0;
   justify-content: flex-start;
   gap: 10px;
-  padding: 0 10px 0 6px;
+  padding: 4px 8px;
+  border: none;
+  background: none;
   font-weight: 450;
+  text-align: left;
 }
-.analyse-lines button span {
+.analyse-book li button:hover:not(:disabled) {
+  background: var(--raised);
+}
+.analyse-book b {
+  flex: none;
+  min-width: 4.5em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.analyse-book li .muted {
   overflow: hidden;
+  font-size: 0.88rem;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+}
+.analyse-explorer {
+  align-self: flex-start;
+  font-size: 0.94rem;
+}
+.analyse-saved {
+  padding-top: 4px;
+}
+.analyse-saved summary,
+.analyse-examples summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.analyse-saved form {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0;
+}
+.analyse-saved form input {
+  flex: 1;
+  min-width: 0;
+}
+.analyse-saved ul,
+.analyse-examples ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.analyse-saved li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+}
+.analyse-saved li a {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.analyse-examples ul {
+  max-height: 340px;
+  overflow-y: auto;
 }
 .analyse-lines b {
   flex: none;
@@ -82,8 +204,20 @@
   border-radius: var(--radius-small);
   background: var(--accent-soft);
 }
-.analyse-aside span {
-  flex: 1 1 160px;
+.analyse-aside > span {
+  flex: 1 1 100%;
+}
+.analyse-castling {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0 12px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.analyse-castling legend {
+  padding: 0 0 4px;
+  color: var(--muted);
 }
 
 /* Setting up */
@@ -299,11 +433,15 @@
     grid-template-columns: 6em 1fr 3em;
   }
   .analyse-phases small,
-  .analyse-openings th:nth-child(5),
-  .analyse-openings td:nth-child(5) {
+  .analyse-openings th:nth-child(n + 5),
+  .analyse-openings td:nth-child(n + 5) {
     display: none;
   }
   .analyse-openings td:nth-child(3) {
     width: 90px;
+  }
+  .analyse-other button,
+  .analyse-book li button {
+    min-height: 34px;
   }
 }

@@ -5,6 +5,7 @@
 import { Chess, type Square } from 'chess.js'
 
 const KEY = 'chess-coach.sounds'
+const VOLUME_KEY = 'chess-coach.volume'
 // Under the coach's voice, which has more to say than a knock does.
 const LEVEL = 0.8
 
@@ -29,6 +30,7 @@ export interface Played {
 }
 
 let on = load()
+let level = loadVolume()
 let context: AudioContext | null = null
 let master: GainNode | null = null
 const downloaded = new Map<Sound, Promise<ArrayBuffer>>()
@@ -57,6 +59,31 @@ function download() {
   }
 }
 
+function loadVolume(): number {
+  try {
+    const kept = Number(localStorage.getItem(VOLUME_KEY) ?? 1)
+    return Number.isFinite(kept) ? Math.max(0, Math.min(1, kept)) : 1
+  } catch {
+    return 1
+  }
+}
+
+/** How loud the board is, 0 to 1 (1 is as it always was). */
+export function volume(): number {
+  return level
+}
+
+export function setVolume(next: number, { sample = true } = {}) {
+  level = Math.max(0, Math.min(1, next))
+  try {
+    localStorage.setItem(VOLUME_KEY, String(level))
+  } catch {
+    // this visit only
+  }
+  if (master) master.gain.value = LEVEL * level
+  if (sample) play('move') // so you hear how loud that is
+}
+
 export function soundsOn(): boolean {
   return on
 }
@@ -81,7 +108,7 @@ function audio(): GainNode | null {
   if (!context || !master) {
     context = new Ctor()
     master = context.createGain()
-    master.gain.value = LEVEL
+    master.gain.value = LEVEL * level
     master.connect(context.destination)
   }
   // Browsers hold a new context suspended until a gesture; the first sound follows a click, so this takes.

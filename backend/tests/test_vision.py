@@ -36,7 +36,17 @@ def test_the_same_seed_gives_the_same_question_and_its_answer_is_right(drill, le
 @pytest.mark.parametrize(("drill", "level"), EVERY)
 def test_a_run_has_enough_different_questions(drill, level):
     run = questions(drill, level, random.Random(1), 30)
-    assert len({(q.prompt, q.fen, q.side, q.avoid) for q in run}) == len(run) == 30
+    assert len({(q.prompt, q.fen, q.side, q.target, q.avoid) for q in run}) == len(run) == 30
+
+
+def test_naming_the_marked_square():
+    for level in range(1, LEVELS + 1):
+        for seed in range(20):
+            q, tap = question("names", level, random.Random(seed)), question("squares", level, random.Random(seed))
+            assert q.kind == "name" and q.answer == (q.target,) and q.target not in q.prompt
+            assert (q.answer, q.side, q.labels) == (tap.answer, tap.side, tap.labels)
+    q = Question("names", 2, "name", "", ("e4",), target="e4")
+    assert check(q, ["e4"]).correct and check(q, ["d4"]).message == "It's e4."
 
 
 def test_position_answers_worked_out_another_way():

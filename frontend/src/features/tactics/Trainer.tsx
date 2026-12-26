@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BoardStage } from '../../board/BoardStage'
 import { useMoveKeys, type Steps } from '../../board/useMoveKeys'
-import { StepButtons } from '../../review/Moves'
-import { navigate } from '../../router'
+import { StepButtons } from '../../board/StepButtons'
+import { usePrefs } from '../../prefs'
+import { Link, navigate } from '../../router'
 import { useApp } from '../../state'
 import { Button, Failed, Loading, Page } from '../../ui'
 import type { Answer, FullPuzzle, Recorded } from './api'
-import { MissedPuzzles, again, towards, type Restart } from './MissedPuzzles'
-import { PuzzlePanel } from './PuzzlePanel'
+import { MissedPuzzles, again, setOf, towards, type Restart } from './MissedPuzzles'
+import { PuzzlePanel, firstHint } from './PuzzlePanel'
 import { RatingBadge, type OwnRating } from './RatingBadge'
 import { useKeys } from './useKeys'
 import { usePuzzle, type Solver } from './usePuzzle'
@@ -18,18 +19,23 @@ interface Result { puzzle: FullPuzzle; mark: Mark }
 
 /** Where a session's puzzles come from, and where the answers go. */
 export interface Source {
-  first: () => Promise<FullPuzzle | null>
+  /** The one to begin with. `done`: the ids of those already answered, when the session is being picked up again. */
+  first: (done: string[]) => Promise<FullPuzzle | null>
   /** Record an answer. `next` in what comes back is the puzzle after it, or null when there are no more. */
   answer: (puzzle: FullPuzzle, answer: Answer) => Promise<Recorded>
+  /** How many there are in all, for a list that knows once it's here. */
+  total?: () => number | undefined
 }
 
 const BACK = { to: '/tactics', label: 'Tactics' }
 /** How many of the session's results fit in the row of dots. */
 const DOTS = 20
+/** How long a solved puzzle stays before the next one comes by itself, for a student who has asked for that (ms). */
+const AUTO_NEXT = 700
 
 /** One puzzle after another: the rated ones, a theme, or a set to go over again. With `count` it ends there, and with
- * `keep` a counted session is still where it was after a reload. */
-export function Trainer({ title, back = BACK, source, known = [], count, keep, rated, more = false, restart, empty }: {
+ * `keep` the session is still where it was after a reload, or a look at another page. */
+export function Trainer({ title, back = BACK, source, known = [], count: asked, keep, rated, extra, more = false, restart, empty }: {
   title: string
   back?: { to: string; label: string }
   source: Source
@@ -38,6 +44,8 @@ export function Trainer({ title, back = BACK, source, known = [], count, keep, r
   keep?: string
   /** The student's rating to begin with, if these puzzles move it. */
   rated?: OwnRating
+  /** Something more for the panel, under the rating. */
+  extra?: ReactNode
   /** Whether another set like it can follow. */
   more?: boolean
   /** The address of this very set, if it has one, and how to start it over. */
@@ -47,44 +55,52 @@ export function Trainer({ title, back = BACK, source, known = [], count, keep, r
   const [results, setResults] = useState<Result[]>(() => recall(keep))
   const [puzzle, setPuzzle] = useState<FullPuzzle | null | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
-  const over = count !== undefined && results.length >= count && (puzzle === null || puzzle === undefined)
+  const count = asked ?? source.total?.()
+  const over = results.length > 0 && (puzzle === null || (puzzle === undefined && count !== undefined && results.length >= count))
 
-  const load = useCallback(() => {
+  // Only the last one asked for is wanted.
+  const asking = useRef(0)
+  const load = (done: Result[]) => {
+    const mine = ++asking.current
     setError(null)
-    source.first().then(setPuzzle, (e: Error) => setError(e.message))
-  }, [source])
+    source.first(done.map((r) => r.puzzle.id)).then(
+      (first) => mine === asking.current && setPuzzle(first),
+      (e: Error) => mine === asking.current && setError(e.message),
+    )
+  }
   useEffect(() => {
-    if (!over) load()
+    if (!over) load(results)
     // Only to begin with: after that, each answer brings the next puzzle.
-  }, [load])
+  }, [source])
   // Once it's over it's forgotten, so coming back starts a new set.
   useEffect(() => remember(keep, over ? [] : results), [keep, over, results])
 
-  if (over || (puzzle === null && results.length > 0)) {
+  if (over) {
     const another = () => {
       setResults([])
       setPuzzle(undefined)
-      load()
+      load([])
     }
     return <Finished title={title} back={back} results={results} onMore={more ? another : undefined} restart={restart} />
   }
   if (error || !puzzle) {
     return (
       <Page title={title} back={back}>
-        {error ? <Failed error={error} onRetry={load} /> : puzzle === null ? empty : <Loading what="Finding a puzzle…" />}
+        {error ? <Failed error={error} onRetry={() => load(results)} /> : puzzle === null ? empty : <Loading what="Finding a puzzle…" />}
       </Page>
     )
   }
   return (
     <Solving
-      title={title} back={back} puzzle={puzzle} source={source} known={known} count={count} rated={rated} results={results}
+      title={title} back={back} puzzle={puzzle} source={source} known={known} count={count} rated={rated} extra={extra}
+      results={results} reopens={keep !== undefined}
       onResult={(r) => setResults((all) => [...all, r])}
       onNext={(next, n) => setPuzzle(count !== undefined && n >= count ? null : next)}
     />
   )
 }
 
-function Solving({ title, back, puzzle, source, known, count, rated, results, onResult, onNext }: {
+function Solving({ title, back, puzzle, source, known, count, rated, extra, results, reopens, onResult, onNext }: {
   title: string
   back: { to: string; label: string }
   puzzle: FullPuzzle
@@ -92,13 +108,18 @@ function Solving({ title, back, puzzle, source, known, count, rated, results, on
   known: string[]
   count?: number
   rated?: OwnRating
+  extra?: ReactNode
   results: Result[]
+  /** Whether the session waits while an earlier puzzle is opened again. */
+  reopens: boolean
   onResult: (result: Result) => void
   onNext: (next: FullPuzzle | null, done: number) => void
 }) {
   const [recorded, setRecorded] = useState<{ puzzle: FullPuzzle; result: Recorded } | null>(null)
   const [failed, setFailed] = useState<{ error: string; retry: () => void } | null>(null)
-  const [wanted, setWanted] = useState(false)
+  // The puzzle they've asked to go on from.
+  const [leaving, setLeaving] = useState<FullPuzzle | null>(null)
+  const wanted = leaving === puzzle
   const shown = useRef(puzzle)
   shown.current = puzzle
 
@@ -122,28 +143,47 @@ function Solving({ title, back, puzzle, source, known, count, rated, results, on
   const done = solver.status === 'done'
 
   // The next puzzle normally comes with the answer to this one. If the student is quicker, it's as soon as it's here.
-  const go = () => setWanted(true)
+  const go = () => setLeaving(puzzle)
   useEffect(() => {
     if (!wanted || !mine) return
-    setWanted(false)
+    setLeaving(null)
     onNext(mine.next, results.length)
   }, [wanted, mine])
   const lastOne = count !== undefined && results.length >= count
-  useKeys(done, go)
-  const steps = puzzleSteps(solver)
-  useMoveKeys(steps)
+  const { autoNext } = usePrefs()
+  // The puzzle they've shown an interest in staying with, by stepping back through it or using the panel.
+  const [stayed, setStayed] = useState<FullPuzzle | null>(null)
+  const stay = () => setStayed(puzzle)
+  const onward = autoNext && done && solver.solved === true && !solver.hinted && !solver.retried && !lastOne && !!mine?.next && stayed !== puzzle
+  useEffect(() => {
+    if (!onward) return
+    const timer = setTimeout(go, AUTO_NEXT)
+    return () => clearTimeout(timer)
+  }, [onward, puzzle])
+
+  const showing = solver.status === 'showing'
+  const hintFrom = firstHint(puzzle, solver, known)
+  useKeys(done || showing, done ? go : solver.skip, {
+    others: done ? { r: () => !wanted && solver.retry() } : { h: () => solver.giveHint(hintFrom), s: solver.showSolution },
+  })
+  const step = (to: number) => {
+    stay()
+    solver.step(to)
+  }
+  useMoveKeys(puzzleSteps(solver, step))
 
   return (
     <BoardStage
       title={title} back={back} board={solver.board} taken={false}
-      under={<StepButtons at={solver.shown} of={solver.reach} onStep={solver.look} />}
-      meta={count !== undefined && <span>{Math.min(count, results.length + (done || solver.solved !== null ? 0 : 1))} of {count}</span>}
+      under={<StepButtons at={solver.shown} of={solver.reach} onStep={step} />}
+      meta={count !== undefined && count > 1 && <span>{Math.min(count, results.length + (done || solver.solved !== null ? 0 : 1))} of {count}</span>}
     >
-      <div className="tactics-panel">
+      <div className="tactics-panel" onPointerDownCapture={stay}>
         {rated && <RatingBadge {...(recorded?.result ?? rated)} change={mine?.change ?? null} />}
-        <Dots results={results} count={count} />
+        {extra}
+        {count !== 1 && <Dots results={results} count={count} current={puzzle} links={reopens} />}
         <PuzzlePanel
-          puzzle={puzzle} solver={solver} recorded={mine} known={known} number={results.length} walk={walk}
+          puzzle={puzzle} solver={solver} recorded={mine} hintFrom={hintFrom} number={results.length} walk={walk}
           next={{ label: lastOne ? 'See how you did' : 'Next puzzle', go, busy: wanted && !failed }}
         />
         {failed && <Failed error={failed.error} onRetry={failed.retry} />}
@@ -153,23 +193,33 @@ function Solving({ title, back, puzzle, source, known, count, rated, results, on
 }
 
 /** Where the arrow keys go in a puzzle: back over the moves so far while it's being solved, anywhere once it's over. */
-export function puzzleSteps(solver: Solver): Steps {
+export function puzzleSteps(solver: Solver, step = solver.step): Steps {
   return {
-    back: () => solver.look(solver.shown - 1),
-    forward: () => solver.look(solver.shown + 1),
-    first: () => solver.look(0),
-    last: () => solver.look(solver.reach),
+    back: () => step(solver.at - 1),
+    forward: () => step(solver.at + 1),
+    first: () => step(0),
+    last: () => step(solver.reach),
   }
 }
 
-/** The session so far, a dot for each puzzle. */
-function Dots({ results, count }: { results: Result[]; count?: number }) {
+const HOW = { good: 'solved', half: 'solved with a hint', bad: 'missed' }
+
+/** The session so far, a dot for each puzzle. With `links` each opens its puzzle again, but for the one that's on the
+ * board already. */
+function Dots({ results, count, current, links }: { results: Result[]; count?: number; current: FullPuzzle; links: boolean }) {
   const right = results.filter((r) => r.mark === 'good').length
   const left = count === undefined ? 0 : Math.max(0, Math.min(count, DOTS) - results.length)
   if (!results.length && !left) return null
   return (
-    <div className="tactics-dots" role="img" aria-label={`${right} of ${results.length} solved at the first try this time`}>
-      {results.slice(-DOTS).map((r, i) => <i key={i} className={r.mark} />)}
+    <div className="tactics-dots" role={links ? 'group' : 'img'} aria-label={`${right} of ${results.length} solved at the first try this time`}>
+      {results.slice(-DOTS).map((r, i) => {
+        const which = `Puzzle ${Math.max(0, results.length - DOTS) + i + 1}: ${HOW[r.mark]}`
+        return links && r.puzzle.id !== current.id ? (
+          <Link key={i} to={setOf([r.puzzle.id])} title={`${which}. Open it again`} aria-label={`${which}. Open it again`}><i className={r.mark} /></Link>
+        ) : (
+          <i key={i} className={r.mark} title={which} />
+        )
+      })}
       {Array.from({ length: left }, (_, i) => <i key={`left-${i}`} />)}
     </div>
   )
@@ -191,8 +241,9 @@ function Finished({ title, back, results, onMore, restart }: {
   const retry = towards(again(missed), restart)
   // Whatever the main button is.
   useKeys(true, () => (missed.length ? (retry.to !== undefined ? navigate(retry.to) : retry.onClick()) : onMore ? onMore() : navigate('/')), { scrolls: true })
-  const words =
-    share === 1 ? 'Every one at the first try. You’re ready for harder ones.'
+  const words = results.length === 1
+    ? (share === 1 ? 'That’s one more you know.' : missed.length ? 'Have another go while it’s fresh.' : 'It comes back tomorrow, so you can get it without the hint.')
+    : share === 1 ? 'Every one at the first try. You’re ready for harder ones.'
       : share >= 0.7 ? 'That’s a good set. The ones you missed are worth another look.'
         : share >= 0.4 ? 'You’re working at the right level. This is where you learn the most.'
           : 'A tough set. Go over the ones you missed while they’re fresh.'

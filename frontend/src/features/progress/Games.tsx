@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from '../../router'
 import { Button, Card, Icon, Section } from '../../ui'
-import { homeApi, type GamesSay } from '../home/api'
+import { homeApi, type GamesSay, type Tally } from '../home/api'
 
 const PHASES = [['opening', 'Opening'], ['middlegame', 'Middlegame'], ['endgame', 'Endgame']] as const
 const MOST = 3
@@ -57,6 +57,45 @@ export function Games() {
         </div>
         {say.note && <p className="muted progress-note">{say.note}</p>}
       </Card>
+      {say.results && say.results.white.games + say.results.black.games > 0 && (
+        <Card className="progress-results">
+          <h3>Results without the coach's help</h3>
+          <dl>
+            <Record name="As White" tally={say.results.white} to="/analyse/games?as=white" />
+            <Record name="As Black" tally={say.results.black} to="/analyse/games?as=black" />
+            {(say.openings ?? []).filter((o) => o.games >= 2).slice(0, MOST).map((o) => (
+              <Record key={`${o.color} ${o.name}`} name={`${o.name}, as ${o.color === 'white' ? 'White' : 'Black'}`} tally={o} />
+            ))}
+          </dl>
+        </Card>
+      )}
     </Section>
+  )
+}
+
+/** Wins, draws and losses as one bar, with the numbers beside it. */
+function Record({ name, tally, to }: { name: string; tally: Tally; to?: string }) {
+  const { games, wins, draws, losses } = tally
+  if (games === 0) {
+    return (
+      <div>
+        <dt>{name}</dt>
+        <dd className="muted">No games yet</dd>
+      </div>
+    )
+  }
+  const part = (n: number) => `${(n / games) * 100}%`
+  return (
+    <div>
+      <dt>{to ? <Link to={to}>{name}</Link> : name}</dt>
+      <dd>
+        <span className="progress-record" role="img" aria-label={`${wins} won, ${draws} drawn, ${losses} lost`}>
+          <i className="won" style={{ width: part(wins) }} />
+          <i className="drawn" style={{ width: part(draws) }} />
+          <i className="lost" style={{ width: part(losses) }} />
+        </span>
+        <span>{wins} won · {draws} drawn · {losses} lost</span>
+      </dd>
+    </div>
   )
 }

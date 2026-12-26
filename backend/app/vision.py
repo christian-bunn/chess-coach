@@ -1,6 +1,6 @@
 """Board vision: quick timed drills that build the skill of simply seeing what's on the board.
 
-Six drills, each with five levels. `question` makes one question from a seeded random generator, so the same seed
+Seven drills, each with five levels. `question` makes one question from a seeded random generator, so the same seed
 always gives the same question, and every answer is worked out by python-chess, never written down. Three drills
 need real-looking positions; those come from data/lessons/positions.json, taken from weakened Stockfish playing
 itself (tools/check_lessons.py --make-pool).
@@ -57,6 +57,9 @@ DRILLS: tuple[Drill, ...] = (
     Drill("squares", "Find the square",
           "Knowing the squares by name makes lessons, hints and your own planning much quicker.",
           "Tap the square that's named.", 60, 25),
+    Drill("names", "Name the square",
+          "The other way round: look at a square and know what it's called, without counting along the edge.",
+          "Say which square is marked: its letter, then its number.", 60, 20),
     Drill("colours", "Light or dark?",
           "A bishop only ever sees one colour. Knowing a square's colour without looking helps you plan with it.",
           "Picture the board and answer without looking.", 60, 20),
@@ -142,6 +145,7 @@ class Question:
 
     kind says how it's answered, and what `answer` holds:
       square   tap one square                     [the square]
+      name     name the marked square (`target`)  [the square]
       choice   pick one of `options`              [the right option]
       route    move the knight square by square   one shortest route, from start to target ("moves" long)
       squares  tap every square that fits         all of them, in any order
@@ -284,6 +288,13 @@ def _square_question(level: int, rng: random.Random) -> Question:
     return Question("squares", level, "square", f"Tap {square}.", (square,), side=side, labels=level in (1, 3))
 
 
+def _name_question(level: int, rng: random.Random) -> Question:
+    """Find the square, the other way round: the same boards at the same levels."""
+    asked = _square_question(level, rng)
+    return Question("names", level, "name", "Which square is marked?", asked.answer, side=asked.side,
+                    labels=asked.labels, target=asked.answer[0])
+
+
 def shade(square: chess.Square) -> str:
     return "light" if chess.BB_SQUARES[square] & chess.BB_LIGHT_SQUARES else "dark"
 
@@ -337,7 +348,7 @@ def question(drill: str, level: int, rng: random.Random) -> Question:
     if not 1 <= level <= LEVELS:
         raise ValueError(f"There's no level {level}")
     make: Callable[[int, random.Random], Question] | None = {
-        "squares": _square_question, "colours": _colour_question, "knight": _knight_question,
+        "squares": _square_question, "names": _name_question, "colours": _colour_question, "knight": _knight_question,
     }.get(drill)
     return make(level, rng) if make else _position_question(drill, level, rng)
 
@@ -347,7 +358,7 @@ def questions(drill: str, level: int, rng: random.Random, n: int = 40) -> list[Q
     made: dict[tuple, Question] = {}
     for _ in range(n * 20):
         q = question(drill, level, rng)
-        made.setdefault((q.prompt, q.fen, q.side, q.avoid), q)
+        made.setdefault((q.prompt, q.fen, q.side, q.target, q.avoid), q)
         if len(made) == n:
             break
     return list(made.values())
@@ -412,6 +423,8 @@ def check(q: Question, given: Iterable[str]) -> Verdict:
         message = _explain(q, missed, extra)
     elif q.kind == "square":
         message = f"That's {extra[0]}." if extra else "No square tapped."
+    elif q.kind == "name":
+        message = f"It's {q.answer[0]}."
     else:
         message = f"No, it's {q.answer[0]}." if q.level <= 2 else f"No, the answer is {q.answer[0]}. {_shades(q.prompt)}"
     return Verdict(not missed and not extra, found, tuple(missed), tuple(extra), message)

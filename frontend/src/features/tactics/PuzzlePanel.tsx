@@ -1,42 +1,47 @@
+import { useEffect, useState } from 'react'
 import { Link } from '../../router'
 import { sans } from '../../board/game'
+import { analyseAddress } from '../../board/links'
 import type { Walk } from '../../board/walk'
 import { Walkthrough } from '../../board/Walkthrough'
 import { Button, Callout, Chip, Icon } from '../../ui'
+import { copyText } from '../../ui/share'
 import type { FullPuzzle, Recorded } from './api'
 import type { Solver } from './usePuzzle'
 
 const PRAISE = ['Got it.', 'That’s the one.', 'Nicely spotted.', 'Exactly right.', 'Well found.']
 const PIECES: Record<string, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }
 
-/** The puzzle's text and buttons, beside the board. `known`: the themes being practised, so the first hint, which
- * would only name one of them, is skipped. */
-export function PuzzlePanel({ puzzle, solver, recorded, known = [], number, walk, next }: {
+/** Where the hints start: with the idea, or with the piece once the first move has given the idea away or when it's one
+ * of the themes being practised (`known`), where naming it would say nothing. */
+export const firstHint = (puzzle: FullPuzzle, solver: Solver, known: string[]) =>
+  (solver.answer > 0 || known.includes(puzzle.about) ? 2 : 1)
+
+/** The puzzle's text and buttons, beside the board. `hintFrom`: see firstHint. */
+export function PuzzlePanel({ puzzle, solver, recorded, hintFrom, number, walk, next }: {
   puzzle: FullPuzzle
   solver: Solver
   /** Why the solution works, for when it's over. undefined: the engine is still on it. null: it couldn't be had. */
   walk?: Walk | null
   /** What the answer did to the rating, once the server has said. */
   recorded: Recorded | null
-  known?: string[]
+  hintFrom: number
   /** Which one of the session it is: only to vary the words. */
   number: number
   next: { label: string; go: () => void; busy: boolean }
 }) {
-  const { status, verdict, hint, solved, hinted, answer } = solver
+  const { status, verdict, hint, solved, hinted, answer, retried, slipped, lookingBack } = solver
   const done = status === 'done'
   const side = puzzle.side === 'white' ? 'White' : 'Black'
-  // After the first move the idea is out, so the next hint starts with the piece.
-  const firstHint = answer > 0 || known.includes(puzzle.about) ? 2 : 1
   return (
     <>
       <div className="tactics-task">
         <span className={`tactics-side ${puzzle.side}`} aria-hidden />
         <div>
-          <strong>{!done ? 'Find the best move' : solved ? 'Solved' : 'There it is'}</strong>
+          <strong>{!done ? 'Find the best move' : (retried ? !slipped : solved) ? 'Solved' : 'There it is'}</strong>
           <span className="muted">
             {done ? `Puzzle rating ${puzzle.rating}` : `${side} to play${answer > 0 ? `, move ${answer + 1}` : ''}`}
-            {puzzle.again && !done && answer === 0 && ', one you missed before'}
+            {!retried && !done && answer === 0 && (puzzle.again ? ', one you missed before' : puzzle.seen && ', one you’ve done before')}
           </span>
         </div>
       </div>
@@ -51,39 +56,72 @@ export function PuzzlePanel({ puzzle, solver, recorded, known = [], number, walk
           >
             {verdict.text}
             {verdict.result === 'right' && ' The puzzle carries on from its own move.'}
+            {solver.showReply && !solver.aside && (
+              <Button size="small" icon="eye" onClick={solver.showReply}>Show me</Button>
+            )}
           </Callout>
         ) : answer > 0 && status !== 'showing' && !hint ? (
           <p className="tactics-carry-on"><Icon name="check" /> That’s right. Now finish it off.</p>
         ) : null}
-        {!done && hint > 0 && <Hint puzzle={puzzle} solver={solver} idea={answer === 0 && firstHint === 1} />}
-        {!done && solved === false && hint < 3 && status !== 'showing' && (
+        {lookingBack && <LookingBack solver={solver} />}
+        {!done && hint > 0 && !lookingBack && <Hint puzzle={puzzle} solver={solver} idea={answer === 0 && hintFrom === 1} />}
+        {!done && retried && status !== 'showing' && (
+          <p className="muted tactics-counted">This go is for practice. Your first answer still stands.</p>
+        )}
+        {!done && !retried && solved === false && hint < 3 && status !== 'showing' && (
           <p className="muted tactics-counted">It’s down as a miss, but find it anyway: that’s how it sticks.</p>
         )}
       </div>
 
       <div className={`tactics-buttons ${done ? 'after' : ''}`}>
         {done ? (
-          <Button variant="primary" size="large" onClick={next.go} disabled={next.busy}>
-            {next.busy ? 'Getting the next one…' : next.label}
-          </Button>
+          <>
+            <Button variant="primary" size="large" onClick={next.go} disabled={next.busy}>
+              {next.busy ? 'Getting the next one…' : next.label}
+            </Button>
+            <Button size="large" icon="refresh" title="Solve it again (R)" onClick={solver.retry} disabled={next.busy}>Try it again</Button>
+          </>
         ) : (
           <>
-            <Button icon="bulb" onClick={() => solver.giveHint(firstHint)} disabled={status !== 'solving' || hint >= 3}>
+            <Button icon="bulb" title="A hint (H)" onClick={() => solver.giveHint(hintFrom)} disabled={status !== 'solving' || hint >= 3}>
               {hint === 0 ? 'Hint' : hint === 1 ? 'Show the piece' : 'Show the move'}
             </Button>
-            <Button icon="eye" onClick={solver.showSolution} disabled={status !== 'solving' && status !== 'refused'}>
-              Show the solution
-            </Button>
+            {status === 'showing' ? (
+              <Button icon="last" title="Skip to the end (Enter)" onClick={solver.skip}>Skip to the end</Button>
+            ) : (
+              <Button icon="eye" title="Show the solution (S)" onClick={solver.showSolution} disabled={status !== 'solving' && status !== 'refused'}>
+                Show the solution
+              </Button>
+            )}
           </>
         )}
       </div>
       {!done && !hinted && solved === null && (
         <p className="muted tactics-rule">
-          Your first answer is the one that counts.{puzzle.again ? '' : ' A hint makes it half a solve.'}
+          Your first answer is the one that counts.{puzzle.seen ? '' : ' A hint makes it half a solve.'}
         </p>
       )}
     </>
   )
+}
+
+/** What to do about a board that isn't at the position to play from. */
+export function LookingBack({ solver }: { solver: Solver }) {
+  return (
+    <p className="muted tactics-looking" role="status">
+      <Icon name="back" />
+      {solver.aside ? 'That’s what happens. Press → or tap the board to get back to the puzzle.' : 'Looking back. Press → or tap the board to carry on.'}
+    </p>
+  )
+}
+
+/** "14 s", or "1 min 5 s". */
+export function timeTaken(seconds: number): string {
+  const whole = Math.max(1, Math.round(seconds))
+  if (whole < 60) return `${whole} s`
+  const minutes = Math.floor(whole / 60)
+  if (minutes >= 60) return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+  return `${minutes} min${whole % 60 ? ` ${whole % 60} s` : ''}`
 }
 
 function Hint({ puzzle, solver, idea }: { puzzle: FullPuzzle; solver: Solver; idea: boolean }) {
@@ -110,18 +148,22 @@ function Done({ puzzle, solver, recorded, walk, praise }: {
   walk?: Walk | null
   praise: string
 }) {
-  const { solved, hinted } = solver
-  const title = !solved ? 'Now you know this one' : hinted ? 'Got there with a hint' : praise
+  const { solved, hinted, seconds, retried, slipped } = solver
+  const second = slipped ? 'One more go might do it' : solved && !hinted ? 'Got it again' : 'Got it this time'
+  const title = retried ? second : !solved ? 'Now you know this one' : hinted ? 'Got there with a hint' : praise
+  // They finished with a different move from the puzzle's, and it's on the board.
+  const ownMove = !solver.aside && solver.at > solver.shown
   // What the moves below say in the same words isn't said twice.
   const story = puzzle.story.filter((line) => !walk?.steps.some((step) => step.text.includes(line)))
   return (
     <>
-      <Callout tone={solved && !hinted ? 'good' : 'accent'} title={title}>
+      <Callout tone={(retried ? !slipped : solved && !hinted) ? 'good' : 'accent'} title={title}>
+        {!retried && solved && seconds !== null && <p className="muted">Solved in {timeTaken(seconds)}.</p>}
         {story.map((line) => <p key={line}>{line}</p>)}
       </Callout>
       {walk ? (
         <Walkthrough
-          walk={walk} showing={{ ply: solver.shown - 1, aside: solver.aside }}
+          walk={walk} showing={{ ply: ownMove ? null : solver.shown - 1, aside: solver.aside }}
           onStep={(step) => solver.look(step.ply + 1)} onAside={(aside) => solver.look(aside.at, aside)}
         />
       ) : (
@@ -133,8 +175,32 @@ function Done({ puzzle, solver, recorded, walk, praise }: {
           <Link key={t.tag} to={`/tactics/theme/${t.tag}`} title={`Practise: ${t.name}`}><Chip>{t.name}</Chip></Link>
         ))}
       </div>
+      <div className="tactics-more">
+        <Button
+          size="small" icon="search"
+          to={analyseAddress({ fen: puzzle.fen, moves: puzzle.moves, at: solver.shown, side: puzzle.side })}
+        >
+          Analyse this
+        </Button>
+        <CopyPosition fen={solver.board.game.fen()} />
+      </div>
       {recorded?.back_in && <p className="muted tactics-counted">This one comes back tomorrow, so you can get it then.</p>}
     </>
+  )
+}
+
+/** Copies the position on the board (its FEN), and says so for a moment. */
+function CopyPosition({ fen }: { fen: string }) {
+  const [said, setSaid] = useState<'Copied' | 'Couldn’t copy' | null>(null)
+  useEffect(() => {
+    if (!said) return
+    const timer = setTimeout(() => setSaid(null), 1600)
+    return () => clearTimeout(timer)
+  }, [said])
+  return (
+    <Button size="small" icon={said === 'Copied' ? 'check' : 'copy'} onClick={() => void copyText(fen).then((ok) => setSaid(ok ? 'Copied' : 'Couldn’t copy'))}>
+      <span aria-live="polite">{said ?? 'Copy position'}</span>
+    </Button>
   )
 }
 
@@ -153,7 +219,7 @@ function Line({ puzzle, solver }: { puzzle: FullPuzzle; solver: Solver }) {
           <span key={i}>
             {(white || i === 0) && <span className="muted">{number}{white ? '.' : '…'}</span>}
             <button
-              type="button" className={`move ${solver.shown === i + 1 ? 'current' : ''}`} onClick={() => solver.look(i + 1)}
+              type="button" className={`move ${solver.shown === i + 1 && solver.at === solver.shown ? 'current' : ''}`} onClick={() => solver.look(i + 1)}
               aria-label={`Show the board after ${san}`}
             >
               {san}

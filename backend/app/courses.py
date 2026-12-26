@@ -24,6 +24,7 @@ it's loaded: nothing the student has learned is lost.
 from __future__ import annotations
 
 import hashlib
+import os
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
@@ -318,6 +319,16 @@ class CourseProgress:
         self._save()
         return True
 
+    def reset(self) -> bool:
+        """Put the whole course back to new. The file so far is kept beside the new one, as <name>.reset-<time>, in
+        case it was a mistake."""
+        if not self.lines:
+            return False
+        if self.path.is_file():
+            os.replace(self.path, self.path.with_name(f"{self.path.name}.reset-{self.clock():%Y%m%d-%H%M%S-%f}"))
+        self.lines, self.moved = {}, {}
+        return True
+
     def summary(self, course: Course) -> dict:
         now = self._now()
         ids = {line.id for line in course.lines}
@@ -328,6 +339,8 @@ class CourseProgress:
             "new": len(ids) - len(mine),
             "due": sum(p.due <= now for p in mine),
             "mastered": sum(p.streak >= MASTERED_STREAK for p in mine),
+            # When the first of them is due: in the past if one is waiting, None if no line has been learned.
+            "next_due": min((p.due for p in mine), default=None),
         }
 
 

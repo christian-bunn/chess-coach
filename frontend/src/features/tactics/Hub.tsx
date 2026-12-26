@@ -5,6 +5,7 @@ import { Button, Card, Chip, Failed, Grid, Icon, Loading, Page, Section, Tabs, t
 import { tactics, type Overview, type ThemeRecord } from './api'
 import { RatingPath } from './RatingPath'
 import { Strength } from './Strength'
+import { ThemeList } from './ThemeList'
 import { useKeys } from './useKeys'
 
 /** The way in to everything about tactics. */
@@ -12,8 +13,11 @@ export function Hub() {
   const { mistakes } = useApp()
   const [found, setFound] = useState<Overview | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Null while it isn't known. The page does without it if it can't be had.
+  const [daily, setDaily] = useState<boolean | null>(null)
   const load = () => {
     setError(null)
+    tactics.daily().then(({ done }) => setDaily(done), () => {})
     tactics.overview().then(setFound, (e: Error) => setError(e.message))
   }
   useEffect(() => {
@@ -34,6 +38,11 @@ export function Hub() {
       <div className="tactics-top">
         <Rating found={found} />
         <div className="tactics-ways">
+          <Way
+            to="/tactics/daily" icon="calendar" title="Puzzle of the day" text="One puzzle, new every day."
+            note={daily === null ? null : daily ? 'Done today' : 'To do'} due={daily === false}
+          />
+          <Way to="/tactics/theme/mix?count=10" icon="layers" title="Warm-up: 10 mixed" text="A bit of everything, on the easy side." note={null} />
           <Way
             to="/tactics/survival" icon="heart" title="Survival" text="Harder and harder, until three misses."
             note={found.runs.survival.best === null ? null : `Best ${found.runs.survival.best}`}
@@ -56,7 +65,12 @@ export function Hub() {
       </div>
 
       {weak.length > 0 && (
-        <Section title="Worth practising">
+        <Section
+          title="Worth practising"
+          aside={weak.length > 1 && (
+            <Button to={`/tactics/theme/mix?tags=${weak.map((t) => t.tag).join(',')}&count=10`} icon="layers">Mix my weak themes</Button>
+          )}
+        >
           <Grid min={290}>
             {weak.map((theme) => (
               <Card key={theme.tag} className="tactics-theme">
@@ -69,6 +83,8 @@ export function Hub() {
           </Grid>
         </Section>
       )}
+
+      <ThemeList found={found} />
 
       <Themes found={found} />
 
@@ -103,7 +119,10 @@ function Rating({ found }: { found: Overview }) {
       {found.rated && !found.settled && found.history.length > 1 && (
         <p className="muted">Still finding your level, so it moves in big steps for now.</p>
       )}
-      <Button variant="primary" size="large" icon="start" to="/tactics/rated">Solve puzzles</Button>
+      <div className="tactics-buttons">
+        <Button variant="primary" size="large" icon="start" to="/tactics/rated">Solve puzzles</Button>
+        <Button size="large" to="/tactics/history">Puzzles you’ve done</Button>
+      </div>
     </div>
   )
 }

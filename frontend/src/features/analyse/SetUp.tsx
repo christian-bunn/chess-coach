@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { defaultPieces } from 'react-chessboard'
 import { api, type OpeningLine } from '../../api'
 import { Button, Callout, Icon, Tabs } from '../../ui'
@@ -18,12 +18,18 @@ export function SetUp({ way, onWay, editor, onReady, onCancel }: {
   onCancel: () => void
 }) {
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => setError(null), [way, editor.pieces, editor.turn])
-  const use = (make: () => Line) => {
+  useEffect(() => setError(null), [way, editor.pieces, editor.turn, editor.castling])
+  // Reading a game can take a moment. If they've gone on to something else by then, it's too late.
+  const asked = useRef(0)
+  useEffect(() => () => void asked.current++, [way])
+  const use = async (make: () => Line | Promise<Line>) => {
+    const mine = ++asked.current
+    setError(null)
     try {
-      onReady(make())
+      const line = await make()
+      if (mine === asked.current) onReady(line)
     } catch (e) {
-      setError((e as Error).message)
+      if (mine === asked.current) setError((e as Error).message)
     }
   }
   return (
@@ -65,17 +71,26 @@ export function Palette({ editor: { chosen, choose } }: { editor: Editor }) {
   )
 }
 
+const CASTLING = { K: 'White, king’s side', Q: 'White, queen’s side', k: 'Black, king’s side', q: 'Black, queen’s side' }
+
 function Position({ editor, onUse }: { editor: Editor; onUse: () => void }) {
-  const { turn, setTurn, castling, setCastling, start, clear } = editor
+  const { turn, setTurn, castling, possible, allowCastling, start, clear } = editor
   return (
     <>
       <p className="muted">Choose a piece, then tap the squares it goes on. Tap it there again to take it off.</p>
       <div className="rev-wide"><Palette editor={editor} /></div>
       <Tabs options={[{ id: 'w', label: 'White to move' }, { id: 'b', label: 'Black to move' }]} value={turn} onChange={setTurn} label="Whose move it is" />
-      <label className="games-tick">
-        <input type="checkbox" checked={castling} onChange={(e) => setCastling(e.target.checked)} />
-        Kings and rooks on their first squares can still castle
-      </label>
+      {possible && (
+        <fieldset className="analyse-castling">
+          <legend>Can still castle</legend>
+          {([...possible] as (keyof typeof CASTLING)[]).map((right) => (
+            <label key={right} className="games-tick">
+              <input type="checkbox" checked={castling.includes(right)} onChange={(e) => allowCastling(right, e.target.checked)} />
+              {CASTLING[right]}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div className="analyse-buttons">
         <Button variant="primary" icon="check" onClick={onUse}>Use this position</Button>
         <Button onClick={start}>All the pieces</Button>

@@ -75,6 +75,19 @@ def test_learning_and_reviewing_a_line(client, tmp_path):
     assert client.delete(url).status_code == 404
 
 
+def test_a_whole_course_put_back_to_new(client, tmp_path):
+    url = "/api/courses/ponziani"
+    assert client.delete(f"{url}/progress").status_code == 404  # nothing to put back
+    for line in client.get(url).json()["lines"][:2]:
+        client.post(f"{url}/lines/{line['id']}/learn")
+    assert client.get(url).json()["summary"]["next_due"]
+    assert client.delete(f"{url}/progress").json()["summary"]["learned"] == 0
+    found = client.get(url).json()
+    assert all(line["progress"] is None for line in found["lines"]) and found["summary"]["next_due"] is None
+    assert len(list((tmp_path / "courses").glob("ponziani.json.reset-*"))) == 1
+    assert client.delete("/api/courses/nope/progress").status_code == 404
+
+
 def test_the_daily_plan_is_told(client):
     state = SimpleNamespace(courses_dir=client.app.state.courses_dir, course_progress={})
     told = signals(state)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { request } from '../../api'
-import { Card, Chip, Grid, Icon, Page, ProgressBar, type IconName } from '../../ui'
+import { api, request } from '../../api'
+import { Button, Card, Chip, Grid, Icon, Page, ProgressBar, type IconName } from '../../ui'
 import './learn.css'
 
 /** How far along one part of Learn is, for its card. */
@@ -11,8 +11,17 @@ interface Standing {
   text: string
   /** How many reviews are waiting. */
   due?: number
-  /** What comes next: "Is that piece safe?" */
-  next?: string
+  /** What comes next. */
+  next?: Next
+}
+
+interface Next {
+  /** "Is that piece safe?" */
+  title: string
+  /** Where it is. */
+  to: string
+  /** It's a review that's waiting, not something new. */
+  due: boolean
 }
 
 interface Part {
@@ -26,8 +35,16 @@ interface Part {
 
 interface Counts {
   total: number
-  tried: number
+  /** Solved, or won or held, at least once. */
+  done: number
   due: number
+}
+
+/** The next drill or pattern, as the endgames send it. */
+interface NextDrill {
+  id: string
+  title: string
+  due: boolean
 }
 
 const PARTS: Part[] = [
@@ -42,10 +59,11 @@ const PARTS: Part[] = [
         next: string | null
       }>('/lessons')
       const done = lessons.filter((l) => l.progress?.finished).length
+      const lesson = lessons.find((l) => l.id === next)
       return {
         done: done / lessons.length,
         text: `${done} of ${lessons.length} lessons done`,
-        next: lessons.find((l) => l.id === next)?.title,
+        next: lesson && { title: lesson.title, to: `/learn/basics/${lesson.id}`, due: false },
       }
     },
   },
@@ -55,13 +73,19 @@ const PARTS: Part[] = [
     title: 'Opening courses',
     text: "The lines you'll really meet, a few moves deep, with the plan in plain words.",
     standing: async () => {
-      const courses = await request<{ total: number; learned: number; due: number }[]>('/courses')
+      const [courses, { next }] = await Promise.all([
+        api.courses.list(),
+        request<{ next: { kind: string; course: string; name: string; line: string; title: string } | null }>('/courses/next'),
+      ])
       const total = courses.reduce((n, c) => n + c.total, 0)
       const learned = courses.reduce((n, c) => n + c.learned, 0)
       return {
         done: total ? learned / total : 0,
         text: `${learned} of ${total} lines learned, in ${courses.length} courses`,
         due: courses.reduce((n, c) => n + c.due, 0),
+        next: next
+          ? { title: `${next.name}, ${next.title}`, to: `/learn/courses/${next.course}?line=${encodeURIComponent(next.line)}`, due: next.kind === 'review' }
+          : undefined,
       }
     },
   },
@@ -71,8 +95,13 @@ const PARTS: Part[] = [
     title: 'Checkmates',
     text: 'The patterns that finish games, then finding them in real positions.',
     standing: async () => {
-      const { summary, next } = await request<{ summary: Counts; next: { title: string } | null }>('/endgames/mates')
-      return { done: summary.tried / summary.total, text: `${summary.tried} of ${summary.total} patterns tried`, due: summary.due, next: next?.title }
+      const { summary, next } = await request<{ summary: Counts; next: NextDrill | null }>('/endgames/mates')
+      return {
+        done: summary.done / summary.total,
+        text: `${summary.done} of ${summary.total} patterns done`,
+        due: summary.due,
+        next: next ? { title: next.title, to: `/learn/mates/${next.id}`, due: next.due } : undefined,
+      }
     },
   },
   {
@@ -81,12 +110,12 @@ const PARTS: Part[] = [
     title: 'Endgames',
     text: 'The endings every player needs, played out against the engine until you can do them cold.',
     standing: async () => {
-      const { summary, next } = await request<{ summary: Counts; next: { kind: string; title: string } | null }>('/endgames')
+      const { summary, next } = await request<{ summary: Counts; next: NextDrill | null }>('/endgames')
       return {
-        done: summary.tried / summary.total,
-        text: `${summary.tried} of ${summary.total} drills tried`,
+        done: summary.done / summary.total,
+        text: `${summary.done} of ${summary.total} drills done`,
         due: summary.due,
-        next: next?.kind === 'endgame' ? next.title : undefined,
+        next: next ? { title: next.title, to: `/learn/endgames/${next.id}`, due: next.due } : undefined,
       }
     },
   },
@@ -96,10 +125,18 @@ const PARTS: Part[] = [
     title: 'Board vision',
     text: 'Quick drills for seeing the board: squares, knight moves, undefended pieces.',
     standing: async () => {
-      const { drills, levels } = await request<{ drills: { level: number; runs: number }[]; levels: number }>('/lessons/vision')
+      const { drills, levels, next } = await request<{
+        drills: { id: string; title: string; level: number; runs: number }[]
+        levels: number
+        next: string
+      }>('/lessons/vision')
+      const drill = drills.find((d) => d.id === next)
       const runs = drills.reduce((n, d) => n + d.runs, 0)
       const top = Math.max(...drills.map((d) => d.level))
-      return { text: runs ? `${runs} run${runs === 1 ? '' : 's'} so far, up to level ${top} of ${levels}` : `${drills.length} drills, a minute or two each` }
+      return {
+        text: runs ? `${runs} run${runs === 1 ? '' : 's'} so far, up to level ${top} of ${levels}` : `${drills.length} drills, a minute or two each`,
+        next: drill && { title: drill.title, to: `/learn/vision/${drill.id}`, due: false },
+      }
     },
   },
   {
@@ -107,15 +144,28 @@ const PARTS: Part[] = [
     icon: 'compass',
     title: 'Opening explorer',
     text: 'All 3,865 named openings, to look through and practise.',
+    standing: async () => {
+      const { entries, total, due } = await api.repertoire.list()
+      return {
+        text: total ? `${total} opening${total === 1 ? '' : 's'} in your repertoire` : 'Keep the ones you play in a repertoire',
+        due,
+        // They come the soonest due first.
+        next: due ? { title: entries[0].name, to: '/learn/explorer', due: true } : undefined,
+      }
+    },
   },
 ]
 
-function PartCard({ part }: { part: Part }) {
-  const [standing, setStanding] = useState<Standing | null>(null)
-  useEffect(() => {
-    // A part that can't be asked just shows its description.
-    part.standing?.().then(setStanding, () => {})
-  }, [part])
+/** The one thing to do next: a review that's waiting, or else the next new thing, from the first part that has one. */
+function pickNext(standings: (Standing | null)[]): { part: Part; next: Next } | null {
+  const all = PARTS.flatMap((part, i) => {
+    const next = standings[i]?.next
+    return next ? [{ part, next }] : []
+  })
+  return all.find(({ next }) => next.due) ?? all[0] ?? null
+}
+
+function PartCard({ part, standing }: { part: Part; standing: Standing | null }) {
   return (
     <Card to={part.to} className="learn-card">
       <div className="learn-card-top">
@@ -130,7 +180,7 @@ function PartCard({ part }: { part: Part }) {
           <span>{standing.text}</span>
           {standing.next && (
             <span>
-              Next: <strong>{standing.next}</strong>
+              Next: <strong>{standing.next.title}</strong>
             </span>
           )}
         </div>
@@ -140,11 +190,35 @@ function PartCard({ part }: { part: Part }) {
 }
 
 export default function LearnPage() {
+  // How each part is going; undefined until it's answered, null if it couldn't be asked. Its card then just describes it.
+  const [standings, setStandings] = useState<(Standing | null | undefined)[]>(() => PARTS.map(() => undefined))
+  useEffect(() => {
+    let current = true
+    PARTS.forEach((part, i) => {
+      const answer = (standing: Standing | null) => current && setStandings((all) => all.map((s, at) => (at === i ? standing : s)))
+      if (part.standing) part.standing().then(answer, () => answer(null))
+      else answer(null)
+    })
+    return () => {
+      current = false
+    }
+  }, [])
+  // Only once they've all answered, so what it says doesn't change under the student's finger.
+  const go = standings.every((s) => s !== undefined) ? pickNext(standings as (Standing | null)[]) : null
   return (
-    <Page title="Learn" intro="Work through these a little at a time. Home picks the next one for you.">
+    <Page title="Learn" intro="Work through these a little at a time.">
+      {go && (
+        <div className="card learn-next">
+          <div>
+            <p className="muted">{go.part.title}: {go.next.due ? 'due for review' : 'next up'}</p>
+            <h2>{go.next.title}</h2>
+          </div>
+          <Button variant="primary" size="large" to={go.next.to}>Continue</Button>
+        </div>
+      )}
       <Grid min={300}>
-        {PARTS.map((part) => (
-          <PartCard key={part.to} part={part} />
+        {PARTS.map((part, i) => (
+          <PartCard key={part.to} part={part} standing={standings[i] ?? null} />
         ))}
       </Grid>
     </Page>

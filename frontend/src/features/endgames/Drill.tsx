@@ -2,15 +2,20 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { BEST_ARROW, THREAT_ARROW } from '../../board/arrows'
 import type { BoardProps } from '../../board/Board'
 import { BoardStage } from '../../board/BoardStage'
-import { gameFrom, squaresOf } from '../../board/game'
+import { gameFrom, sans, squaresOf } from '../../board/game'
+import { analyseAddress } from '../../board/links'
+import { StepButtons } from '../../board/StepButtons'
 import { navigate, useRoute } from '../../router'
 import { Button, Callout, Chip, Failed, Loading, Page, ProgressBar } from '../../ui'
-import { endgames, type DrillDetail, type Hint, type Recorded, type Verdict } from './api'
-import { Moment, comesBack, recall, remember, useKeys } from './parts'
+import { endgames, type DrillDetail, type DrillRecorded, type Hint, type Verdict } from './api'
+import { Line, Moment, comesBack, countMoves, lineText, recall, remember, useKeys, useLook } from './parts'
 
 const BACK = { to: '/learn/endgames', label: 'Endgames' }
 /** The opponent takes at least this long (ms), so its move is seen to follow yours. */
 const PAUSE = 600
+
+/** Which starting position a drill was left half way through, so that opening it from a list goes back to that run. */
+const underWay = (id: string) => `open.${id}`
 
 /** One drill. The address keeps the starting position, so a reload brings the same one back. */
 export function DrillPage({ id }: { id: string }) {
@@ -33,7 +38,13 @@ export function DrillPage({ id }: { id: string }) {
     if (drill && drill.start.id === start) return
     let current = true
     setError(null)
-    endgames.drill(id, start === null ? {} : { start }).then(
+    const left = start === null ? recall<string>(underWay(id)) : null
+    const wanted = start ?? left
+    endgames.drill(id, wanted === null ? {} : { start: wanted }).catch((e: Error) => {
+      if (left === null) throw e
+      // The position the run was left in may be gone from the drill. Any other will do.
+      return endgames.drill(id, {})
+    }).then(
       (found) => current && open(found, true),
       (e: Error) => current && setError(e.message),
     )
@@ -72,6 +83,8 @@ interface Kept {
   slips: number
   hints: number
   began: number
+  /** The mate the engine saw from the starting position, if it saw one. */
+  mateIn?: number
   /** The result has been sent (a run is recorded once). */
   recorded: boolean
 }
@@ -86,9 +99,11 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
   const [phase, setPhase] = useState<Phase>(run.moves.length ? 'yours' : 'ready')
   const [verdict, setVerdict] = useState<Verdict | null>(null)
   const [hint, setHint] = useState<{ found: Hint; steps: number } | null>(null)
+  /** The better move has been asked for, after a slip. */
+  const [better, setBetter] = useState(false)
   /** Just taken a move back. */
   const [back, setBack] = useState(false)
-  const [recorded, setRecorded] = useState<Recorded | null>(null)
+  const [recorded, setRecorded] = useState<DrillRecorded | null>(null)
   const [failed, setFailed] = useState<{ error: string; retry: () => void } | null>(null)
   const alive = useRef(true)
   useEffect(() => {
@@ -114,11 +129,20 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
   const game = useMemo(() => gameFrom(moves, drill.start.fen), [moves, drill.start.fen])
   const made = Math.ceil(moves.length / 2)
   const wins = drill.goal === 'win'
+  const look = useLook(moves.length, phase)
+  const shownGame = useMemo(() => (look.live ? game : gameFrom(moves.slice(0, look.at), drill.start.fen)), [game, look.at])
+
+  /** Nothing to come back to: the run is over, or it's been given up. */
+  const forget = () => {
+    remember(key, null)
+    remember(underWay(drill.id), null)
+  }
 
   /** Change the run, and keep it for a reload as it was when it was last the student's turn. */
   const change = (next: Kept, turn = next.moves) => {
     setRun(next)
     remember(key, { ...next, moves: turn })
+    remember(underWay(drill.id), drill.start.id)
   }
 
   const record = (now: Kept, passed: boolean) => {
@@ -130,7 +154,8 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
     const clean = passed && now.slips === 0 && now.hints === 0
     const seconds = Math.min(86400, (Date.now() - now.began) / 1000)
     setFailed(null)
-    endgames.result(drill.id, drill.start.id, passed, clean, seconds).then(
+    const took = Math.ceil(now.moves.length / 2) || undefined
+    endgames.result(drill.id, drill.start.id, { passed, clean, seconds, moves: took }).then(
       (r) => alive.current && setRecorded(r),
       (e: Error) => alive.current && setFailed({ error: e.message, retry: () => send(now, passed) }),
     )
@@ -140,23 +165,26 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
     const before = run
     const began = before.began || Date.now()
     dropHint()
+    setBetter(false)
     setBack(false)
     setFailed(null)
     setPhase('thinking')
     setRun({ ...before, began, moves: [...before.moves, uci] })
     const asked = Date.now()
     try {
-      const { reply, verdict: found } = await endgames.move(drill.id, drill.start.id, before.moves, uci)
+      const { reply, verdict: found, mate_in } = await endgames.move(drill.id, drill.start.id, before.moves, uci)
       if (reply) await new Promise((done) => setTimeout(done, Math.max(0, PAUSE - (Date.now() - asked))))
       if (!alive.current) return
-      const now: Kept = { ...before, began, moves: [...before.moves, uci, ...(reply ? [reply.uci] : [])] }
+      const now: Kept = {
+        ...before, began, mateIn: mate_in ?? before.mateIn, moves: [...before.moves, uci, ...(reply ? [reply.uci] : [])],
+      }
       setVerdict(found)
       if (found.status === 'slipped') {
         change({ ...now, slips: now.slips + 1 }, before.moves)
         setPhase('slipped')
       } else if (found.status === 'reached') {
         setRun(now)
-        remember(key, null)
+        forget()
         setPhase('reached')
         record(now, true)
       } else if (found.status === 'out_of_moves' && !now.recorded) {
@@ -180,6 +208,7 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
     change({ ...run, moves: moves.slice(0, moves.length % 2 ? -1 : -2), slips: run.slips + (phase === 'slipped' ? 0 : 1) })
     setVerdict(null)
     setFailed(null)
+    setBetter(false)
     dropHint()
     setBack(true)
     setPhase('yours')
@@ -187,7 +216,7 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
 
   /** Leaving a run that went wrong counts as a try. */
   const leave = () => {
-    remember(key, null)
+    forget()
     dropHint()
     if (run.slips > 0 && phase !== 'reached') record(run, false)
   }
@@ -198,6 +227,7 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
     sent.current = false
     setRun(fresh())
     setVerdict(null)
+    setBetter(false)
     setBack(false)
     setRecorded(null)
     setPhase('ready')
@@ -214,6 +244,8 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
   }
 
   const askHint = () => {
+    // A hint is about the position being played from.
+    look.step(moves.length)
     if (hint) {
       setHint({ ...hint, steps: 2 })
       return
@@ -241,27 +273,41 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
   }
 
   const yours = phase === 'yours' || phase === 'ready'
-  const last = moves.at(-1)
+  const last = moves[look.at - 1]
   const slippedAt = phase === 'slipped' ? moves[moves.length % 2 ? moves.length - 1 : moves.length - 2] : null
   const answer = phase === 'slipped' && verdict?.reply ? squaresFor(game, verdict.reply) : null
+  // The better move belongs to the position before the slip. The engine can name the very move that was played, when it
+  // only sees what's wrong with it a move later; then there's nothing better to show.
+  const kept = useMemo(() => {
+    if (phase !== 'slipped' || !verdict?.better || sans(moves, drill.start.fen).at(-1) === verdict.better) return null
+    return squaresFor(gameFrom(moves.slice(0, -1), drill.start.fen), verdict.better)
+  }, [phase, verdict, moves])
+  const showBetter = () => {
+    setBetter(true)
+    look.step(moves.length - 1)
+  }
   const board: BoardProps = {
-    game,
+    game: shownGame,
     orientation: drill.side,
     userColor: drill.side === 'white' ? 'w' : 'b',
-    interactive: yours,
+    interactive: yours && look.live,
+    animate: look.live,
     lastMove: last ? squaresOf(last) : null,
     badge: null,
-    arrows: answer
-      ? [{ startSquare: answer.from, endSquare: answer.to, color: THREAT_ARROW }]
-      : hint?.steps === 2
-        ? [{ startSquare: hint.found.uci.slice(0, 2), endSquare: hint.found.uci.slice(2, 4), color: BEST_ARROW }]
-        : [],
-    highlight: hint?.steps === 1 ? hint.found.uci.slice(0, 2) : null,
-    marks: slippedAt ? { [slippedAt.slice(2, 4)]: 'bad' } : undefined,
+    arrows: !look.live
+      ? better && kept && look.at === moves.length - 1 ? [{ startSquare: kept.from, endSquare: kept.to, color: BEST_ARROW }] : []
+      : answer
+        ? [{ startSquare: answer.from, endSquare: answer.to, color: THREAT_ARROW }]
+        : hint?.steps === 2
+          ? [{ startSquare: hint.found.uci.slice(0, 2), endSquare: hint.found.uci.slice(2, 4), color: BEST_ARROW }]
+          : [],
+    highlight: look.live && hint?.steps === 1 ? hint.found.uci.slice(0, 2) : null,
+    marks: look.live && slippedAt ? { [slippedAt.slice(2, 4)]: 'bad' } : undefined,
     onMove: (uci) => void play(uci),
   }
 
   const clean = run.slips === 0 && run.hints === 0
+  const quick = phase === 'reached' && wins && pace(made, verdict?.reason === 'mate', run.mateIn, recorded)
   const next = recorded?.next && recorded.next.id !== drill.id ? recorded.next : null
   const goOn = next ? () => navigate(`/learn/endgames/${next.id}`) : another
   const done = clean && !run.recorded ? goOn : another
@@ -273,8 +319,15 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
     yours ? askHint : null,
   )
 
+  const analyse = (
+    <Button variant="quiet" icon="search" to={analyseAddress({ fen: drill.start.fen, moves, side: drill.side })}>Analyse this</Button>
+  )
+
   return (
-    <BoardStage title={drill.title} back={BACK} board={board} taken={false}>
+    <BoardStage
+      title={drill.title} back={BACK} board={board} taken={false}
+      under={<StepButtons at={look.at} of={moves.length} onStep={look.step} />}
+    >
       <div className="endgames-panel">
         <div className="endgames-goal">
           <Chip tone={wins ? 'accent' : 'info'}>
@@ -301,15 +354,17 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
           <p className="endgames-status" role="status">
             {phase === 'thinking'
               ? 'They\'re thinking…'
-              : hint
-                ? hint.steps === 1
-                  ? `Try your ${hint.found.piece}.`
-                  : `${hint.found.san} does it.`
-                : verdict?.status === 'on_track'
-                  ? wins ? 'Still winning. Your move.' : 'Still a draw. Your move.'
-                  : back
-                    ? `Back to where it was still ${wins ? 'winning' : 'a draw'}. Look for another move.`
-                    : 'Your move.'}
+              : !look.live
+                ? 'Looking back. Step forward to carry on.'
+                : hint
+                  ? hint.steps === 1
+                    ? `Try your ${hint.found.piece}.`
+                    : `${hint.found.san} does it.`
+                  : verdict?.status === 'on_track'
+                    ? wins ? 'Still winning. Your move.' : 'Still a draw. Your move.'
+                    : back
+                      ? `Back to where it was still ${wins ? 'winning' : 'a draw'}. Look for another move.`
+                      : 'Your move.'}
           </p>
         )}
 
@@ -318,9 +373,17 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
             <Callout tone="bad" title={wins ? 'The win slipped' : 'The draw slipped'}>
               <p>{verdict.message}</p>
             </Callout>
+            {better && (
+              <p>
+                <strong>{verdict.better}</strong> {wins ? 'keeps the win' : 'holds the draw'}.
+                {verdict.line.length > 0 && ` After ${sans(moves, drill.start.fen).at(-1)} it could go ${lineText(drill.start.fen, moves.length, verdict.line)}.`}
+              </p>
+            )}
             <div className="endgames-buttons">
               <Button variant="primary" icon="back" onClick={takeBack}>Take it back</Button>
+              {kept && !better && <Button icon="bulb" onClick={showBetter}>Show a better move</Button>}
               <Button onClick={again}>Start over</Button>
+              {analyse}
             </div>
           </>
         )}
@@ -330,6 +393,7 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
             <div className="endgames-buttons">
               <Button variant="primary" icon="refresh" onClick={again}>Try again</Button>
               <Button onClick={() => setPhase('yours')}>Finish it off</Button>
+              {analyse}
             </div>
           </>
         )}
@@ -342,16 +406,19 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
                 <>
                   {next && <Button variant="primary" onClick={goOn}>Next: {next.title}</Button>}
                   <Button variant={next ? 'plain' : 'primary'} onClick={another}>Another position</Button>
+                  {analyse}
                 </>
               ) : (
                 <>
                   <Button variant="primary" icon="refresh" onClick={another}>Another position</Button>
                   {next && <Button onClick={goOn}>Next: {next.title}</Button>}
+                  {analyse}
                 </>
               )
             }
           >
             <p>{verdict.message}</p>
+            {quick && <p>{quick}</p>}
             <p className="muted">
               {run.recorded
                 ? 'It took more moves than the drill allows, so have another go at it.'
@@ -375,7 +442,7 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
           </div>
         )}
 
-        {moves.length > 0 && <Moves fen={drill.start.fen} moves={moves} />}
+        {moves.length > 0 && <Line fen={drill.start.fen} moves={moves} at={look.at} onStep={look.step} />}
         {!intro && phase !== 'reached' && <Steps steps={drill.steps} />}
       </div>
     </BoardStage>
@@ -389,34 +456,22 @@ function goalText(drill: DrillDetail): string {
     : `Get a pawn safely to the end, or take everything but their king, within ${drill.budget} moves.`
 }
 
+/** How quick a win was, beside the student's own best and what the engine saw. */
+function pace(made: number, mate: boolean, mateIn: number | undefined, recorded: DrillRecorded | null): string {
+  const best = recorded?.progress.best_moves
+  return [
+    // A checkmate's message has the count in it already.
+    mate ? '' : `It took you ${countMoves(made)}.`,
+    recorded?.quickest ? 'That\'s your quickest win in this drill so far.' : best ? `Your quickest win in this drill took ${countMoves(best)}.` : '',
+    mate && mateIn ? `From the start, the engine saw mate in ${mateIn}.` : '',
+  ].filter(Boolean).join(' ')
+}
+
 function Steps({ steps }: { steps: string[] }) {
   return (
     <ol className="endgames-steps">
       {steps.map((s) => <li key={s}>{s}</li>)}
     </ol>
-  )
-}
-
-/** The moves so far, on one line that wraps. The student's come first, whichever side they have. */
-function Moves({ fen, moves }: { fen: string; moves: string[] }) {
-  const text = useMemo(() => {
-    const game = gameFrom([], fen)
-    const black = game.turn() === 'b'
-    return moves.map((uci, i) => {
-      const { san } = game.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
-      const n = Math.floor((i + (black ? 1 : 0)) / 2) + 1
-      const whites = i % 2 === (black ? 1 : 0)
-      return { san, number: whites ? `${n}.` : i === 0 ? '1…' : '' }
-    })
-  }, [fen, moves])
-  return (
-    <p className="endgames-moves">
-      {text.map((m, i) => (
-        <span key={i} className={i === text.length - 1 ? 'latest' : ''}>
-          {m.number && <i>{m.number}</i>}{m.san}
-        </span>
-      ))}
-    </p>
   )
 }
 

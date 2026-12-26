@@ -1,8 +1,9 @@
 import { useRoute } from '../../router'
+import { History } from './History'
 import { Hub } from './Hub'
 import { Rated } from './Rated'
 import { Run } from './Run'
-import { Missed, PuzzleSet } from './Sets'
+import { Daily, Missed, PuzzleSet } from './Sets'
 import { Theme } from './Theme'
 import './tactics.css'
 
@@ -20,6 +21,10 @@ export default function TacticsPage() {
       return <Run key={page} mode={page} />
     case 'missed':
       return <Missed />
+    case 'daily':
+      return <Daily />
+    case 'history':
+      return <History />
     case 'set':
       return <PuzzleSet ids={(query.get('ids') ?? '').split(',').filter(Boolean)} />
     default:

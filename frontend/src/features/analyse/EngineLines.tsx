@@ -1,11 +1,17 @@
-import type { Chess } from 'chess.js'
+import { Chess } from 'chess.js'
+import type { FocusEvent, MouseEvent } from 'react'
 import type { Analysis, Eval } from '../../api'
 import { formatEval } from '../../board/grades'
-import { Button, Failed } from '../../ui'
-import type { useEngine } from './useEngine'
+import { Button, Callout, Failed } from '../../ui'
+import { startOf, withNumbers } from './line'
+import type { useEngine, useThreat } from './useEngine'
 
 const LINES = 3
 const MOVES = 7 // of each line, which is as far as anyone reads
+
+/** The moves can't go on: mate, stalemate, or nothing left to mate with. A draw by repetition or by 50 quiet moves
+ * isn't one of these, since there's still a position to look at. */
+export const isDone = (game: Chess) => game.isCheckmate() || game.isStalemate() || game.isInsufficientMaterial()
 
 /** Who's better, in words. */
 export function verdict(game: Chess, ev: Eval | undefined): string {
@@ -22,51 +28,119 @@ export function verdict(game: Chess, ev: Eval | undefined): string {
   return 'About even.'
 }
 
-/** "12. Nf3 Nc6 13. Bb5", from the position on `game`. */
-function numberedFrom(game: Chess, sans: string[]): string {
-  const white = game.turn() === 'w'
-  return sans
-    .map((san, i) => {
-      const ply = i + (white ? 0 : 1)
-      const number = game.moveNumber() + Math.floor(ply / 2)
-      return ply % 2 === 0 ? `${number}. ${san}` : i === 0 ? `${number}... ${san}` : san
-    })
-    .join(' ')
+/** A draw either side could claim here, though the pieces could play on. */
+function claim(game: Chess): string | null {
+  if (isDone(game)) return null
+  if (game.isThreefoldRepetition()) return 'This position has come up three times, so in a game it would be a draw.'
+  if (game.isDrawByFiftyMoves()) return 'There have been 50 moves each with nothing taken and no pawn moved, so in a game it would be a draw.'
+  return null
 }
 
-/** The engine's top moves in the position on the board. Clicking one plays it. */
-export function EngineLines({ game, engine, shown, onShow, onPlay }: {
+function threatText(game: Chess, { threat, error }: ReturnType<typeof useThreat>): string {
+  const [mover, other] = game.turn() === 'w' ? ['White', 'Black'] : ['Black', 'White']
+  if (game.inCheck()) return `${mover} is in check, and that has to be answered first.`
+  if (error) return error
+  if (threat === undefined) return 'Looking for a threat…'
+  return threat ? `${other} threatens ${threat.san}.` : `${other} isn’t threatening to win anything here.`
+}
+
+/** The engine's top moves in the position on the board. Pointing at a move shows the position it leads to; clicking it
+ * plays the line up to there. */
+export function EngineLines({ game, engine, shown, onShow, onPlay, onPreview, threat, threatShown, onThreat }: {
   game: Chess
   engine: ReturnType<typeof useEngine>
   shown: boolean
   onShow: (shown: boolean) => void
-  onPlay: (uci: string) => void
+  /** Moves to play one after another (UCI). */
+  onPlay: (moves: string[]) => void
+  /** Moves to show on the board for now, or null to stop. */
+  onPreview: (moves: string[] | null) => void
+  threat: ReturnType<typeof useThreat>
+  threatShown: boolean
+  onThreat: (shown: boolean) => void
 }) {
   const { analysis, before, error, retry } = engine
-  const over = game.isGameOver()
+  const done = isDone(game)
+  const draw = claim(game)
+  // The engine turned the position down: asking again won't change that.
+  const refused = error?.includes("can't come up")
+  // It has nothing to suggest once a fifth repetition or 75 quiet moves have ended the game.
+  const listed = shown && !done && analysis?.lines.length !== 0
   const lines: (Analysis['lines'][number] | null)[] = Array.from({ length: LINES }, (_, i) => analysis?.lines[i] ?? null)
   return (
     <section className="analyse-engine" aria-label="What the engine thinks">
       <div className="analyse-verdict">
-        <h2>{shown || over ? verdict(game, (analysis ?? before)?.eval) : 'What would you play?'}</h2>
-        <Button size="small" variant="quiet" icon="eye" aria-pressed={shown} onClick={() => onShow(!shown)}>
+        <h2>
+          {shown || done ? verdict(game, (analysis ?? before)?.eval) : 'What would you play?'}
+          {shown && !done && analysis?.depth && (
+            <small className="muted" title="How many moves ahead the engine looked, counting each side’s"> Depth {analysis.depth}</small>
+          )}
+        </h2>
+        <Button size="small" variant="quiet" icon="eye" aria-pressed={shown} title="Engine on or off (L)" onClick={() => onShow(!shown)}>
           {shown ? 'Hide the engine' : 'Show the engine'}
         </Button>
       </div>
-      {error ? <Failed error={error} onRetry={retry} /> : shown && !over && (
-        <ol className="analyse-lines" aria-busy={!analysis}>
+      {draw && <p className="muted">{draw}</p>}
+      {shown && refused ? (
+        <Callout tone="info" title="The engine can’t look at this one">This position can’t come up in a game.</Callout>
+      ) : shown && error ? <Failed error={error} onRetry={retry} /> : listed && (
+        <ol className="analyse-lines" aria-busy={!analysis} onMouseLeave={() => onPreview(null)}>
           {lines.map((line, i) => (
             <li key={i}>
-              {line ? (
-                <button type="button" onClick={() => onPlay(line.uci)} title={`Play ${line.san}`}>
-                  <b className={line.eval.white_win >= 50 ? 'white' : 'black'}>{formatEval(line.eval)}</b>
-                  <span>{numberedFrom(game, line.pv.slice(0, MOVES))}</span>
-                </button>
-              ) : <span className="analyse-line-empty" />}
+              {line ? <EngineLine game={game} line={line} onPlay={onPlay} onPreview={onPreview} /> : <span className="analyse-line-empty" />}
             </li>
           ))}
         </ol>
       )}
+      {!done && (
+        <div className="analyse-buttons">
+          <Button size="small" variant="quiet" icon="flag" aria-pressed={threatShown} title="What’s threatened (X)" onClick={() => onThreat(!threatShown)}>
+            {threatShown ? 'Hide the threat' : 'Show the threat'}
+          </Button>
+          {listed && analysis && !engine.isDeep && !error && (
+            <Button
+              size="small" variant="quiet" icon="search" disabled={engine.deepening} onClick={engine.deeper}
+              title="Let the engine think about this position for longer"
+            >
+              {engine.deepening ? 'Looking deeper…' : 'Look deeper'}
+            </Button>
+          )}
+        </div>
+      )}
+      {threatShown && !done && <p className="analyse-threat" role="status">{threatText(game, threat)}</p>}
     </section>
+  )
+}
+
+function EngineLine({ game, line, onPlay, onPreview }: {
+  game: Chess
+  line: Analysis['lines'][number]
+  onPlay: (moves: string[]) => void
+  onPreview: (moves: string[] | null) => void
+}) {
+  const shown = line.pv.slice(0, MOVES)
+  const ahead = new Chess(game.fen())
+  const moves = shown.map((san) => ahead.move(san).lan)
+  const labels = withNumbers(shown, startOf(game))
+  return (
+    <div className="analyse-line">
+      <b className={line.eval.white_win >= 50 ? 'white' : 'black'}>{formatEval(line.eval)}</b>
+      <span>
+        {shown.map((_, i) => {
+          const upTo = moves.slice(0, i + 1)
+          return (
+            <button
+              key={i} type="button" onClick={() => onPlay(upTo)} title={i === 0 ? 'Play this move' : 'Play the line up to here'}
+              // Only when the mouse itself moves: after a click the next line's moves arrive under a mouse that hasn't.
+              onMouseMove={(e: MouseEvent) => (e.movementX || e.movementY) && onPreview(upTo)}
+              onFocus={(e: FocusEvent) => e.currentTarget.matches(':focus-visible') && onPreview(upTo)}
+              onBlur={() => onPreview(null)}
+            >
+              {labels[i]}
+            </button>
+          )
+        })}
+      </span>
+    </div>
   )
 }

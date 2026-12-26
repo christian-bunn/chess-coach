@@ -147,6 +147,10 @@ button.move-ref:focus-visible {
   margin: 0;
   font-size: 1.3rem;
 }
+.review-head button {
+  flex: none;
+  white-space: nowrap;
+}
 .review-body {
   flex: 1;
   min-height: 0;
@@ -204,13 +208,15 @@ button.move-ref:focus-visible {
   flex-wrap: wrap;
   margin-top: 8px;
 }
-.moment-actions button {
+.moment-actions button,
+.moment-actions a.btn {
   padding: 6px 12px;
   font-size: 0.9rem;
 }
 
 /* The card is already the raised colour, so plain buttons on it use the darker one. */
-.moment-actions button:not(.primary) {
+.moment-actions button:not(.primary, .danger),
+.moment-actions a.btn:not(.primary, .danger) {
   background: var(--surface);
 }
 .practice {

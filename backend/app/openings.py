@@ -13,10 +13,15 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
+from threading import Lock
+from typing import TYPE_CHECKING, Any
 
 import chess
 
 from .grading import MoveGrade
+
+if TYPE_CHECKING:
+    from .background import GameLibrary  # which names its games with this module
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "openings"
 
@@ -218,3 +223,78 @@ def practice_moves(target: tuple[str, ...], moves: tuple[str, ...]) -> list[tupl
     if node is None:
         return None
     return sorted(((uci, n.lines) for uci, n in node.next.items()), key=lambda m: -m[1])
+
+
+# ----------------------------------------------------------------------------- the student's own games
+
+# How far into each game its positions are looked up: well past any named line, and it keeps the index small.
+OWN_PLIES = 60
+RECENT = 5
+OUTCOMES = {"win": "wins", "draw": "draws", "loss": "losses"}
+
+
+def _tally(games: list[dict[str, Any]]) -> dict[str, int]:
+    """How many games, and how they went for the student. (One with no result is only in the first number.)"""
+    went = Counter(g["outcome"] for g in games)
+    return {"games": len(games), **{name: went[outcome] for outcome, name in OUTCOMES.items()}}
+
+
+class OwnGames:
+    """What the student's own games did in each position. Only a game's file has its moves, so each is read once and
+    its positions kept in memory. A game's moves never change, so whenever something's asked, only the games that are
+    new to the library need reading, and ones that have been deleted are passed over."""
+
+    def __init__(self) -> None:
+        self._lock = Lock()
+        self._start_again(None)
+
+    def _start_again(self, library: GameLibrary | None) -> None:
+        self._library = library
+        self._read: set[str] = set()
+        # position -> (game id, how many moves in, the move played there or None if the game ended)
+        self._seen: dict[str, list[tuple[str, int, str | None]]] = defaultdict(list)
+
+    def _add(self, gid: str, game: dict[str, Any]) -> None:
+        fen = (game.get("snapshot") or {}).get("fen")
+        try:
+            board = chess.Board(fen) if fen else chess.Board()
+            for ply, uci in enumerate([*game["moves"], None][: OWN_PLIES + 1]):
+                self._seen[_key(board)].append((gid, ply, uci))
+                if uci is not None:
+                    board.push_uci(uci)
+        except ValueError:
+            pass  # a move that makes no sense: what came before it still counts
+
+    def at(self, library: GameLibrary, board: chess.Board, color: str) -> dict[str, Any]:
+        """The games the student played as `color` that reached the position on `board` (by any move order): how many
+        and how they went, the same for each move played from it (most games first), and the latest few of them, each
+        with how many moves in it was. `counted` is false further into a game than is looked up."""
+        with self._lock:
+            if library is not self._library:
+                self._start_again(library)
+            here = library.ids()
+            for gid in here - self._read:
+                self._read.add(gid)
+                if (game := library.get(gid)) is not None:
+                    self._add(gid, game)
+            seen = list(self._seen.get(_key(board), ()))
+        games: dict[str, dict[str, Any]] = {}
+        first: dict[str, int] = {}
+        by_move: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)  # a position that came up twice counts once
+        for gid, ply, uci in seen:
+            game = library.summary(gid)
+            if game is None or game["color"] != color:
+                continue
+            games[gid] = game
+            first.setdefault(gid, ply)
+            if uci is not None and chess.Move.from_uci(uci) in board.legal_moves:
+                by_move[uci][gid] = game
+        latest = sorted(games.values(), key=lambda g: (g["played_at"] or "", g["added"]), reverse=True)[:RECENT]
+        moves = [{"uci": uci, "san": board.san(chess.Move.from_uci(uci)), **_tally(list(found.values()))}
+                 for uci, found in by_move.items()]
+        return {
+            "counted": board.ply() <= OWN_PLIES,
+            **_tally(list(games.values())),
+            "moves": sorted(moves, key=lambda m: (-m["games"], m["san"])),
+            "recent": [{**{k: g[k] for k in ("id", "opponent", "outcome", "played_at")}, "ply": first[g["id"]]} for g in latest],
+        }

@@ -16,9 +16,8 @@
   flex-direction: column;
   gap: 16px;
 }
-.tactics-own > .btn {
+.tactics-own > .tactics-buttons {
   margin-top: auto;
-  align-self: flex-start;
 }
 .tactics-own-head {
   display: flex;
@@ -185,6 +184,19 @@
   border-color: transparent;
   background: linear-gradient(135deg, var(--good) 50%, var(--raised) 50%);
 }
+/* A dot that opens its puzzle again: easier to hit than it looks, without taking more room. */
+.tactics-dots a {
+  display: block;
+  margin: -5px -2.5px;
+  padding: 5px 2.5px;
+}
+.tactics-dots a i {
+  display: block;
+}
+.tactics-dots a:hover i {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 /* Not by colour alone: a miss is hollow. */
 .tactics-dots .bad {
   background: none;
@@ -265,6 +277,19 @@
 .tactics-line .move {
   padding: 2px 7px;
 }
+.tactics-looking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tactics-say .callout .btn {
+  align-self: flex-start;
+}
+.tactics-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .tactics-chips {
   display: flex;
   flex-wrap: wrap;
@@ -292,6 +317,44 @@
     padding: 12px 4px 16px;
     background: linear-gradient(to bottom, transparent, var(--surface) 12px);
   }
+}
+
+/* How the student does at each theme */
+
+.tactics-table {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.tactics-table li + li {
+  border-top: 1px solid var(--line);
+}
+.tactics-table a {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 6.5em;
+  align-items: baseline;
+  gap: 2px 16px;
+  padding: 11px 18px;
+  color: inherit;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+.tactics-table a:hover {
+  background: var(--hover);
+}
+.tactics-table .gap {
+  text-align: right;
+  color: var(--muted);
+}
+.tactics-table .gap.up {
+  color: var(--good);
+}
+.tactics-table .gap.down {
+  color: var(--bad);
 }
 
 /* A theme, before its puzzles */
@@ -328,6 +391,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+.tactics-stop {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
 .tactics-count {
   display: flex;
@@ -442,6 +511,17 @@
   display: flex;
   flex-direction: column;
 }
+.tactics-missed-one strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.tactics-how.good {
+  color: var(--good);
+}
+.tactics-how.bad {
+  color: var(--bad);
+}
 .tactics-mini {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
@@ -499,6 +579,13 @@
   }
   .tactics-finished {
     padding: 20px 18px;
+  }
+  .tactics-table a {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 11px 14px;
+  }
+  .tactics-table a > .muted {
+    grid-row: 2;
   }
   .tactics-missed {
     grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));

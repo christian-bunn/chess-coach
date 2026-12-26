@@ -16,6 +16,8 @@ from pydantic import BaseModel, Field
 from ..advice import HINT_LEVELS, hint
 from ..bots import BOTS, DEFAULT_BOT, choose_move, find_bot
 from ..coach import describe_opponent_move, describe_user_move
+from ..engine import Analysis, EngineService
+from ..facts import real_threat
 from ..grading import Eval, MoveGrade, san_line
 from ..guide import plan
 from ..speech import MAX_TEXT, Speech
@@ -27,6 +29,10 @@ router = APIRouter()
 class BotMoveIn(MovesIn):
     level: str = DEFAULT_BOT  # a bot's id, or one of the old levels' (app/levels.py)
     opening: list[str] | None = Field(None, max_length=100)  # a line the student is practising (UCI, from the start)
+
+
+class AnalyseIn(MovesIn):
+    deep: bool = False  # take longer over it
 
 
 class HintIn(MovesIn):
@@ -50,6 +56,13 @@ class LineOut:
 class AnalysisOut:
     eval: Eval
     lines: list[LineOut]
+    depth: int | None = None  # how many half-moves ahead the engine looked; None when there was nothing to look at
+
+
+@dataclass
+class ThreatOut:
+    uci: str
+    san: str
 
 
 @dataclass
@@ -63,6 +76,23 @@ def _is_over(board: chess.Board) -> bool:
     """Whether the game has ended, by the page's rules: a third repetition or 50 moves without progress is a draw at
     once. (python-chess's claim_draw also counts a repetition that only the next move would bring about.)"""
     return board.is_game_over() or board.is_repetition(3) or board.halfmove_clock >= 100
+
+
+async def _look_deeper(engines: EngineService, board: chess.Board, request: Request) -> Analysis:
+    """The longer look, given up as soon as the page stops waiting for it, so that the engine is free for whatever the
+    student went on to."""
+    look = asyncio.ensure_future(engines.analyse(board, deep=True))
+    # The request has been read, so the next thing to hear is that the page has gone. (request.is_disconnected() never
+    # says so here: it doesn't wait long enough for the answer to get through main.py's check on every request.)
+    gone = asyncio.ensure_future(request.receive())
+    try:
+        await asyncio.wait({look, gone}, return_when=asyncio.FIRST_COMPLETED)
+        if not look.done():
+            raise HTTPException(499, "Nobody is waiting for this any more")
+        return look.result()
+    finally:
+        look.cancel()
+        gone.cancel()
 
 
 def _students_move(body: HintIn) -> chess.Board:
@@ -100,10 +130,11 @@ async def levels() -> list[dict]:
 
 
 @router.post("/api/analyze")
-async def analyze(body: MovesIn, request: Request) -> AnalysisOut:
+async def analyze(body: AnalyseIn, request: Request) -> AnalysisOut:
     """Evaluate the current position (for the eval bar)."""
     board = replay(body.moves, body.fen)
-    analysis = await engine_service(request).analyse(board)
+    engines = engine_service(request)
+    analysis = await (_look_deeper(engines, board, request) if body.deep else engines.analyse(board))
     lines = [
         LineOut(
             uci=line.move.uci(),
@@ -113,7 +144,20 @@ async def analyze(body: MovesIn, request: Request) -> AnalysisOut:
         )
         for line in analysis.lines
     ]
-    return AnalysisOut(eval=Eval.from_white_score(analysis.white_score()), lines=lines)
+    return AnalysisOut(eval=Eval.from_white_score(analysis.white_score()), lines=lines, depth=analysis.depth)
+
+
+@router.post("/api/threat")
+async def threat(body: MovesIn, request: Request) -> ThreatOut | None:
+    """What the side that has just moved is threatening: the move it would play if it could go again, when that wins
+    material or forces mate. None when nothing is threatened, or when the side to move is in check."""
+    board = replay(body.moves, body.fen)
+    found = await engine_service(request).threat(board)
+    if found is None or not real_threat(board, found):
+        return None
+    passed = board.copy(stack=False)
+    passed.push(chess.Move.null())
+    return ThreatOut(found.move.uci(), passed.san(found.move))
 
 
 @router.post("/api/grade")

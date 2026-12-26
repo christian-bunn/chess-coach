@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { play } from '../../board/sounds'
-import { visionApi, type RunResult, type VisionDrill, type VisionQuestion } from './api'
+import { visionApi, type DrillKind, type RunResult, type VisionDrill, type VisionQuestion } from './api'
 
 const BATCH = 40
 /** Fetch more when this few are left. */
 const RUNNING_LOW = 12
+/** Answered with one thing, so there's nothing more to find in it. */
+const quick = (kind: DrillKind) => kind === 'square' || kind === 'name' || kind === 'choice'
+
 /** How long a finished question stays up before the next. */
-const ON_AFTER = { square: 130, choice: 130, route: 320, squares: 380, moves: 380 }
+const ON_AFTER = { square: 130, name: 130, choice: 130, route: 320, squares: 380, moves: 380 }
 /** The quick drills go on by themselves after a mistake too. */
 const LOOK_FOR = 1500
 
@@ -68,6 +71,7 @@ export function useRun(drill: VisionDrill, level: number) {
     asking.current = null
     window.clearTimeout(timer.current)
     setPhase('ready')
+    setResult(null)
     setQuestions([])
     setAt(0)
     setLeft(drill.seconds)
@@ -147,6 +151,18 @@ export function useRun(drill: VisionDrill, level: number) {
     play('start')
   }
 
+  /** Give the run up. Nothing is saved, and the next one has other questions. */
+  const stop = () => {
+    window.clearTimeout(timer.current)
+    current.current = null
+    if (questions.length <= at + 1) fetchMore(false)
+    setQuestions((q) => q.slice(at + 1))
+    setAt(0)
+    setAnswered(NOTHING)
+    setLeft(drill.seconds)
+    setPhase('ready')
+  }
+
   const next = useCallback(() => {
     window.clearTimeout(timer.current)
     setAt((i) => i + 1)
@@ -169,7 +185,7 @@ export function useRun(drill: VisionDrill, level: number) {
     setWrong((n) => n + 1)
     setStreak(0)
     setPhase('wrong')
-    if (question.kind === 'square' || question.kind === 'choice') timer.current = window.setTimeout(next, LOOK_FOR)
+    if (quick(question.kind)) timer.current = window.setTimeout(next, LOOK_FOR)
   }
 
   /** An answer, or part of one: a square, an option or a move. `message` says what's wrong with it, if it is. */
@@ -180,7 +196,7 @@ export function useRun(drill: VisionDrill, level: number) {
       return
     }
     const found = [...answered.found, given]
-    const all = question.kind === 'square' || question.kind === 'choice' || found.length === question.answer.length
+    const all = quick(question.kind) || found.length === question.answer.length
     if (all) good(found)
     else {
       setAnswered({ found, bad: null, message: '' })
@@ -209,7 +225,7 @@ export function useRun(drill: VisionDrill, level: number) {
 
   return {
     phase, question, answered, right, wrong, streak, left, result, error, unsaved, saves, save, score: Math.max(0, right - wrong),
-    loading: questions.length === 0 && !error, start, next, answer, hop, retry: () => fetchMore(phase === 'ready'),
+    loading: questions.length === 0 && !error, start, stop, next, answer, hop, retry: () => fetchMore(phase === 'ready'),
   }
 }
 

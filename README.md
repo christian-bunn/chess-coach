@@ -54,7 +54,9 @@ The first page of the day. Four quick questions the first time (how much you've 
 minutes a day, days a week) and then every day a plan that fits: what's due for review first, tactics most days,
 a real game most days, a little that's new, and more of whatever your games say you need. It stays put for the
 day and ticks off as you go; the sidebar shows how far through you are from any page, and says what's next when
-you finish something. Beside it: your streak, your week and your ratings.
+you finish something. Beside it: your streak, your week, your last game with a way straight into its review, and
+your ratings. Under the plan are the things people open the app for whatever the plan says: today's puzzle (one a
+day, the same all day), rated puzzles, a game, the analysis board.
 
 ### Play
 
@@ -70,16 +72,24 @@ Three kinds of game:
 - **Graded:** grades and the evaluation bar, but no help.
 - **Unassisted:** a real game. Nothing until it's over.
 
-Graded and unassisted games count towards your playing rating. With or without a clock. Every finished game is
-kept, with its review.
+Graded and unassisted games count towards your playing rating. With or without a clock: twelve to choose from,
+or any minutes and seconds you type. Every finished game is kept, with its review and the time each move took.
+
+During a game you can look back through the moves (the board says so, and returns to the game when a move
+arrives), take a move back in a coached game, offer a draw (the bot agrees unless the engine has it clearly
+ahead), and resign. Afterwards: a rematch with the same colours or swapped.
 
 ### Tactics
 
 30,670 puzzles from real games, from very easy to about 2800.
 
-- **Rated puzzles** near your level, with a rating that moves in big steps at first and then settles. Hints in
-  steps, the solution played out on request, and what the puzzle was about in plain words. Misses come back
-  after 1, 4 and 14 days.
+- **Rated puzzles** near your level (or easier, or harder), with a rating that moves in big steps at first and
+  then settles. Hints in steps, the solution played out on request, and what the puzzle was about in plain
+  words. Misses come back after 1, 4 and 14 days.
+- **While you solve:** the arrow keys go back over the moves so far and forward again, so you can see how the
+  position came about. When it's over: try it again, open it on the analysis board, or copy the position. A
+  wrong try can show the reply that refutes it.
+- **Puzzles you've done:** every one, newest first, to open again. The dots of a session reopen its puzzles too.
 - **Why it works:** when a puzzle is over, every move of the solution says what it does (the fork, the pin, the
   threat, the defender that was drawn away), what happens if your opponent does something else, and what's wrong
   with the move that looks more natural. Choose a move to see it on the board, with the squares it's about marked.
@@ -87,10 +97,12 @@ kept, with its review.
   worse on the engine's line for it.
 - **Themes:** 60 of them (undefended pieces, forks, pins, skewers, back-rank mates and so on), each starting with
   what to look for and an example.
-- **Survival:** harder and harder until three misses. **Sprint:** as many as you can in three minutes.
+- **Survival:** harder and harder until three misses, with one skip. **Sprint:** as many as you can in three
+  minutes. Both end with every puzzle of the run, your accuracy and longest streak, and a chart of past runs.
 - **Your own mistakes:** positions from your games where you went wrong, each coming back on a schedule (a day,
   3 days, a week, two weeks, a month) until you get it right every time. Each one explains the engine's move the
-  same way, and shows that the reply that punished your move in the game doesn't work against it.
+  same way, and shows that the reply that punished your move in the game doesn't work against it. Each has its
+  own address, hints, a link to the game it came from, and the arrows walk back through that game.
 
 ### Learn
 
@@ -100,36 +112,68 @@ kept, with its review.
 - **Opening courses:** six short courses of the lines you'll really meet, 10 to 14 lines each, 6 to 9 moves
   deep, with the plan in plain words. For White: the Ponziani, the Italian Game, the London System, and what to
   do when Black doesn't answer 1.e4 with 1...e5. For Black: 1...e5, and the Queen's Gambit Declined. You learn a
-  line with the moves shown, play it from memory, and it comes back on its own schedule.
+  line with the moves shown, play it from memory, and it comes back on its own schedule. Step back at any point
+  to reread why a move is played; a line you slip on comes round once more before the session ends; a good move
+  the course doesn't use isn't held against you; a chapter can be practised whole, and a line or a course put
+  back to new.
 - **Checkmates:** 14 patterns (back rank, ladder, smothered, Arabian, Anastasia's and the rest): what each looks
   like, then solving it, then finding it in real games.
 - **Endgames:** 27 drills from mating with two rooks up to Lucena and Philidor. Each gives the idea and the steps
   to remember, then you play it out against the engine from one of 135 starting positions. A move that lets the
-  win or the draw slip is caught at once and can be taken back.
-- **Board vision:** six quick drills for seeing the board: loose pieces, every check, every capture, knight
-  routes, naming squares, light or dark.
-- **Opening explorer:** all 3,865 named openings, to look through, practise and keep in a repertoire.
+  win or the draw slip is caught at once and can be taken back, and the better move shown. The moves played can
+  be stepped through, and your quickest win is kept.
+- **Board vision:** seven quick drills for seeing the board: loose pieces, every check, every capture, knight
+  routes, finding a named square, naming a marked one (from the keyboard: its letter, then its number), light or
+  dark. Scores are charted by level.
+- **Opening explorer:** all 3,865 named openings, to look through, practise and keep in a repertoire, from any
+  line you've reached on the board. Beside the book moves: what happened in your own games from this position,
+  move by move, won, drawn and lost. The line is in the address, so it survives a reload and can be linked to.
 
 ### Analyse
 
 - **Your games:** everything you play here, and games you bring in from Chess.com, Lichess or a PGN file. They're
   graded in the background by a second engine that waits whenever you're using the first.
 - **The review:** the story first (accuracy by phase, where the game turned, and one thing to work on, with a
-  button to practise it), then the graph, the moments worth trying again, and every move.
+  button to practise it), then the graph, the moments worth trying again, and every move. The move you're on has
+  the coach's comment, the engine's better line and what the move allowed, each move of them pointable. N and P
+  go to the next and previous mistake, the best-move arrow stays on as you step, and the game plays itself
+  through on request. From any move: analyse from here, play on from here against a bot, or take the game away
+  as PGN.
 - **Patterns:** the mistakes that keep coming back across your games, worst first, each with an example. It says
   so when there are too few games to be sure, and doesn't invent a reason for a mistake that has none it can show.
-- **Analysis board:** any position, both sides, the engine's lines as you go.
+- **Analysis board:** any position, both sides, the engine's lines as you go, each move of them to point at or
+  play. How deep it looked, and a longer look on request. What the other side is threatening (X). The book
+  moves from here. A second line beside the first, kept when you swap them. Paste a position or a game; copy or
+  download the game; save a board to come back to. Every "Analyse this" in the app opens it on that position.
 
 ### Progress
 
-Ratings and accuracy over time, a 12-week calendar, where your time goes, what your games say, and 28 milestones
-for real improvement (a first win against a 1000-rated bot, a tactics rating of 1400, a clean game) and not for
-clicking.
+Ratings and accuracy over time, your Survival and Sprint runs, a 12-week calendar, where your time goes, your
+strongest and weakest tactic themes once there are enough puzzles to say, what your games say, your results by
+colour and opening, and 28 milestones for real improvement (a first win against a 1000-rated bot, a tactics
+rating of 1400, a clean game) and not for clicking.
 
 ### Settings
 
-What you want most and how long you have, dark or light, four board colours, sounds, the coach's voice, and how
-the coach behaves in a coached game.
+What you want most and how long you have, dark or light, four board colours, how fast the pieces move, always
+promoting to a queen, sounds and how loud, the coach's voice, how the coach behaves in a coached game, whether
+the next puzzle comes by itself, the evaluation bar, and a copy of all your progress to download.
+
+### Keys and the mouse
+
+Press **?** on any page for the list. The ones that work on every board:
+
+| | |
+|---|---|
+| Left, Right | Back and forward through the moves, while you're solving or playing too |
+| Up, Down (or Home, End) | The first and the last position |
+| F | Turn the board round |
+| Right-click and drag | Draw an arrow (Shift: red, Alt: blue, Ctrl: yellow) |
+| Right-click | Circle a square |
+| Enter, Space | The page's main button |
+
+Puzzles add H (hint), S (solution) and R (again); the review N and P (next and previous mistake); the analysis
+board L (engine), X (threat) and Space (play the best move).
 
 ## How moves are graded
 
@@ -165,7 +209,11 @@ Everything of yours is in `progress/`, which git ignores:
 | `games/` | Every game, one file each, with its review |
 | `milestones.json` | When each milestone was reached |
 
-To back it up or move it to another computer, copy the folder. `COACH_PROGRESS_DIR` keeps it somewhere else.
+A copy of the whole folder is made by itself once a day, when the coach starts, as
+`progress/backups/progress-<date>.zip`; the last 14 are kept. Settings has a button for the same zip, to keep on
+another disk. To go back to a copy, or move to another computer: close the coach and unzip it over `progress/`.
+`COACH_PROGRESS_DIR` keeps the folder somewhere else. (How the app looks and sounds, a half-played game and
+saved analysis boards are kept by the browser, not in the folder.)
 
 ## Working on it
 
@@ -206,14 +254,16 @@ backend/app/
                      Bringing games in, grading them in the background, and what they say
   today.py progress.py profile.py activity.py
                      The daily plan, streaks, charts and milestones, and the log they're made from
-  storage.py config.py speech.py
+  storage.py backup.py config.py speech.py
+                     Safe reading and writing of your files, and the daily copy of them
 backend/data/        Openings, courses (with the seeds they're grown from), tactics, lessons, endgames
 backend/tools/       Scripts that make and check that data (below)
 frontend/src/
   App.tsx router.tsx state.tsx today.tsx prefs.ts api.ts
                      The shell: sidebar, page addresses, what's shared between pages
-  ui/ styles/        The building blocks every page uses, and the colours and type
-  board/             The board, the layout of a page with a board, clocks, sounds, grades
+  ui/ styles/        The building blocks every page uses, the list of shortcuts, and the colours and type
+  board/             The board, the layout of a page with a board, clocks, sounds, grades, and what every page
+                     with a line of moves shares: the arrow keys (useMoveKeys), the step buttons, analysis links
   review/            The game review, used by Play and Analyse
   features/<name>/   One folder per page: home, play, tactics, mistakes, learn, courses, lessons, endgames,
                      explorer, analyse, games, progress, settings

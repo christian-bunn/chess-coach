@@ -1,22 +1,27 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { OpeningLine, RepertoireEntry } from '../../api'
-import { Icon } from '../../ui'
+import { moveLabel, numbered, sans } from '../../board/game'
+import { analyseAddress } from '../../board/links'
 import { fromNow } from '../../time'
-import { moveLabel } from '../../board/game'
-import { numbered, sans } from '../../board/game'
-import { sideOf, type OpeningSide, type useOpenings } from './useOpenings'
+import { Button, Failed, Tabs } from '../../ui'
+import { FROM_THE_START, type Named, type OpeningSide, type useOpenings } from './useOpenings'
+import { YourGames } from './YourGames'
 
 type Openings = ReturnType<typeof useOpenings>
 
 interface OpeningsPanelProps {
   openings: Openings
+  /** Back to the list of openings. */
+  onClose: () => void
   /** Play a game against the computer from the position after `moves`, playing `side` (after choosing the
    * opponent). */
   onPlayFrom: (moves: string[], side: OpeningSide, name: string) => void
 }
 
 const SIDE_NAMES: Record<OpeningSide, string> = { white: 'White', black: 'Black' }
+const SIDES = [{ id: 'white', label: 'White' }, { id: 'black', label: 'Black' }] as const
 const MASTERED_STREAK = 4
+const LONGEST = 100 // moves in a line that can be practised or kept (the backend takes no more)
 
 const isDue = (entry: RepertoireEntry) => new Date(entry.due).getTime() <= Date.now()
 
@@ -25,18 +30,16 @@ export function OpeningsPanel(props: OpeningsPanelProps) {
   const { openings } = props
   const { line } = openings
   return (
-    <section className="puzzles" aria-label="Learn openings">
+    <section className="puzzles openings" aria-label="Learn openings">
       <div className="review-head">
         <h2>{line ? line.name : 'Learn openings'}</h2>
-        {line && <button onClick={openings.close}>All openings</button>}
+        {line && <button onClick={props.onClose}>All openings</button>}
       </div>
       {line ? (
         <>
-          <p className="muted puzzle-summary">
-            {line.eco} · {line.pgn}
-          </p>
+          {line.pgn && <p className="muted puzzle-summary">{[line.eco, line.pgn].filter(Boolean).join(' · ')}</p>}
           <div className="review-body">
-            {openings.practice ? <Practice {...props} line={line} /> : <Explore {...props} line={line} />}
+            {openings.practice ? <Practice {...props} /> : <Explore {...props} />}
           </div>
         </>
       ) : (
@@ -47,7 +50,8 @@ export function OpeningsPanel(props: OpeningsPanelProps) {
 }
 
 function Choose({ openings }: { openings: Openings }) {
-  const { featured, query, setQuery, results, choose, repertoire, practiseEntry } = openings
+  const { featured, listFailed, loadLists, query, setQuery, results, searchFailed, searchAgain, choose, repertoire, practiseEntry } =
+    openings
   const item = (l: OpeningLine) => (
     <li key={`${l.eco} ${l.pgn}`}>
       <button type="button" className="opening-item" onClick={() => choose(l)}>
@@ -58,7 +62,10 @@ function Choose({ openings }: { openings: Openings }) {
       </button>
     </li>
   )
-  const entries = repertoire?.entries ?? []
+  const entries = useMemo(
+    () => (repertoire?.entries ?? []).map((e) => ({ ...e, pgn: numbered(sans(e.moves)) })),
+    [repertoire],
+  )
   const due = entries.filter(isDue)
   return (
     <>
@@ -71,16 +78,23 @@ function Choose({ openings }: { openings: Openings }) {
         aria-label="Search openings"
       />
       <div className="review-body">
-        {results ? (
+        {searchFailed ? (
+          <Failed error={searchFailed} onRetry={searchAgain} />
+        ) : results ? (
           results.length === 0 ? (
             <p className="muted">No opening matches “{query}”.</p>
           ) : (
             <ol className="opening-list">{results.map(item)}</ol>
           )
-        ) : featured === null ? (
+        ) : listFailed ? (
+          <Failed error={listFailed} onRetry={loadLists} />
+        ) : featured === null || repertoire === null ? (
           <p className="muted">Loading…</p>
         ) : (
           <>
+            <div className="moment-actions">
+              <button onClick={() => choose(FROM_THE_START)}>Explore from the first move</button>
+            </div>
             <h3 className="opening-group">My repertoire</h3>
             {entries.length === 0 ? (
               <p className="muted">
@@ -107,6 +121,7 @@ function Choose({ openings }: { openings: Openings }) {
                       >
                         <strong>{e.name}</strong>
                         <span className="muted">as {SIDE_NAMES[e.side]}</span>
+                        <span className="muted">{e.pgn}</span>
                         <span className="muted">
                           {isDue(e) ? <strong className="due-now">Due now</strong> : `Next review ${fromNow(e.due)}`}
                           {e.streak >= MASTERED_STREAK && ' · mastered'}
@@ -134,81 +149,102 @@ function Choose({ openings }: { openings: Openings }) {
   )
 }
 
-/** Adding the opening to the repertoire for a side, or where it stands there. */
-function RepertoireButtons({ openings, line }: { openings: Openings; line: OpeningLine }) {
-  const { entryFor, addToRepertoire, removeFromRepertoire } = openings
-  const natural = sideOf(line)
+/** A line of moves to click through. Those after `at` are faded: they aren't on the board. */
+function Path({ moves, at, onStep }: { moves: string[]; at: number; onStep: (at: number) => void }) {
   return (
-    <div className="moment-actions repertoire-row">
-      {(['white', 'black'] as const).map((side) => {
-        const entry = entryFor(line.moves, side)
-        return entry ? (
-          <span key={side} className="in-repertoire">
-            In your repertoire as {SIDE_NAMES[side]} · next review {fromNow(entry.due)}
-            <button type="button" className="link" onClick={() => void removeFromRepertoire(entry.id)}>
-              Remove
-            </button>
-          </span>
-        ) : (
-          <button key={side} className={side === natural ? '' : 'link'} onClick={() => void addToRepertoire(side)}>
-            Add to my repertoire as {SIDE_NAMES[side]}
-          </button>
-        )
-      })}
+    <div className="opening-path">
+      {moves.map((san, i) => (
+        <button
+          key={i}
+          type="button"
+          className={`move ${i === at - 1 ? 'current' : ''} ${i >= at ? 'ahead' : ''}`}
+          onClick={() => onStep(i + 1)}
+          title="Show this position"
+        >
+          {i % 2 === 0 ? `${i / 2 + 1}. ` : ''}
+          {san}
+        </button>
+      ))}
     </div>
   )
 }
 
-function Explore({ openings, line, onPlayFrom }: OpeningsPanelProps & { line: OpeningLine }) {
-  const { path, at, current, position, step, explore, setHover, startPractice } = openings
-  const pathSans = useMemo(() => sans(path), [path])
-  const natural = sideOf(line)
+/** Adding the line on the board to the repertoire for a side, or where it stands there. */
+function RepertoireButtons({ openings }: { openings: Openings }) {
+  const { entryFor, addToRepertoire, removeFromRepertoire, repertoireFailed, current, here, side: natural, position } = openings
   return (
     <>
-      <div className="opening-path">
-        {pathSans.length === 0 ? (
-          <span className="muted">The starting position.</span>
-        ) : (
-          pathSans.map((san, i) => (
+      <div className="moment-actions repertoire-row">
+        {(['white', 'black'] as const).map((side) => {
+          const entry = entryFor(current, side)
+          return entry ? (
+            <InRepertoire key={entry.id} entry={entry} onRemove={() => void removeFromRepertoire(entry.id)} />
+          ) : (
             <button
-              key={i}
-              type="button"
-              className={`move ${i === at - 1 ? 'current' : ''} ${i >= at ? 'ahead' : ''}`}
-              onClick={() => step(i + 1)}
-              title="Show this position"
+              key={side}
+              className={side === natural ? '' : 'link'}
+              disabled={!position} // its name isn't known yet
+              onClick={() => void addToRepertoire(side, current, here)}
             >
-              {i % 2 === 0 ? `${i / 2 + 1}. ` : ''}
-              {san}
+              Add to my repertoire as {SIDE_NAMES[side]}
             </button>
-          ))
-        )}
+          )
+        })}
       </div>
-      <div className="move-nav" aria-label="Step through the line">
-        <button onClick={() => step(0)} disabled={at === 0} title="Starting position">
-          <Icon name="first" />
-        </button>
-        <button onClick={() => step(at - 1)} disabled={at === 0} title="Previous move (←)">
-          <Icon name="left" />
-        </button>
-        <button onClick={() => step(at + 1)} disabled={at >= path.length} title="Next move (→)">
-          <Icon name="right" />
-        </button>
-        <button onClick={() => step(path.length)} disabled={at >= path.length} title="End of the line">
-          <Icon name="last" />
-        </button>
-      </div>
+      {repertoireFailed && <p role="alert">That didn't work. {repertoireFailed}</p>}
+    </>
+  )
+}
+
+/** Removing an opening loses its reviews too, so it takes a second click. */
+function InRepertoire({ entry, onRemove }: { entry: RepertoireEntry; onRemove: () => void }) {
+  const [sure, setSure] = useState(false)
+  if (sure) {
+    return (
+      <span className="in-repertoire">
+        Remove it as {SIDE_NAMES[entry.side]}? Its review schedule goes too.
+        <Button size="small" variant="danger" onClick={onRemove}>Remove</Button>
+        <Button size="small" onClick={() => setSure(false)}>Keep it</Button>
+      </span>
+    )
+  }
+  return (
+    <span className="in-repertoire">
+      In your repertoire as {SIDE_NAMES[entry.side]} · next review {fromNow(entry.due)}
+      <button type="button" className="link" onClick={() => setSure(true)}>
+        Remove
+      </button>
+    </span>
+  )
+}
+
+function Explore({ openings, onPlayFrom }: OpeningsPanelProps) {
+  const { path, at, current, here, position, positionFailed, positionAgain, step, explore, setHover, startPractice, side, setSide, board } =
+    openings
+  const pathSans = useMemo(() => sans(path), [path])
+  return (
+    <>
+      {pathSans.length === 0 ? (
+        <span className="muted">The starting position.</span>
+      ) : (
+        <Path moves={pathSans} at={at} onStep={step} />
+      )}
       <p>
         {position?.opening ? (
           <>
             Here: <strong>{position.opening.name}</strong> <span className="muted">· {position.opening.eco}</span>
           </>
         ) : (
-          <span className="muted">{at === 0 ? 'Any first move starts an opening.' : 'Out of the named lines.'}</span>
+          position && <span className="muted">{at === 0 ? 'Any first move starts an opening.' : 'Out of the named lines.'}</span>
         )}
       </p>
+      <div className="opening-side">
+        <span>Your side</span>
+        <Tabs options={[...SIDES]} value={side} onChange={setSide} label="Your side" />
+      </div>
       <h3 className="opening-group">Book moves from here</h3>
       {position === null ? (
-        <p className="muted">Loading…</p>
+        positionFailed ? <Failed error={positionFailed} onRetry={positionAgain} /> : <p className="muted">Loading…</p>
       ) : position.moves.length === 0 ? (
         <p className="muted">
           The named lines end here. Step back to see the other book moves along the way, or play on with your own
@@ -238,39 +274,46 @@ function Explore({ openings, line, onPlayFrom }: OpeningsPanelProps & { line: Op
           ))}
         </ol>
       )}
-      <p className="muted">Click a book move, or make any move on the board. The most played lines come first.</p>
+      <p className="muted">
+        Click a book move, or make any move on the board. The moves with the most named lines through them come first.
+      </p>
+      <YourGames moves={current} side={side} onPlay={explore} onHover={setHover} />
       <div className="moment-actions">
-        {(['white', 'black'] as const).map((side) => (
-          <button key={side} className={side === natural ? 'primary' : ''} onClick={() => startPractice(side)}>
-            Practise as {SIDE_NAMES[side]}
+        {at > 0 && at <= LONGEST && (['white', 'black'] as const).map((as) => (
+          <button key={as} className={as === side ? 'primary' : ''} onClick={() => startPractice(as)}>
+            Practise as {SIDE_NAMES[as]}
           </button>
         ))}
-        <button
-          onClick={() => onPlayFrom(current, natural, position?.opening?.name ?? line.name)}
-          title="Play a game against the computer from this position"
-        >
-          Play from here as {SIDE_NAMES[natural]}
-        </button>
+        {!board.game.isGameOver() && (
+          <button onClick={() => onPlayFrom(current, side, here.name)} title="Play a game against the computer from this position">
+            Play from here as {SIDE_NAMES[side]}
+          </button>
+        )}
+        {at > 0 && <Button to={analyseAddress({ moves: current, side })}>Analyse this</Button>}
       </div>
-      <RepertoireButtons openings={openings} line={line} />
+      {at === 0 && <p className="muted">Play or step to a first move, and you can practise the line or keep it.</p>}
+      {at > 0 && at <= LONGEST && <RepertoireButtons openings={openings} />}
     </>
   )
 }
 
-function Practice({ openings, line, onPlayFrom }: OpeningsPanelProps & { line: OpeningLine }) {
-  const { practice, showAnswer, stopPractice, startPractice, goOverPractice, nextDue, practiseEntry, addToRepertoire, entryFor } =
-    openings
+function Practice({ openings, onPlayFrom }: OpeningsPanelProps) {
+  const {
+    practice, looking, steps, showAnswer, stopPractice, startPractice, resumePractice, recordAgain, goOverPractice, nextDue,
+    practiseEntry, addToRepertoire, repertoireFailed, entryFor,
+  } = openings
   const played = useMemo(() => sans(practice?.moves ?? []), [practice?.moves])
   if (!practice) return null
   const yours = played.filter((_, i) => (i % 2 === 0) === (practice.side === 'white')).length
   const answer = practice.options[0]
+  const opening: Named = practice.opening
   const done = practice.status === 'done'
   const text = {
     checking: '…',
-    thinking: 'Your move: play the book move.',
-    opponent: 'Your opponent plays a book move…',
-    wrong: `${practice.wrong} isn't one of this opening's book moves here. Try again.`,
-    done: `Line complete! You played ${yours} book move${yours === 1 ? '' : 's'} with ${practice.mistakes} mistake${practice.mistakes === 1 ? '' : 's'}.`,
+    thinking: "Your move: play the opening's move.",
+    opponent: 'Your opponent is moving…',
+    wrong: `${practice.wrong} isn't one of this opening's moves here. Try again.`,
+    done: `Line complete. You played ${yours} move${yours === 1 ? '' : 's'} with ${practice.mistakes} mistake${practice.mistakes === 1 ? '' : 's'}.`,
     error: "I couldn't reach the backend.",
   }[practice.status]
   const review = practice.review
@@ -278,13 +321,13 @@ function Practice({ openings, line, onPlayFrom }: OpeningsPanelProps & { line: O
   return (
     <div className={`practice ${done ? 'right' : practice.status}`}>
       <p>
-        Practising <strong>{line.name}</strong> as {SIDE_NAMES[practice.side]}. You play your side's book moves; the
-        computer plays the other side's, a different variation each time.
+        Practising <strong>{opening.name}</strong> as {SIDE_NAMES[practice.side]}. You play your side's moves from memory
+        and the computer plays the other side's. Where the book has more than one, it picks one.
       </p>
-      <p>{text}</p>
-      {practice.shown && answer && (practice.status === 'thinking' || practice.status === 'wrong') && (
+      <p>{looking === null || done ? text : 'You’re looking back. Step forward to the last move to carry on.'}</p>
+      {looking === null && practice.shown && answer && (practice.status === 'thinking' || practice.status === 'wrong') && (
         <p className="muted">
-          The book move: <strong>{moveLabel(practice.moves.length, answer.san)}</strong>
+          The move: <strong>{moveLabel(practice.moves.length, answer.san)}</strong>
           {practice.options.length > 1 &&
             ` (also ${practice.options
               .slice(1, 4)
@@ -302,33 +345,38 @@ function Practice({ openings, line, onPlayFrom }: OpeningsPanelProps & { line: O
             : `Not due yet, so this run doesn't change its schedule (next review ${fromNow(review.entry.due)}).`}
         </p>
       )}
-      {played.length > 0 && <p className="muted opening-played">{numbered(played)}</p>}
+      {done && practice.unsaved && <Failed error={`This run isn't saved yet. ${practice.unsaved}`} onRetry={recordAgain} />}
+      {played.length > 0 && <Path moves={played} at={steps.at} onStep={steps.go} />}
       <div className="moment-actions">
         {(practice.status === 'thinking' || practice.status === 'wrong') && !practice.shown && (
           <button onClick={showAnswer}>Show me</button>
         )}
         {done || practice.status === 'error' ? (
           <>
+            {!done && <button className="primary" onClick={resumePractice}>Try again</button>}
             {following ? (
               <button className="primary" onClick={() => practiseEntry(following)}>
                 Next due: {following.name}
               </button>
             ) : (
-              <button className="primary" onClick={() => startPractice(practice.side, practice.target)}>
-                Practise again
+              <button className={done ? 'primary' : ''} onClick={() => startPractice(practice.side, practice.target, opening)}>
+                {done ? 'Practise again' : 'Start again'}
               </button>
             )}
             <button
-              onClick={() => onPlayFrom(practice.moves, practice.side, line.name)}
+              onClick={() => onPlayFrom(practice.moves, practice.side, opening.name)}
               title="Play a game against the computer from where the line ended"
             >
               Play on from here
             </button>
+            {practice.moves.length > 0 && (
+              <Button to={analyseAddress({ moves: practice.moves, side: practice.side })}>Analyse this</Button>
+            )}
             <button onClick={goOverPractice} title="Step through the line you just played, with the other book moves at each point">
               Go over this line
             </button>
             {!entryFor(practice.target, practice.side) && (
-              <button onClick={() => void addToRepertoire(practice.side)}>Add to my repertoire</button>
+              <button onClick={() => void addToRepertoire(practice.side, practice.target, opening)}>Add to my repertoire</button>
             )}
             <button onClick={stopPractice}>Back to the opening</button>
           </>
@@ -336,6 +384,7 @@ function Practice({ openings, line, onPlayFrom }: OpeningsPanelProps & { line: O
           <button onClick={stopPractice}>Stop</button>
         )}
       </div>
+      {repertoireFailed && <p role="alert">That didn't work. {repertoireFailed}</p>}
     </div>
   )
 }

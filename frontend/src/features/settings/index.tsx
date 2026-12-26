@@ -1,8 +1,10 @@
-import { useState, type ReactNode } from 'react'
-import { setSoundsOn, soundsOn } from '../../board/sounds'
+import { useEffect, useState, type ReactNode } from 'react'
+import { request } from '../../api'
+import { setSoundsOn, setVolume, soundsOn, volume } from '../../board/sounds'
 import { BOARD_THEMES, setPrefs, usePrefs, type Speed } from '../../prefs'
 import { useApp } from '../../state'
-import { Page, Section, Tabs } from '../../ui'
+import { Button, Page, Section, Tabs } from '../../ui'
+import { showShortcuts } from '../../ui/Shortcuts'
 import { ProfileSettings } from '../home/ProfileSettings'
 import type { CoachMode, RetryMode } from '../play/useCoachGame'
 
@@ -26,6 +28,7 @@ export default function SettingsPage() {
   const prefs = usePrefs()
   const { coach, voiceAvailable } = useApp()
   const [sounds, setSounds] = useState(soundsOn)
+  const [loud, setLoud] = useState(volume)
   return (
     <Page title="Settings">
       <ProfileSettings />
@@ -71,6 +74,16 @@ export default function SettingsPage() {
       </Section>
       <Section title="Sound">
         <Row title="Board sounds"><Switch label="Board sounds" on={sounds} onChange={(on) => { setSoundsOn(on); setSounds(on) }} /></Row>
+        {sounds && (
+          <Row title="How loud">
+            <input
+              type="range" className="volume" min={0} max={1} step={0.05} value={loud} aria-label="How loud the board sounds are"
+              onChange={(e) => { setLoud(Number(e.target.value)); setVolume(Number(e.target.value), { sample: false }) }}
+              // Heard once when the slider is let go, not at every step along the way.
+              onPointerUp={() => setVolume(loud)} onKeyUp={() => setVolume(loud)}
+            />
+          </Row>
+        )}
         {voiceAvailable && (
           <Row title="Coach's voice" about="Read the important comments aloud."><Switch label="Coach's voice" on={coach.voice} onChange={coach.actions.setVoice} /></Row>
         )}
@@ -90,6 +103,45 @@ export default function SettingsPage() {
           </select>
         </Row>
       </Section>
+      <Section title="Keyboard">
+        <Row title="Shortcuts" about="The arrow keys step through moves on every board, F turns it round, and there are more. Press ? on any page to see them.">
+          <Button icon="keys" onClick={showShortcuts}>Show the shortcuts</Button>
+        </Row>
+      </Section>
+      <YourData />
     </Page>
+  )
+}
+
+interface Backups { folder: string; progress: string; keep: number; copies: { name: string; day: string; bytes: number }[] }
+
+/** Where the student's progress is kept, the copies made of it, and a copy to take away. */
+function YourData() {
+  const [backups, setBackups] = useState<Backups | null>(null)
+  useEffect(() => {
+    request<Backups>('/home/backups').then(setBackups, () => {})
+  }, [])
+  const latest = backups?.copies[0]
+  return (
+    <Section title="Your data">
+      <Row
+        title="A copy of everything"
+        about="Your games, puzzles, ratings, courses and history in one zip file, to keep on another disk. To go back to a copy: close the coach, and unzip it over the progress folder. (How the app looks and sounds, and a half-played game, are kept by this browser instead.)"
+      >
+        <a className="btn plain medium" href="/api/home/backup" download>Download a copy</a>
+      </Row>
+      {backups && (
+        <Row
+          title="Copies made for you"
+          about={
+            latest
+              ? `One a day, when the coach starts. The newest is from ${new Date(`${latest.day}T12:00`).toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}; the last ${backups.keep} are kept, in ${backups.folder}.`
+              : `One a day, when the coach starts, in ${backups.folder}. The first is made the next time it starts.`
+          }
+        >
+          <span className="muted">{backups.copies.length} {backups.copies.length === 1 ? 'copy' : 'copies'}</span>
+        </Row>
+      )}
+    </Section>
   )
 }

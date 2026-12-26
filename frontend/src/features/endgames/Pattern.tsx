@@ -3,10 +3,13 @@ import { BEST_ARROW, THREAT_ARROW } from '../../board/arrows'
 import type { BoardProps } from '../../board/Board'
 import { BoardStage } from '../../board/BoardStage'
 import { gameFrom, squaresOf } from '../../board/game'
+import { analyseAddress } from '../../board/links'
+import { StepButtons } from '../../board/StepButtons'
+import { useMoveKeys } from '../../board/useMoveKeys'
 import { navigate, useRoute } from '../../router'
 import { Button, Callout, Failed, Loading, Page } from '../../ui'
 import { endgames, type Hint, type PatternDetail, type Recorded, type Tried } from './api'
-import { Moment, comesBack, recall, remember, useFetched, useKeys } from './parts'
+import { Line, Moment, comesBack, recall, remember, useFetched, useKeys, useLook } from './parts'
 
 const BACK = { to: '/learn/mates', label: 'Checkmates' }
 /** Between the moves of a line that plays itself (ms). */
@@ -16,57 +19,97 @@ const PAUSE = 500
 /** How the exercises are going, kept in case the page is reloaded. */
 interface Kept {
   began: number
-  solved: number
-  missed: number
-  /** The position that's been missed but not solved yet, from 0. */
-  missing?: number
+  /** The positions that have been solved, from 0, and the ones that took more than one try or a hint. */
+  solved: number[]
+  missed: number[]
+}
+
+function recallRun(id: string): Kept | null {
+  const kept = recall<Kept>(id)
+  // Before, these were counts, which don't say which positions they were.
+  return kept && Array.isArray(kept.solved) && Array.isArray(kept.missed) ? kept : null
+}
+
+/** The first position that's still to be solved, looking from `from` on and then from the start. */
+function stillToSolve(pattern: PatternDetail, solved: number[], from = 0): number | null {
+  const all = pattern.exercises.map((_, i) => (from + i) % pattern.exercises.length)
+  return all.find((i) => !solved.includes(i)) ?? null
 }
 
 /** One checkmate pattern: how it looks first, then the student's turn. The address says how far along they are. */
 export function PatternPage({ id }: { id: string }) {
   const { value: pattern, error, again } = useFetched(() => endgames.pattern(id))
   const asked = Number(useRoute().query.get('step') ?? 0)
+  const [round, setRound] = useState(0) // doing it again may well start from the address it ended on
   if (!pattern) {
     return <Page title="Checkmates" back={BACK}>{error ? <Failed error={error} onRetry={again} /> : <Loading />}</Page>
   }
   const step = Number.isInteger(asked) && asked >= 0 && asked <= pattern.exercises.length ? asked : 0
+  const doAgain = () => {
+    remember(pattern.id, null)
+    setRound((n) => n + 1)
+    navigate(address(pattern, 1))
+  }
   return step === 0
     ? <Look pattern={pattern} />
-    : <Solve key={step} pattern={pattern} index={step - 1} />
+    : <Solve key={`${round} ${step}`} pattern={pattern} index={step - 1} onAgain={doAgain} />
 }
 
 const address = (pattern: PatternDetail, step: number) => `/learn/mates/${pattern.id}${step ? `?step=${step}` : ''}`
 
-/** The example, playing itself through. */
+/** The example, playing itself through until the student steps through it themselves. */
 function Look({ pattern }: { pattern: PatternDetail }) {
   const { fen, side, moves, note } = pattern.example
   const [shown, setShown] = useState(0)
+  const [playing, setPlaying] = useState(true)
   useEffect(() => {
-    if (shown >= moves.length) return
+    if (!playing || shown >= moves.length) return
     const timer = setTimeout(() => setShown((n) => n + 1), shown === 0 ? BEAT * 1.4 : BEAT)
     return () => clearTimeout(timer)
-  }, [shown])
+  }, [shown, playing])
+  const step = (to: number) => {
+    setPlaying(false)
+    setShown(Math.max(0, Math.min(moves.length, to)))
+  }
+  useMoveKeys({
+    back: () => step(shown - 1),
+    forward: () => step(shown + 1),
+    first: () => step(0),
+    last: () => step(moves.length),
+  })
   const over = shown === moves.length
   const last = moves[shown - 1]
+  // Looking at this again half way through the positions goes back to them, with what's been solved and missed so far.
+  const [run] = useState(() => recallRun(pattern.id))
+  const underWay = run !== null && run.solved.length + run.missed.length > 0
   const start = () => {
-    remember(pattern.id, null)
-    navigate(address(pattern, 1))
+    if (!underWay) remember(pattern.id, null)
+    navigate(address(pattern, underWay ? (stillToSolve(pattern, run.solved) ?? pattern.exercises.length - 1) + 1 : 1))
   }
   useKeys(start)
   return (
     <BoardStage
       title={pattern.name} back={BACK} taken={false}
+      under={<StepButtons at={shown} of={moves.length} onStep={step} />}
       board={{
         game: useMemo(() => gameFrom(moves.slice(0, shown), fen), [shown]), orientation: side, interactive: false, userColor: 'w',
-        lastMove: last ? squaresOf(last) : null, badge: null, arrows: [], onMove: () => {}, animate: shown > 0,
+        lastMove: last ? squaresOf(last) : null, badge: null, arrows: [], onMove: () => {}, animate: playing && shown > 0,
       }}
     >
       <div className="endgames-panel">
         <h2>How to spot it</h2>
         <p>{pattern.spot}</p>
         <div className="endgames-buttons">
-          <Button variant="primary" size="large" onClick={start}>Your turn</Button>
-          <Button icon="refresh" onClick={() => setShown(0)} disabled={!over}>Watch again</Button>
+          <Button variant="primary" size="large" onClick={start}>{underWay ? 'Back to your turn' : 'Your turn'}</Button>
+          <Button
+            icon="refresh" disabled={playing && !over}
+            onClick={() => {
+              setShown(0)
+              setPlaying(true)
+            }}
+          >
+            Watch again
+          </Button>
         </div>
         {over && <Callout tone="good" title="Checkmate"><p>{note}</p></Callout>}
       </div>
@@ -76,8 +119,8 @@ function Look({ pattern }: { pattern: PatternDetail }) {
 
 type Phase = 'yours' | 'thinking' | 'wrong' | 'solved' | 'finished'
 
-/** One position to solve. The last one finishes the pattern. */
-function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
+/** One position to solve. The pattern is finished when they've all been solved. */
+function Solve({ pattern, index, onAgain }: { pattern: PatternDetail; index: number; onAgain: () => void }) {
   const x = pattern.exercises[index]
   const [moves, setMoves] = useState<string[]>([])
   const [phase, setPhase] = useState<Phase>('yours')
@@ -85,10 +128,13 @@ function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
   const [hint, setHint] = useState<{ found: Hint; steps: number } | null>(null)
   const [recorded, setRecorded] = useState<Recorded | null>(null)
   const [failed, setFailed] = useState<{ error: string; retry: () => void } | null>(null)
-  const [kept, setKept] = useState<Kept>(() => recall<Kept>(pattern.id) ?? { began: Date.now(), solved: 0, missed: 0 })
-  const missed = kept.missing === index
+  const [kept, setKept] = useState<Kept>(() => recallRun(pattern.id) ?? { began: Date.now(), solved: [], missed: [] })
+  /** Solved already, in this run: coming back to a position doesn't change how it went. */
+  const solvedBefore = kept.solved.includes(index)
+  const missed = kept.missed.includes(index) && !solvedBefore
   const miss = () => {
-    const now = { ...kept, missing: index }
+    if (solvedBefore || missed) return
+    const now = { ...kept, missed: [...kept.missed, index] }
     setKept(now)
     remember(pattern.id, now)
   }
@@ -105,7 +151,8 @@ function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
   }, [])
 
   const game = useMemo(() => gameFrom(moves, x.fen), [moves])
-  const lastOne = index + 1 === pattern.exercises.length
+  const look = useLook(moves.length, phase)
+  const shownGame = useMemo(() => (look.live ? game : gameFrom(moves.slice(0, look.at), x.fen)), [game, look.at])
 
   const play = async (uci: string) => {
     const before = moves
@@ -125,7 +172,7 @@ function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
         miss()
         setPhase('wrong')
       } else if (found.status === 'solved') {
-        const now: Kept = { began: kept.began, solved: kept.solved + 1, missed: kept.missed + (missed ? 1 : 0) }
+        const now = solvedBefore ? kept : { ...kept, solved: [...kept.solved, index] }
         setKept(now)
         remember(pattern.id, now)
         setPhase('solved')
@@ -148,6 +195,8 @@ function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
   }
 
   const askHint = () => {
+    // A hint is about the position being played from.
+    look.step(moves.length)
     if (hint) {
       setHint({ ...hint, steps: 2 })
       return
@@ -177,9 +226,7 @@ function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
     if (finishing.current) return
     finishing.current = true
     setFailed(null)
-    // Positions skipped by going straight to an address weren't solved, so that isn't a clean run.
-    const clean = kept.missed === 0 && kept.solved >= pattern.exercises.length
-    endgames.mateResult(pattern.id, clean, Math.min(86400, (Date.now() - kept.began) / 1000)).then(
+    endgames.mateResult(pattern.id, kept.missed.length === 0, Math.min(86400, (Date.now() - kept.began) / 1000)).then(
       (r) => {
         remember(pattern.id, null)
         if (!alive.current) return
@@ -192,7 +239,11 @@ function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
       },
     )
   }
-  const goOn = lastOne ? finish : () => navigate(address(pattern, index + 2))
+  // A reload or the Back button can land on a late position with the early ones not solved. Those come first: a run is
+  // only finished, and only counts, when every position has been solved.
+  const todo = stillToSolve(pattern, kept.solved, index + 1)
+  const goOn = todo === null ? finish : () => navigate(address(pattern, todo + 1))
+  const goOnLabel = todo === null ? 'Finish' : 'Next one'
   const next = recorded?.next && recorded.next.id !== pattern.id ? recorded.next : null
   const afterwards = pattern.tag ? `/tactics/theme/${pattern.tag}?count=8` : next ? `/learn/mates/${next.id}` : '/learn/mates'
   useKeys(
@@ -200,32 +251,40 @@ function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
     phase === 'yours' ? askHint : null,
   )
 
-  const last = moves.at(-1)
-  const target = last?.slice(2, 4)
+  const last = moves[look.at - 1]
+  const target = look.live ? last?.slice(2, 4) : undefined
   const board: BoardProps = {
-    game,
+    game: shownGame,
     orientation: x.side,
     userColor: x.side === 'white' ? 'w' : 'b',
-    interactive: phase === 'yours',
+    interactive: phase === 'yours' && look.live,
+    animate: look.live,
     lastMove: last ? squaresOf(last) : null,
     badge: null,
-    arrows: phase === 'wrong' && tried?.answer
-      ? [{ startSquare: tried.answer.uci.slice(0, 2), endSquare: tried.answer.uci.slice(2, 4), color: THREAT_ARROW }]
-      : hint?.steps === 2
-        ? [{ startSquare: hint.found.uci.slice(0, 2), endSquare: hint.found.uci.slice(2, 4), color: BEST_ARROW }]
-        : [],
-    highlight: hint?.steps === 1 ? hint.found.uci.slice(0, 2) : null,
+    arrows: !look.live
+      ? []
+      : phase === 'wrong' && tried?.answer
+        ? [{ startSquare: tried.answer.uci.slice(0, 2), endSquare: tried.answer.uci.slice(2, 4), color: THREAT_ARROW }]
+        : hint?.steps === 2
+          ? [{ startSquare: hint.found.uci.slice(0, 2), endSquare: hint.found.uci.slice(2, 4), color: BEST_ARROW }]
+          : [],
+    highlight: look.live && hint?.steps === 1 ? hint.found.uci.slice(0, 2) : null,
     marks: target && (phase === 'wrong' || phase === 'solved' || phase === 'finished') ? { [target]: phase === 'wrong' ? 'bad' : 'good' } : undefined,
     onMove: (uci) => void play(uci),
   }
   const left = x.mate_in - Math.floor(moves.length / 2)
   const side = x.side === 'white' ? 'White' : 'Black'
 
+  const analyse = <Button variant="quiet" icon="search" to={analyseAddress({ fen: x.fen, moves, side: x.side })}>Analyse this</Button>
+
   return (
-    <BoardStage title={pattern.name} back={BACK} board={board} taken={false} meta={<span>{index + 1} of {pattern.exercises.length}</span>}>
+    <BoardStage
+      title={pattern.name} back={BACK} board={board} taken={false} meta={<span>{index + 1} of {pattern.exercises.length}</span>}
+      under={<StepButtons at={look.at} of={moves.length} onStep={look.step} />}
+    >
       <div className="endgames-panel">
         <div className="endgames-dots" aria-hidden>
-          {pattern.exercises.map((_, i) => <i key={i} className={i < index || (i === index && (phase === 'solved' || phase === 'finished')) ? 'done' : i === index ? 'now' : ''} />)}
+          {pattern.exercises.map((_, i) => <i key={i} className={kept.solved.includes(i) ? 'done' : i === index ? 'now' : ''} />)}
         </div>
         {phase !== 'finished' && (
           <div>
@@ -241,9 +300,11 @@ function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
           <p className="endgames-status" role="status">
             {phase === 'thinking'
               ? 'Checking…'
-              : hint
-                ? hint.steps === 1 ? `Try your ${hint.found.piece}.` : `${hint.found.san} is the move.`
-                : moves.length > 0 ? 'That\'s it. Keep going.' : missed ? 'Have another look.' : 'Your move.'}
+              : !look.live
+                ? 'Looking back. Step forward to carry on.'
+                : hint
+                  ? hint.steps === 1 ? `Try your ${hint.found.piece}.` : `${hint.found.san} is the move.`
+                  : moves.length > 0 ? 'That\'s it. Keep going.' : missed ? 'Have another look.' : 'Your move.'}
           </p>
         )}
         {phase === 'wrong' && tried && (
@@ -260,7 +321,8 @@ function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
           <>
             <Callout tone="good" title={x.goal === 'stop' ? 'Stopped' : 'Checkmate'}><p>{tried.note}</p></Callout>
             <div className="endgames-buttons">
-              <Button variant="primary" onClick={goOn}>{lastOne ? 'Finish' : 'Next one'}</Button>
+              <Button variant="primary" onClick={goOn}>{goOnLabel}</Button>
+              {analyse}
             </div>
           </>
         )}
@@ -273,24 +335,28 @@ function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
                   {pattern.tag ? 'Find it in real games' : next ? `Next: ${next.title}` : 'All checkmates'}
                 </Button>
                 {pattern.tag && next && <Button to={`/learn/mates/${next.id}`}>Next: {next.title}</Button>}
+                <Button icon="refresh" onClick={onAgain}>Do it again</Button>
+                {analyse}
               </>
             }
           >
             <p>
-              {kept.missed === 0
+              {kept.missed.length === 0
                 ? 'Every one at the first try.'
-                : `Solved, with ${kept.missed === 1 ? 'one' : kept.missed} that took another look.`}
+                : `Solved, with ${kept.missed.length === 1 ? 'one' : kept.missed.length} that took another look.`}
             </p>
             <p className="muted">{comesBack(recorded.progress)}</p>
           </Moment>
         )}
         {failed && <Failed error={failed.error} onRetry={failed.retry} />}
+        {moves.length > 0 && <Line fen={x.fen} moves={moves} at={look.at} onStep={look.step} />}
         {phase === 'yours' && (
           <div className="endgames-buttons endgames-tools">
             <Button size="small" icon="bulb" onClick={askHint} disabled={waiting || hint?.steps === 2} title="Hint (H)">
               {hint ? 'Show the move' : 'Hint'}
             </Button>
             <Button size="small" variant="quiet" to={address(pattern, 0)}>How to spot it</Button>
+            {solvedBefore && <Button size="small" onClick={goOn}>{goOnLabel}</Button>}
           </div>
         )}
       </div>

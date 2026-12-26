@@ -523,6 +523,7 @@ class Result:
     due: str = ""  # ISO, UTC
     last_seen: str = ""
     recent: list[str] = field(default_factory=list)  # ids of the last starting positions, newest last
+    best_moves: int | None = None  # the fewest moves a clean win has taken; None until there's one that was counted
 
 
 @dataclass(frozen=True)
@@ -547,8 +548,11 @@ class EndgameStore:
     def get(self, kind: str, item_id: str) -> Result:
         return self._results[kind].get(item_id) or Result()
 
-    def record(self, kind: str, item_id: str, passed: bool, clean: bool, start: str | None = None) -> Result:
-        """A finished run. `clean` is a pass without a slip, take-back or hint. `start` is the starting position."""
+    def record(self, kind: str, item_id: str, passed: bool, clean: bool, start: str | None = None,
+               moves: int | None = None) -> Result:
+        """A finished run. `clean` is a pass without a slip, take-back or hint. `start` is the starting position.
+        `moves` is how many it took, where fewer is better. Only a clean run's count is kept: with moves taken back
+        or hints, it says little."""
         now = self.clock()
         r = self._results[kind].setdefault(item_id, Result())
         clean = clean and passed
@@ -557,6 +561,8 @@ class EndgameStore:
         r.wins += passed
         r.clean += clean
         r.last_seen = iso(now)
+        if clean and moves is not None:
+            r.best_moves = min(moves, r.best_moves or moves)
         if start is not None:
             r.recent = [*r.recent, start][-RECENT:]
         if not clean:
@@ -574,13 +580,15 @@ class EndgameStore:
         return dict(self._results[kind])
 
     def summary(self) -> dict[str, dict[str, int]]:
-        """For each kind: how many there are, how many have been tried, are due, and are mastered."""
+        """For each kind: how many there are, how many have been tried, have been done (reached the goal at least
+        once), are due, and are mastered."""
         now = iso(self.clock())
         totals = {"endgame": len(load_drills()), "mate": len(load_mates())}
         return {
             kind: {
                 "total": totals[kind],
                 "tried": len(rs),
+                "done": sum(r.wins > 0 for r in rs.values()),
                 "due": sum(r.due <= now for r in rs.values()),
                 "mastered": sum(r.streak >= MASTERED_STREAK for r in rs.values()),
             }

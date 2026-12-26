@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { Eval } from '../api'
 import { BackLink, Button } from '../ui'
 import { isTyping } from '../ui/keys'
+import { useTitle } from '../ui/title'
 import { Board, type BoardProps } from './Board'
 import { Captures } from './Captures'
 import type { Clock } from './clock'
@@ -38,6 +39,7 @@ export interface StageProps {
 export function BoardStage({
   title, meta, back, actions, board, evaluation, clock = null, names, toMove = null, taken = true, under, children,
 }: StageProps) {
+  useTitle(title)
   const [flipped, setFlipped] = useState(false)
   const [sounds, setSounds] = useState(soundsOn)
   // F turns the board round, as it does on the big chess sites.
@@ -59,7 +61,7 @@ export function BoardStage({
     </div>
   )
   return (
-    <div className={`stage ${clock ? 'timed' : ''} ${evaluation === undefined ? 'no-eval' : ''}`}>
+    <div className={`stage ${clock ? 'timed' : ''} ${evaluation === undefined ? 'no-eval' : ''} ${under ? 'has-under' : ''}`}>
       <header className="stage-head">
         <div className="stage-title">
           {back && <BackLink {...back} />}

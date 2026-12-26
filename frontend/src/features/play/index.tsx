@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Eval } from '../../api'
 import { BEST_ARROW, MOVE_ARROW } from '../../board/arrows'
 import type { BoardProps } from '../../board/Board'
@@ -8,12 +8,14 @@ import { timeControl } from '../../board/clock'
 import { buildGame, moveLabel, other, squaresOf } from '../../board/game'
 import { MoveList } from '../../board/MoveList'
 import type { BoardPreview } from '../../board/moveRefs'
+import { StepButtons } from '../../board/StepButtons'
+import { useMoveKeys } from '../../board/useMoveKeys'
+import { usePrefs } from '../../prefs'
 import { openingOf } from '../../review/review'
 import { ReviewStage } from '../../review/ReviewStage'
 import { navigate, useRoute } from '../../router'
 import { useApp } from '../../state'
-import { Button, Chip, Icon } from '../../ui'
-import { isTyping } from '../../ui/keys'
+import { Button, Chip, Icon, type IconName } from '../../ui'
 import { CoachPanel } from './CoachPanel'
 import { ResultCard } from './ResultCard'
 import { Setup } from './Setup'
@@ -25,6 +27,7 @@ const MODE_NAMES = { coached: 'Coached', graded: 'Graded', unassisted: 'Unassist
 /** Play: a game against a bot, with as much coaching as you want. */
 export default function PlayPage() {
   const { coach, levels, connection, voiceAvailable, pending, startPending, cancelPending } = useApp()
+  const { evalBar } = usePrefs()
   const { parts, query } = useRoute()
   const { phase, plies, userColor, actions } = coach
   const from = parts[1] === 'from' && pending
@@ -40,52 +43,54 @@ export default function PlayPage() {
   const [instant, setInstant] = useState(false)
   useEffect(() => setInstant(false), [plies.length])
 
-  // Looking back at an earlier position (the number of moves played by then); null for the current one. It never
-  // changes the game.
+  // Looking back at an earlier position (the number of moves played by then); null for the current one. Looking never
+  // changes the game, and a new move or a take-back ends it, so nobody is left on an old position while the game goes on.
   const [viewPly, setViewPly] = useState<number | null>(null)
-  const viewing = viewPly !== null && viewPly >= 1 && viewPly < plies.length ? viewPly : null
-  const pliesBefore = useRef(plies.length)
-  useEffect(() => {
-    // A take-back or a new game ends the look back; the opponent's move doesn't.
-    if (plies.length < pliesBefore.current) setViewPly(null)
-    pliesBefore.current = plies.length
-  }, [plies.length])
+  const viewing = viewPly !== null && viewPly >= 0 && viewPly < plies.length ? viewPly : null
+  useEffect(() => setViewPly(null), [plies.length, coach.id])
   const stepTo = (ply: number | null) => {
     setInstant(true)
-    setViewPly(ply === null || ply >= plies.length ? null : Math.max(1, ply))
+    setViewPly(ply === null || ply >= plies.length ? null : Math.max(0, ply))
   }
 
-  // In a coached game you can play on from the position you're looking at: moving there takes back what came after.
+  // In a coached game you can play on from the position you're looking at: moving there takes back what came after. Once
+  // the game is over that takes the button, so that a slip of the hand can't undo it.
   const yourTurnThere = viewing !== null && viewing % 2 === (userColor === 'white' ? 0 : 1)
   const canPlayHere = coach.coached && viewing !== null && phase !== 'bot' && phase !== 'grading'
+  const canMoveHere = canPlayHere && yourTurnThere && !coach.outcome
   const playFromHere = (uci?: string) => {
     if (viewing === null) return
     actions.rewindTo(viewing)
     if (uci) actions.playMove(uci)
+    setInstant(false)
+    setViewPly(null)
   }
   const browse = useMemo((): BoardPreview | null => {
     if (viewing === null) return null
+    const fen = buildGame(plies.slice(0, viewing)).fen()
+    if (viewing === 0) return { fen, from: '', to: '', played: true, label: 'the starting position' }
     const ply = plies[viewing - 1]
     return {
-      fen: buildGame(plies.slice(0, viewing)).fen(),
+      fen,
       ...squaresOf(ply.uci),
       played: true,
       badge: coach.gradesHidden ? undefined : ply.grade?.classification,
-      label: `${moveLabel(viewing - 1, ply.san)} · an earlier position${canPlayHere && yourTurnThere ? '. Move to play on from here.' : ''}`,
+      label: moveLabel(viewing - 1, ply.san),
     }
-  }, [viewing, plies, coach.gradesHidden, canPlayHere, yourTurnThere])
+  }, [viewing, plies, coach.gradesHidden])
   const shown = settingUp ? null : (preview ?? browse)
   const shownGame = useMemo(() => (shown ? new Chess(shown.fen) : null), [shown])
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e) || settingUp || coach.reviewOpen) return
-      if (e.key === 'ArrowLeft') stepTo((viewing ?? plies.length) - 1)
-      else if (e.key === 'ArrowRight' && viewing !== null) stepTo(viewing + 1)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
+  useMoveKeys(
+    settingUp || from || coach.reviewOpen
+      ? null
+      : {
+          back: () => stepTo((viewing ?? plies.length) - 1),
+          forward: () => viewing !== null && stepTo(viewing + 1),
+          first: () => stepTo(0),
+          last: () => stepTo(null),
+        },
+  )
 
   // The server is back: carry on from the move that didn't get through.
   useEffect(() => {
@@ -118,7 +123,15 @@ export default function PlayPage() {
   }
 
   if (coach.reviewOpen && coach.review) {
-    return <ReviewStage review={coach.review} onClose={actions.closeReview} />
+    // What a copy of the game should say about it: who it was against, when, and how it ended.
+    const them = coach.level?.name ?? 'Opponent'
+    const white = coach.userColor === 'white'
+    const result = coach.outcome && { win: white ? '1-0' : '0-1', loss: white ? '0-1' : '1-0', draw: '1/2-1/2' }[coach.outcome.result]
+    const headers = {
+      White: white ? 'You' : them, Black: white ? them : 'You', Result: result || undefined,
+      Date: new Date().toLocaleDateString('en-CA').replace(/-/g, '.'),
+    }
+    return <ReviewStage review={coach.review} onClose={actions.closeReview} headers={headers} />
   }
 
   const last = plies.at(-1)
@@ -132,9 +145,9 @@ export default function PlayPage() {
       ? {
           game: shownGame,
           orientation: userColor,
-          interactive: shown === browse && canPlayHere && yourTurnThere,
+          interactive: shown === browse && canMoveHere,
           userColor: userChar,
-          lastMove: { from: shown.from, to: shown.to },
+          lastMove: shown.from ? { from: shown.from, to: shown.to } : null,
           badge: shown.badge ? { square: shown.to, classification: shown.badge } : null,
           arrows: shown.played ? [] : [{ startSquare: shown.from, endSquare: shown.to, color: MOVE_ARROW }],
           onMove: (uci) => playFromHere(uci),
@@ -153,15 +166,16 @@ export default function PlayPage() {
 
   const { level, outcome } = coach
   const opening = openingOf(plies)
-  const rematch = () => {
+  // With a position or an opening to practise, the student keeps the side it's for.
+  const canSwap = !coach.setPlies && !coach.practising
+  const rematch = (swap: boolean) => {
     if (!level) return
     if (coach.setPlies) {
       const start = plies.slice(0, coach.setPlies).map((p) => p.uci)
       actions.playOnFrom(start, userColor, level, coach.assistance, `The same position again, against ${level.name}.`)
       if (coach.startedFrom) actions.setStartedFrom(coach.startedFrom)
     } else {
-      // With an opening to practise, the student keeps the side it's for.
-      actions.newGame(coach.practising ? userColor : other(userColor), level, coach.assistance, coach.timeControl, coach.practising)
+      actions.newGame(swap ? other(userColor) : userColor, level, coach.assistance, coach.timing ?? coach.timeControl, coach.practising)
     }
   }
   return (
@@ -176,10 +190,23 @@ export default function PlayPage() {
       actions={<Button size="small" icon="plus" to="/play/new">New game</Button>}
       board={{ ...board, animate: !instant }}
       // Nothing during an unassisted game: it would give away whether there's something to find.
-      evaluation={coach.gradesHidden ? undefined : evaluation}
+      evaluation={coach.gradesHidden || !evalBar ? undefined : evaluation}
       clock={coach.clock}
       names={(side) => (side === userColor ? 'You' : (level?.name ?? 'Opponent'))}
       toMove={phase === 'over' ? null : coach.game.turn() === 'w' ? 'white' : 'black'}
+      under={
+        <div className="play-under">
+          <StepButtons at={viewing ?? plies.length} of={plies.length} onStep={stepTo} label="Step through the game" />
+          {viewing !== null && browse && (
+            <div className="play-back">
+              <span role="status">
+                Looking back at {browse.label}.{canMoveHere && ' Moving a piece here takes back what came after.'}
+              </span>
+              <Button size="small" icon="last" onClick={() => stepTo(null)}>Back to the game</Button>
+            </div>
+          )}
+        </div>
+      }
     >
       {outcome ? (
         <ResultCard
@@ -193,7 +220,8 @@ export default function PlayPage() {
           recorded={coach.recorded}
           canReview={coach.canReview}
           onReview={actions.openReview}
-          onRematch={rematch}
+          onRematch={() => rematch(false)}
+          onSwap={canSwap ? () => rematch(true) : undefined}
           onRecordAgain={actions.recordAgain}
         />
       ) : (
@@ -228,11 +256,7 @@ export default function PlayPage() {
         current={(viewing ?? plies.length) - 1}
         onSelect={(index) => stepTo(index + 1)}
       />
-      <div className="move-nav" aria-label="Step through the game">
-        <button onClick={() => stepTo(1)} disabled={plies.length < 2 || viewing === 1} title="First move"><Icon name="first" /></button>
-        <button onClick={() => stepTo((viewing ?? plies.length) - 1)} disabled={(viewing ?? plies.length) <= 1} title="Previous move (←)"><Icon name="left" /></button>
-        <button onClick={() => viewing !== null && stepTo(viewing + 1)} disabled={viewing === null} title="Next move (→)"><Icon name="right" /></button>
-        <button onClick={() => stepTo(null)} disabled={viewing === null} title="Back to the game"><Icon name="last" /></button>
+      <div className="move-nav" role="group" aria-label="The game">
         {voiceAvailable && coach.coached && (
           <button
             onClick={() => actions.setVoice(!coach.voice)} aria-pressed={coach.voice}
@@ -241,7 +265,18 @@ export default function PlayPage() {
             <Icon name={coach.voice ? 'sound' : 'mute'} /> Voice
           </button>
         )}
-        {!outcome && !canPlayHere && <Resign key={coach.id} onResign={actions.resign} />}
+        {!outcome && coach.coached && (
+          <button onClick={actions.takeBack} disabled={!coach.canTakeBack} title="Take back your last move">
+            <Icon name="back" /> Take back
+          </button>
+        )}
+        {!outcome && (
+          <AskTwice
+            key={`draw ${coach.id}`} label="Draw" sure="Offer a draw?" onSure={actions.offerDraw} disabled={!coach.canOfferDraw}
+            title={coach.canOfferDraw ? 'Offer a draw' : 'You can offer a draw on your move, but not again straight after one is turned down'}
+          />
+        )}
+        {!outcome && <AskTwice key={`resign ${coach.id}`} icon="flag" label="Resign" sure="Really resign?" onSure={actions.resign} title="Give up this game" />}
       </div>
       {canPlayHere && (
         <Button variant={outcome ? 'plain' : 'primary'} onClick={() => playFromHere()} title="Take back everything after this position and play on">
@@ -252,8 +287,15 @@ export default function PlayPage() {
   )
 }
 
-/** Giving up the game, asked twice: there's no taking it back. */
-function Resign({ onResign }: { onResign: () => void }) {
+/** Something that can end the game, asked twice: there's no taking it back. */
+function AskTwice({ icon, label, sure, title, disabled = false, onSure }: {
+  icon?: IconName
+  label: string
+  sure: string
+  title: string
+  disabled?: boolean
+  onSure: () => void
+}) {
   const [asking, setAsking] = useState(false)
   useEffect(() => {
     if (!asking) return
@@ -261,8 +303,14 @@ function Resign({ onResign }: { onResign: () => void }) {
     return () => clearTimeout(timer)
   }, [asking])
   return (
-    <button className={asking ? 'play-resign' : ''} onClick={() => (asking ? onResign() : setAsking(true))} title="Give up this game">
-      <Icon name="flag" /> {asking ? 'Really resign?' : 'Resign'}
+    <button
+      className={asking && !disabled ? 'play-sure' : ''} title={title} disabled={disabled}
+      onClick={() => {
+        setAsking(!asking)
+        if (asking) onSure()
+      }}
+    >
+      {icon && <Icon name={icon} />} {asking && !disabled ? sure : label}
     </button>
   )
 }

@@ -61,6 +61,7 @@ class DrillResultIn(BaseModel):
     start: str = Field(max_length=8)
     passed: bool  # reached the goal, within the budget
     clean: bool = False  # at the first try: no slips, take-backs or hints
+    moves: int | None = Field(None, ge=1, le=300)  # how many the student took
     seconds: float | None = Field(None, ge=0, le=86400)
 
 
@@ -88,7 +89,7 @@ def _progress(store: EndgameStore, result: Result) -> dict:
         "attempts": result.attempts, "wins": result.wins, "clean": result.clean, "streak": result.streak,
         "due": result.due or None, "last_seen": result.last_seen or None,
         "is_due": bool(result.due) and result.due <= iso(store.clock()),
-        "mastered": result.streak >= MASTERED_STREAK,
+        "mastered": result.streak >= MASTERED_STREAK, "best_moves": result.best_moves,
     }
 
 
@@ -167,7 +168,8 @@ async def _reply(engines: EngineService, drill: Drill, board: chess.Board) -> ch
 @router.post("/drills/{drill_id}/move")
 async def drill_move(drill_id: str, body: DrillMoveIn, request: Request) -> dict:
     """The student's move: how the drill stands after it and, unless that ends it, the opponent's reply and how it
-    stands after that. `verdict` is always the latest."""
+    stands after that. `verdict` is always the latest. `mate_in` comes with the first move: the mate the engine saw
+    from the starting position, or null if it saw none."""
     d = _drill(drill_id)
     board = replay(body.moves, _start(d, body.start).fen)
     if board.turn != d.color:
@@ -185,7 +187,8 @@ async def drill_move(drill_id: str, body: DrillMoveIn, request: Request) -> dict
         board.push(answer)
         latest = judge(d, board, await _analysed(engines, board))
         verdict = latest if latest.status != "on_track" else verdict
-    return {"san": san, "reply": reply, "verdict": verdict}
+    mate = before.score.mate() if not body.moves else None
+    return {"san": san, "reply": reply, "verdict": verdict, "mate_in": mate if mate and mate > 0 else None}
 
 
 @router.post("/drills/{drill_id}/hint")
@@ -204,12 +207,16 @@ def _hint(board: chess.Board, move: chess.Move) -> dict:
 
 @router.post("/drills/{drill_id}/result")
 async def drill_result(drill_id: str, body: DrillResultIn, request: Request) -> dict:
-    """Record a finished run (once), which sets when the drill comes back. Also what to do next."""
+    """Record a finished run (once), which sets when the drill comes back. Also what to do next, and whether
+    it's the student's quickest win in this drill."""
     d = _drill(drill_id)
     store = _store(request)
-    result = store.record("endgame", d.id, body.passed, body.clean, _start(d, body.start).id)
+    before = store.get("endgame", d.id).best_moves
+    # Holding a draw always takes the same number of moves, so there's nothing to beat.
+    moves = body.moves if d.goal == "win" else None
+    result = store.record("endgame", d.id, body.passed, body.clean, _start(d, body.start).id, moves)
     activity(request).add("endgame", ok=body.passed, seconds=body.seconds, drill=d.id, group=d.group)
-    return {"progress": _progress(store, result), **_overview(store, "endgame")}
+    return {"progress": _progress(store, result), "quickest": result.best_moves != before, **_overview(store, "endgame")}
 
 
 # --- Checkmate patterns ------------------------------------------------------------------------------------------

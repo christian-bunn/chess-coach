@@ -101,18 +101,40 @@
   gap: 5px;
   flex: none;
 }
-.lessons-line span {
+/* Each piece is a button: taller than it looks, so it's easy to hit. */
+.lessons-line button {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 21px;
+  margin: -8px 0;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.lessons-line button:hover:not(:disabled) {
+  background: none;
+}
+.lessons-line button:disabled {
+  opacity: 1;
+}
+.lessons-line button::before {
+  content: '';
   flex: 1;
   height: 5px;
   border-radius: 99px;
   background: var(--raised);
   transition: background 0.3s;
 }
-.lessons-line .now {
+.lessons-line .now::before {
   background: var(--line);
 }
-.lessons-line .done {
+.lessons-line .done::before {
   background: var(--accent);
+}
+.lessons-line .done.now::before,
+.lessons-line button:hover:not(:disabled)::before {
+  height: 9px;
 }
 .lessons-step {
   display: flex;
@@ -333,6 +355,34 @@
 .lessons-pair button {
   padding: 1.1em 0.5em;
   font-size: 1.15rem;
+}
+/* A square's name: a row for its letter and a row for its number. */
+.lessons-names {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lessons-names > div {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+}
+.lessons-names button {
+  min-width: 0;
+  padding: 0.6em 0;
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+.lessons-names button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.lessons-names button:disabled {
+  opacity: 1;
+}
+.lessons-history {
+  align-self: stretch;
+  text-align: left;
 }
 .lessons-clock {
   display: flex;

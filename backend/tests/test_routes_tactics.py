@@ -44,7 +44,8 @@ def answer(client, puzzle, solved=True, mode="rated", **more):
 def test_overview_to_begin_with(client):
     found = client.get("/api/tactics").json()
     assert found["rated"] is False and found["history"] == [] and found["weak"] == [] and found["missed"] == 0
-    assert found["runs"] == {"survival": {"best": None, "played": 0}, "sprint": {"best": None, "played": 0}}
+    none = {"best": None, "played": 0, "recent": []}
+    assert found["runs"] == {"survival": none, "sprint": none}
     assert {t["tag"] for g in found["groups"] for t in g["themes"]} == set(THEMES)
 
 
@@ -141,7 +142,9 @@ def test_a_run(client):
     assert again == {"best": 14, "record": False, "recent": [14, 9]}
     records = client.app.state.activity.records(["run"])
     assert [r["detail"] for r in records] == [{"mode": "survival", "score": 14}, {"mode": "survival", "score": 9}]
-    assert client.get("/api/tactics").json()["runs"]["survival"] == {"best": 14, "played": 2}
+    runs = client.get("/api/tactics").json()["runs"]["survival"]
+    assert (runs["best"], runs["played"]) == (14, 2)
+    assert [(r["score"], r["seconds"]) for r in runs["recent"]] == [(14, 200), (9, None)] and runs["recent"][0]["at"]
     assert client.post("/api/tactics/runs/marathon/start").status_code == 422
 
 
@@ -150,6 +153,59 @@ def test_going_over_missed_ones(client):
     found = client.get("/api/tactics/puzzles", params={"id": [*ids, "nope"]}).json()
     assert [p["id"] for p in found] == ids
     assert client.get("/api/tactics/missed").json() == []
+
+
+def test_a_reopened_puzzle_says_whether_it_was_missed(client):
+    solved, missed, new = [p.id for p in load_puzzles().all[200:203]]
+    answer(client, {"id": solved})
+    answer(client, {"id": missed}, solved=False)
+    found = client.get("/api/tactics/puzzles", params={"id": [solved, missed, new]}).json()
+    assert [(p["seen"], p["again"]) for p in found] == [(True, False), (True, True), (False, False)]
+    # Solved often enough to be off the list, it was still missed once.
+    client.app.state.tactics.data["again"].clear()
+    assert client.get("/api/tactics/puzzles", params={"id": [missed]}).json()[0]["again"]
+
+
+def test_history(client):
+    assert client.get("/api/tactics/history").json() == {"total": 0, "entries": []}
+    ids = [p.id for p in load_puzzles().all[300:303]]
+    answer(client, {"id": ids[0]})
+    answer(client, {"id": ids[1]}, solved=False, mode="survival")
+    answer(client, {"id": ids[2]}, hinted=True)
+    answer(client, {"id": ids[1]}, mode="theme")
+    client.app.state.activity.add("tactic", ok=True, puzzle="gone")  # not in the set any more
+    found = client.get("/api/tactics/history").json()
+    assert found["total"] == 4
+    assert [(e["puzzle"]["id"], e["ok"], e["mode"], e["again"]) for e in found["entries"]] == [
+        (ids[1], True, "theme", True), (ids[2], False, "rated", False),
+        (ids[1], False, "survival", False), (ids[0], True, "rated", False),
+    ]
+    assert found["entries"][0]["puzzle"]["moves"] and found["entries"][0]["seconds"] == 12.3
+
+    def listed(**params):
+        return [e["puzzle"]["id"] for e in client.get("/api/tactics/history", params=params).json()["entries"]]
+
+    assert listed(only="missed") == [ids[2], ids[1]] and listed(only="solved") == [ids[1], ids[0]]
+    assert listed(limit=2, offset=1) == [ids[2], ids[1]]
+    assert client.get("/api/tactics/history", params={"only": "lucky"}).status_code == 422
+
+
+def test_puzzle_of_the_day(client):
+    found = client.get("/api/tactics/daily").json()
+    assert set(found) == {"puzzle", "done"} and found["done"] is False
+    assert set(found["puzzle"]) == set(client.get("/api/tactics/next").json())
+    answer(client, found["puzzle"], mode="theme")
+    later = client.get("/api/tactics/daily").json()
+    assert later["done"] is True and later["puzzle"]["id"] == found["puzzle"]["id"]
+
+
+def test_choosing_how_hard(client):
+    normal = client.get("/api/tactics/next").json()
+    harder = client.get("/api/tactics/next", params={"level": "harder"}).json()
+    assert harder["rating"] > normal["rating"] and client.get("/api/tactics/next").json()["id"] == normal["id"]
+    got = answer(client, harder, level="harder")
+    assert client.get("/api/tactics/next", params={"level": "harder"}).json()["id"] == got["next"]["id"]
+    assert client.get("/api/tactics/next", params={"level": "silly"}).status_code == 422
 
 
 def test_what_home_and_progress_read(client):

@@ -101,6 +101,38 @@ separate agents review it for bugs, fix what they find.
 - Chess variants.
 - AI-written commentary on your moves. It was tried before and was less reliable than the engine.
 
+## The review against Lichess and Chess.com (27 December 2026)
+
+Every page was gone through for what someone who trains daily on those sites would miss, and the gaps closed:
+
+- **Every board:** Left/Right step through the moves everywhere, including while solving a puzzle, drilling a
+  course line, playing a game, practising an opening or an endgame; Up/Down go to the first and last position;
+  F flips; the right mouse button draws arrows and circles; `?` lists the keys. Step buttons under the board do
+  the same by touch.
+- **Puzzles:** retry, analyse, copy the position, history, puzzle of the day, a difficulty choice, keys for hint
+  and solution, results kept for Survival and Sprint. **Your mistakes:** an address each, hints, the game it
+  came from, and three bugs (a good move counted as a miss, playing on after mate, any move starting a game).
+- **Play:** take back, draw offers, any time control, rematch with the same colours, clocks kept with the game,
+  and five bugs that lost a game, a result or the student's place.
+- **Review and games:** the comment and the engine's line for the move you're on, next/previous mistake,
+  autoplay, play from here, PGN out, more filters and a sort, "get my new games".
+- **Learn:** stepping back in courses, lessons, endgames and mate patterns; missed lines once more; chapter
+  practice; reset; a naming drill with keyboard entry; one "Continue" on the Learn page.
+- **Analysis and explorer:** walkable engine lines, depth, threat, book moves, PGN in and out, saved boards, a
+  second line that's kept; the explorer in the address, your own games in it, practice from any line.
+- **The app:** a page that fails no longer takes the menu with it; Back returns to where a page was scrolled;
+  each page names itself in the tab; daily zip backups of `progress/`.
+
+977 backend tests pass (one skipped, the voice model). Typecheck and production build pass. Each area was tried
+in the browser on a copy of the real progress folder, at desktop and phone width.
+
+Known and left:
+
+- A bot can't be played from a set-up (FEN) position, only from one reached by moves.
+- No premoves. No piece sets beyond the one. The analysis board holds one side line, not a tree.
+- The puzzle history can't tell a solve with a hint from a miss (the log doesn't record hints).
+- Flipping the board isn't remembered from page to page.
+
 ## Where it stands (26 December 2026)
 
 All of it is built, on the `full-app` branch. Checked at the end:
@@ -118,5 +150,5 @@ Small things known and left:
 - "Solved today" on the Tactics page counts second tries at a puzzle as well as first ones.
 - The skill settings of seven of the thirteen bots were set between measured neighbours and not measured
   themselves, so their ratings are the least certain.
-- Board-vision drills that ask for squares need a mouse or a finger; there's no keyboard way to answer them.
+- Board-vision drills where you tap squares need a mouse or a finger ("Name the square" takes the keyboard).
 - A few routes the page no longer calls are still in the API.

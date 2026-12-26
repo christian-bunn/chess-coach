@@ -334,6 +334,9 @@ class TestWeaknesses:
         assert forks["example"] == {"game": "game009", "ply": 9, "move": "5.d3", "opponent": "Rival",
                                     "played_at": report(9)["played_at"], "text": "missed_tactic in game 9"}
         assert hanging["id"] == "hanging" and hanging["cost"] == 10
+        # Every one of them can be opened, the newest first.
+        assert len(forks["examples"]) == 8 and forks["example"] in forks["examples"]
+        assert [e["game"] for e in forks["examples"][:3]] == ["game010", "game009", "game007"]
 
     def test_two_weaknesses_show_two_examples(self):
         games = [report(n, [HANG]) for n in range(12)]
@@ -419,10 +422,15 @@ class TestResults:
         assert not noisy["clear"] and "about the same" in noisy["text"]
         assert over([60] * 12)["text"] == "It takes about 20 games to see a trend. You have 12."
 
+    def test_coached_games_are_counted_apart(self):
+        said = overview([report(n, [HANG], helped=n < 3) for n in range(4)])
+        assert said["coached"] == 3 and said["results"]["white"]["games"] == 1 and said["weaknesses"][0]["times"] == 4
+
     def test_overview_is_ready_to_send(self):
         for games in ([], [report(1, [HANG])], [report(n, [HANG, FORK]) for n in range(30)]):
             sent = json.loads(json.dumps(overview(games)))
-            assert set(sent) == {"games", "enough", "note", "quiet", "weaknesses", "results", "openings", "phases", "trend"}
+            assert set(sent) == {"games", "enough", "note", "quiet", "weaknesses", "results", "openings", "phases", "trend",
+                                 "coached"}
 
 
 def test_every_topic_has_somewhere_to_practise():

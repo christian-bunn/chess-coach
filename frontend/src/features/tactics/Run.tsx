@@ -2,9 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import type { BoardProps } from '../../board/Board'
 import { BoardStage } from '../../board/BoardStage'
+import { StepButtons } from '../../board/StepButtons'
+import { useMoveKeys } from '../../board/useMoveKeys'
 import { Button, Callout, Failed, Icon, Loading, Page } from '../../ui'
-import { tactics, type RunMode, type TacticsPuzzle } from './api'
-import { MissedPuzzles, again } from './MissedPuzzles'
+import { tactics, type PastRun, type RunMode, type TacticsPuzzle } from './api'
+import { PuzzleCard, again } from './MissedPuzzles'
+import { LookingBack } from './PuzzlePanel'
+import { RatingPath } from './RatingPath'
+import { puzzleSteps } from './Trainer'
 import { useKeys } from './useKeys'
 import { usePuzzle } from './usePuzzle'
 
@@ -20,7 +25,7 @@ const ABOUT = {
   survival: {
     name: 'Survival', icon: 'heart',
     what: 'The puzzles start easy and keep getting harder. Three misses and it’s over.',
-    how: ['No clock, so take your time.', 'A wrong move is a miss, and you’re shown the right one.', 'It climbs the same way every time, so your best score is a fair measure of how far you’ve come.'],
+    how: ['No clock, so take your time.', 'A wrong move is a miss, and you’re shown the right one.', 'You can skip one puzzle a run.', 'It climbs the same way every time, so your best score is a fair measure of how far you’ve come.'],
   },
   sprint: {
     name: 'Sprint', icon: 'bolt',
@@ -39,18 +44,29 @@ interface Going {
    * started says nothing. */
   spent?: number
   best: number | null
+  /** The one skip of a Survival has been used. */
+  skipped?: boolean
 }
 
+interface Saved { best: number | null; record: boolean; recent: number[] }
+
+/** A finished run. It's kept in this tab too, for coming back to after a look at one of its puzzles. */
 interface Over {
+  /** When it started, which says which run it is. */
+  id: number
   score: number
   seconds: number
+  /** The ones that were answered. */
   puzzles: TacticsPuzzle[]
   results: boolean[]
+  /** On its way to the server or there already, so it isn't recorded twice. */
+  sent?: boolean
+  saved?: Saved
 }
 
 export function Run({ mode }: { mode: RunMode }) {
   const [going, setGoing] = useState<Going | null>(() => recall(mode))
-  const [over, setOver] = useState<Over | null>(null)
+  const [over, setOver] = useState<Over | null>(() => recallOver(mode))
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => remember(mode, going), [mode, going])
@@ -63,6 +79,7 @@ export function Run({ mode }: { mode: RunMode }) {
       ({ puzzles, best }) => {
         setStarting(false)
         setOver(null)
+        rememberOver(mode, null)
         setGoing({ puzzles, best, results: [], started: Date.now(), spent: 0 })
       },
       (e: Error) => {
@@ -73,11 +90,15 @@ export function Run({ mode }: { mode: RunMode }) {
   }
   const finish = (run: Going) => {
     const ms = mode === 'sprint' ? Math.min(Date.now() - run.started, SPRINT_MS) : (run.spent ?? 0)
+    const done: Over = {
+      id: run.started, score: run.results.filter(Boolean).length,
+      seconds: Math.min(LONGEST, Math.max(0, Math.round(ms / 1000))),
+      puzzles: run.puzzles.slice(0, run.results.length), results: run.results,
+    }
     setGoing(null)
-    setOver({
-      score: run.results.filter(Boolean).length, seconds: Math.min(LONGEST, Math.max(0, Math.round(ms / 1000))),
-      puzzles: run.puzzles, results: run.results,
-    })
+    setOver(done)
+    rememberOver(mode, done)
+    markPage(done.id)
   }
 
   if (going) {
@@ -85,6 +106,8 @@ export function Run({ mode }: { mode: RunMode }) {
       <Running
         key={going.started} mode={mode} going={going} onFinish={finish}
         onResult={(solved, spent) => setGoing((run) => run && { ...run, spent, results: [...run.results, solved] })}
+        // Without it in the list, the next one takes its place.
+        onSkip={() => setGoing((run) => run && { ...run, skipped: true, puzzles: run.puzzles.filter((_, i) => i !== run.results.length) })}
       />
     )
   }
@@ -94,10 +117,12 @@ export function Run({ mode }: { mode: RunMode }) {
 
 function Ready({ mode, onStart, starting, error }: { mode: RunMode; onStart: () => void; starting: boolean; error: string | null }) {
   const about = ABOUT[mode]
-  const [best, setBest] = useState<number | null>(null)
+  const [past, setPast] = useState<{ best: number | null; recent: PastRun[] } | null>(null)
   useEffect(() => {
-    tactics.overview().then((o) => setBest(o.runs[mode].best), () => {})
+    tactics.overview().then((o) => setPast(o.runs[mode]), () => {})
   }, [mode])
+  const best = past?.best ?? null
+  const scores = useMemo(() => past?.recent.map(({ at, score }) => ({ at, rating: score })) ?? [], [past])
   useKeys(!starting, onStart)
   const board = useMemo((): BoardProps => ({
     game: new Chess(), orientation: 'white', interactive: false, userColor: 'w', lastMove: null, badge: null, arrows: [], onMove: () => {},
@@ -114,15 +139,22 @@ function Ready({ mode, onStart, starting, error }: { mode: RunMode; onStart: () 
           </Button>
         </div>
         {error && <Failed error={error} onRetry={onStart} />}
+        {scores.length > 1 && (
+          <div>
+            <h3>Your last {scores.length} runs</h3>
+            <RatingPath history={scores} span={6} label="Your scores lately" />
+          </div>
+        )}
       </div>
     </BoardStage>
   )
 }
 
-function Running({ mode, going, onResult, onFinish }: {
+function Running({ mode, going, onResult, onSkip, onFinish }: {
   mode: RunMode
   going: Going
   onResult: (solved: boolean, spent: number) => void
+  onSkip: () => void
   onFinish: (run: Going) => void
 }) {
   // The puzzle on the board. A solved one stays for a moment after its result is in.
@@ -177,10 +209,23 @@ function Running({ mode, going, onResult, onFinish }: {
 
   const about = ABOUT[mode]
   const missed = solver.status === 'showing'
+  const [stopping, setStopping] = useState(false)
+  useKeys(missed, solver.skip)
+  useMoveKeys(puzzleSteps(solver))
   return (
     <BoardStage
       title={about.name} back={BACK} board={solver.board} taken={false}
-      actions={<Button size="small" variant="quiet" icon="flag" onClick={finish}>Stop here</Button>}
+      // In a Sprint the keys are enough: there's no time to reach for buttons.
+      under={mode === 'survival' && <StepButtons at={solver.at} of={solver.reach} onStep={solver.step} />}
+      actions={stopping ? (
+        <span className="tactics-stop" role="group" aria-label="End this run?">
+          <span>End this run?</span>
+          <Button size="small" variant="danger" onClick={finish}>End it</Button>
+          <Button size="small" onClick={() => setStopping(false)}>Keep going</Button>
+        </span>
+      ) : (
+        <Button size="small" variant="quiet" icon="flag" onClick={() => setStopping(true)}>Stop here</Button>
+      )}
     >
       <div className="tactics-panel tactics-hud">
         <div className="tactics-run">
@@ -193,10 +238,16 @@ function Running({ mode, going, onResult, onFinish }: {
           <span className={`tactics-side ${puzzle.side}`} aria-hidden />
           <div>
             <strong>{missed ? 'It was this one' : `${puzzle.side === 'white' ? 'White' : 'Black'} to play`}</strong>
-            <span className="muted">Puzzle rating {puzzle.rating}{solver.answer > 0 && !missed && `, move ${solver.answer + 1}`}</span>
+            <span className="muted">{missed ? `Puzzle rating ${puzzle.rating}` : `Puzzle ${at + 1}${solver.answer > 0 ? `, move ${solver.answer + 1}` : ''}`}</span>
           </div>
         </div>
+        {solver.lookingBack && <LookingBack solver={solver} />}
         {(solver.verdict?.result === 'close' || solver.verdict?.result === 'unchecked') && solver.status !== 'checking' && <Callout tone="info">{solver.verdict.text}</Callout>}
+        {mode === 'survival' && !going.skipped && at < going.puzzles.length - 1 && (
+          <div className="tactics-buttons">
+            <Button size="small" icon="forward" title="You can skip one puzzle a run" onClick={onSkip} disabled={solver.status !== 'solving'}>Skip this one</Button>
+          </div>
+        )}
         <div className="tactics-dots" role="img" aria-label={`${score} solved, ${misses} missed`}>
           {going.results.slice(-40).map((solved, i) => <i key={i} className={solved ? 'good' : 'bad'} />)}
         </div>
@@ -247,24 +298,33 @@ function Results({ mode, over, onAgain, starting, error }: {
   starting: boolean
   error: string | null
 }) {
-  const [saved, setSaved] = useState<{ best: number | null; record: boolean; recent: number[] } | null>(null)
+  const [saved, setSaved] = useState<Saved | null>(over.saved ?? null)
   const [failed, setFailed] = useState<string | null>(null)
-  const sent = useRef(false)
+  const sent = useRef(over.sent ?? false)
   const save = () => {
     if (sent.current) return
     sent.current = true
     setFailed(null)
-    tactics.finishRun(mode, over.score, over.seconds).then(setSaved, (e: Error) => {
-      sent.current = false
-      setFailed(e.message)
-    })
+    // Noted as it goes, not when it's back: the student may have left the page by then.
+    noteOver(mode, over.id, { sent: true })
+    tactics.finishRun(mode, over.score, over.seconds).then(
+      (saved) => {
+        noteOver(mode, over.id, { saved })
+        setSaved(saved)
+      },
+      (e: Error) => {
+        sent.current = false
+        noteOver(mode, over.id, { sent: false })
+        setFailed(e.message)
+      },
+    )
   }
   useEffect(save, [])
   useKeys(!starting, onAgain, { scrolls: true })
 
-  const answered = over.puzzles.slice(0, over.results.length)
-  const missed = answered.filter((_, i) => !over.results[i])
-  const solved = answered.filter((_, i) => over.results[i])
+  const missed = over.puzzles.filter((_, i) => !over.results[i])
+  const solved = over.puzzles.filter((_, i) => over.results[i])
+  const streak = longestStreak(over.results)
   const hardest = Math.max(0, ...solved.map((p) => p.rating))
   const minutes = Math.floor(over.seconds / 60)
   return (
@@ -277,6 +337,12 @@ function Results({ mode, over, onAgain, starting, error }: {
           {mode === 'survival' && over.score > 0 && <>It took {minutes ? `${minutes} min ${over.seconds % 60} s` : `${over.seconds} seconds`}. </>}
           {saved && !saved.record && saved.best !== null && (over.score === saved.best ? 'That equals your best.' : `Your best is ${saved.best}.`)}
         </p>
+        {over.results.length > 0 && (
+          <p className="muted">
+            {Math.round((over.score / over.results.length) * 100)}% right, {over.score} of {over.results.length}.
+            {streak > 1 && <> Your longest streak was {streak} in a row.</>}
+          </p>
+        )}
         {saved && saved.recent.length > 1 && <p className="muted">Lately: {saved.recent.join(', ')}</p>}
         <div className="tactics-buttons">
           <Button variant="primary" size="large" icon="refresh" onClick={onAgain} disabled={starting}>{starting ? 'Getting the puzzles…' : 'Go again'}</Button>
@@ -285,13 +351,15 @@ function Results({ mode, over, onAgain, starting, error }: {
         {failed && <Failed error={`Your score isn’t saved yet. ${failed}`} onRetry={save} />}
         {error && <Failed error={error} onRetry={onAgain} />}
       </div>
-      {missed.length > 0 && (
+      {over.puzzles.length > 0 && (
         <>
-          <h2>The ones that got away</h2>
-          <MissedPuzzles puzzles={missed} />
+          <h2>The puzzles in this run</h2>
+          <div className="tactics-missed">
+            {over.puzzles.map((p, i) => <PuzzleCard key={p.id} puzzle={p} ok={over.results[i]} />)}
+          </div>
         </>
       )}
-      {!saved && !failed && <Loading what="Saving your score…" />}
+      {!saved && !failed && !over.sent && <Loading what="Saving your score…" />}
     </Page>
   )
 }
@@ -313,4 +381,51 @@ function remember(mode: RunMode, going: Going | null) {
   } catch {
     // It only means a reload starts over.
   }
+}
+
+function longestStreak(results: boolean[]): number {
+  let longest = 0
+  let now = 0
+  for (const solved of results) {
+    now = solved ? now + 1 : 0
+    longest = Math.max(longest, now)
+  }
+  return longest
+}
+
+// The results of a run belong to the page they were first shown on. The browser's Back returns to that page and finds
+// them; a link to Survival is a new page, and starts afresh.
+
+const overStorage = (mode: RunMode) => `${storage(mode)}.over`
+
+function markPage(id: number) {
+  window.history.replaceState({ ...(window.history.state as object | null), run: id }, '')
+}
+
+function readOver(mode: RunMode): Over | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(overStorage(mode)) ?? 'null') as Over | null
+  } catch {
+    return null
+  }
+}
+
+function recallOver(mode: RunMode): Over | null {
+  const over = readOver(mode)
+  return over && (window.history.state as { run?: number } | null)?.run === over.id ? over : null
+}
+
+function rememberOver(mode: RunMode, over: Over | null) {
+  try {
+    if (over) sessionStorage.setItem(overStorage(mode), JSON.stringify(over))
+    else sessionStorage.removeItem(overStorage(mode))
+  } catch {
+    // It only means Back finds the start of a new run.
+  }
+}
+
+/** Add what's become of a run, if it's still the one that's kept. */
+function noteOver(mode: RunMode, id: number, change: Partial<Over>) {
+  const over = readOver(mode)
+  if (over?.id === id) rememberOver(mode, { ...over, ...change })
 }

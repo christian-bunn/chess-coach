@@ -147,3 +147,13 @@ async def forget_line(cid: str, lid: str, request: Request) -> dict:
     if not progress.forget(lid):
         raise HTTPException(404, "That line is new already")
     return {"summary": progress.summary(c)}
+
+
+@router.delete("/api/courses/{cid}/progress")
+async def forget_course(cid: str, request: Request) -> dict:
+    """Put a whole course back to new. What was learned is set aside in the progress folder, not deleted."""
+    c = _course(cid)
+    progress = _progress(request.app.state, c)
+    if not progress.reset():
+        raise HTTPException(404, "That course is new already")
+    return {"summary": progress.summary(c)}

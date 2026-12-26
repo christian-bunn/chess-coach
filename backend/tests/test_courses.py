@@ -192,9 +192,37 @@ def test_line_schedule(tmp_path):
 def test_summary_counts_only_the_course_lines(tmp_path):
     c = parse(write(tmp_path, SMALL))
     progress = CourseProgress.load(tmp_path / "c.json")
-    progress.learn(c.lines[0].id)
+    assert progress.summary(c)["next_due"] is None
+    due = progress.learn(c.lines[0].id).due
     progress.learn("a-line-no-longer-in-the-course")
-    assert progress.summary(c) == {"total": 4, "learned": 1, "new": 3, "due": 1, "mastered": 0}
+    assert progress.summary(c) == {"total": 4, "learned": 1, "new": 3, "due": 1, "mastered": 0, "next_due": due}
+
+
+def test_the_next_review_is_the_soonest(tmp_path):
+    now = [datetime(2026, 12, 1, 9, tzinfo=UTC)]
+    c = parse(write(tmp_path, SMALL))
+    progress = CourseProgress.load(tmp_path / "c.json", clock=lambda: now[0])
+    for line in c.lines[:2]:
+        progress.learn(line.id)
+        progress.review(line.id, 0)
+    now[0] += timedelta(days=1)
+    progress.review(c.lines[0].id, 0)  # back in 3 days, while the other is waiting
+    assert progress.summary(c)["next_due"] == progress.lines[c.lines[1].id].due
+    progress.review(c.lines[1].id, 1)
+    assert progress.summary(c)["due"] == 0 and progress.summary(c)["next_due"].startswith("2026-12-03")
+
+
+def test_a_course_put_back_to_new_is_set_aside(tmp_path):
+    path = tmp_path / "c.json"
+    progress = CourseProgress.load(path)
+    assert not progress.reset()
+    progress.learn("x")
+    before = path.read_text()
+    assert progress.reset() and not progress.lines and not CourseProgress.load(path).lines
+    [kept] = tmp_path.glob("c.json.reset-*")
+    assert kept.read_text() == before
+    progress.learn("y")  # and it carries on from there
+    assert list(CourseProgress.load(path).lines) == ["y"]
 
 
 def test_what_to_do_next(tmp_path):

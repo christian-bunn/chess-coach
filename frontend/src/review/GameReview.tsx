@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Classification, MoveGrade } from '../api'
-import { moveLabel, type ReviewSnapshot } from '../board/game'
+import { gameFrom, moveLabel, type ReviewSnapshot } from '../board/game'
 import { GRADE_META } from '../board/grades'
 import type { MoveRef } from '../board/moveRefs'
 import { MoveRefText } from '../board/MoveRefText'
+import { useApp } from '../state'
 import { Button } from '../ui'
 import { ChanceGraph } from './ChanceGraph'
-import { Moves, StepButtons } from './Moves'
+import { Export, type ExportProps } from './Export'
+import { Moves } from './Moves'
 import type { GameReport } from './report'
 import {
-  REVIEW_GRADES, costliest, countGrades, hadBetter, keyMoments, notBest, sideGrades, withoutAnswer, withoutGrade,
+  REVIEW_GRADES, costliest, countGrades, hadBetter, keyMoments, notBest, numberedLine, sideGrades, withoutAnswer, withoutGrade,
 } from './review'
 import { Story } from './Story'
 import type { Practice } from './useReviewPractice'
@@ -21,8 +23,13 @@ interface GameReviewProps {
   onRetryReport: () => void
   /** The move on the board (1 = White's first), 0 for the start. */
   at: number
+  /** How many of the game's moves are on the board: one fewer when that move is compared with a better one. */
+  here: number
+  /** The buttons that step through the game. */
+  steps: ReactNode
   /** The board shows the engine's better move beside it. */
   withBest: boolean
+  onBest: (on: boolean) => void
   onSelect: (ply: number, withBest?: boolean) => void
   /** The same, bringing the board into view if it's been scrolled away. */
   onShow: (ply: number, withBest?: boolean) => void
@@ -34,11 +41,16 @@ interface GameReviewProps {
   onPreview: (move: MoveRef | null) => void
   /** The analysis board, at the position on this one. */
   analyseLink: string
+  /** Where to come back to from a game played on from here. */
+  playBack: string
+  headers?: ExportProps['headers']
+  link?: ExportProps['link']
 }
 
 /** Beside the board in a review: the story of the game first, then its graph, the moves to try again, and every move. */
 export function GameReview({
-  review, report, onRetryReport, at, withBest, onSelect, onShow, practice, onPractice, practiceBox, onPreview, analyseLink,
+  review, report, onRetryReport, at, here, steps, withBest, onBest, onSelect, onShow, practice, onPractice, practiceBox, onPreview,
+  analyseLink, playBack, headers, link,
 }: GameReviewProps) {
   const every = useMemo(() => keyMoments(review), [review])
   const worst = useMemo(() => costliest(every), [every])
@@ -60,10 +72,13 @@ export function GameReview({
 
       <section aria-label="The graph">
         <ChanceGraph review={review} selected={practice?.ply ?? at} onSelect={onSelect} />
-        <div className="rev-wide">
-          <StepButtons at={at} of={review.plies.length} onStep={onSelect} />
-        </div>
-        {!practice && <SelectedMove review={review} ply={at} withBest={withBest} onSelect={onSelect} analyseLink={analyseLink} />}
+        <div className="rev-wide">{steps}</div>
+        {!practice && (
+          <SelectedMove
+            review={review} ply={at} here={here} withBest={withBest} onBest={onBest} onPreview={onPreview} analyseLink={analyseLink}
+            playBack={playBack}
+          />
+        )}
       </section>
 
       <section aria-label="Key moments">
@@ -130,6 +145,8 @@ export function GameReview({
           <Counts review={review} />
         </details>
       </section>
+
+      <Export review={review} at={here} headers={headers} link={link} />
     </div>
   )
 }
@@ -158,17 +175,26 @@ function Counts({ review }: { review: ReviewSnapshot }) {
   )
 }
 
-/** The move on the board: whose it was, its grade, and the engine's move when it would have played another. */
-function SelectedMove({ review, ply, withBest, onSelect, analyseLink }: {
+/** The move on the board: whose it was, its grade, what the coach says about it, and the engine's line when it would
+ * have played another. */
+function SelectedMove({ review, ply, here, withBest, onBest, onPreview, analyseLink, playBack }: {
   review: ReviewSnapshot
   ply: number
-  withBest: boolean
-  onSelect: GameReviewProps['onSelect']
-  analyseLink: string
-}) {
+} & Pick<GameReviewProps, 'here' | 'withBest' | 'onBest' | 'onPreview' | 'analyseLink' | 'playBack'>) {
+  const { playFrom } = useApp()
   const played = review.plies[ply - 1]
   const grade: MoveGrade | null = played?.grade ?? null
   const another = grade !== null && notBest(grade)
+  const context = useMemo(() => review.plies.slice(0, ply).map((p) => p.uci), [review, ply])
+  const position = useMemo(() => review.plies.slice(0, here).map((p) => p.uci), [review, here])
+  const over = useMemo(() => gameFrom(position).isGameOver(), [position])
+  // Only a move that cost something had a better one; otherwise it's just what the engine would have played.
+  const lines = grade
+    ? [
+        { label: grade.win_loss > 0 ? 'Better' : "The engine's line", moves: another ? grade.best_line : [], from: ply - 1 },
+        { label: hadBetter(grade) ? 'What it allowed' : 'The engine expects', moves: grade.refutation, from: ply },
+      ].filter((line) => line.moves?.length)
+    : []
   let what: ReactNode = 'The starting position.'
   if (played) {
     what = (
@@ -178,7 +204,7 @@ function SelectedMove({ review, ply, withBest, onSelect, analyseLink }: {
         {grade && (
           <span className="muted">
             {grade.color === review.userColor ? 'by you' : 'by your opponent'}
-            {another ? `. Best was ${grade.best_san}` : grade.classification === 'forced' ? '. The only move' : ". The engine's move too"}
+            {another ? (grade.best_line?.length ? '' : `. Best was ${grade.best_san}`) : grade.classification === 'forced' ? '. The only move' : ". The engine's move too"}
           </span>
         )}
       </>
@@ -186,12 +212,29 @@ function SelectedMove({ review, ply, withBest, onSelect, analyseLink }: {
   }
   return (
     <div className="rev-selected">
-      <p>{what}</p>
+      <p className="rev-what">{what}</p>
+      {grade?.message && <p><MoveRefText text={withoutGrade(grade.message)} context={context} onPreview={onPreview} /></p>}
+      {lines.map(({ label, moves, from }) => (
+        <p key={label} className="rev-line">
+          <span className="muted">{label}:</span> <MoveRefText text={numberedLine(moves, from)} context={context} onPreview={onPreview} />
+        </p>
+      ))}
       <div className="rev-buttons">
-        <Button size="small" icon="eye" aria-pressed={withBest} disabled={!another} onClick={() => onSelect(ply, !withBest)}>
+        <Button
+          size="small" icon="eye" aria-pressed={withBest} disabled={!another && !withBest} onClick={() => onBest(!withBest)}
+          title={withBest ? undefined : 'Draw the best move on the board. It stays on as you step through the game.'}
+        >
           {withBest ? 'Hide best move' : 'Best move'}
         </Button>
         <Button size="small" variant="quiet" icon="search" to={analyseLink}>Analyse from here</Button>
+        {!over && (
+          <Button
+            size="small" variant="quiet" icon="pawn"
+            onClick={() => playFrom({ moves: position, side: review.userColor, name: 'position in your game', back: playBack })}
+          >
+            Play from here
+          </Button>
+        )}
       </div>
     </div>
   )

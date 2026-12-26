@@ -619,7 +619,7 @@ def weaknesses(reports: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """What costs the student most over their latest games, the worst first:
 
     {games, enough, note, quiet, weaknesses: [{id, title, times, missed, allowed, games, of, cost, certain, text,
-    advice, practice, example {game, ply, move, opponent, played_at, text}}]}.
+    advice, practice, example {game, ply, move, opponent, played_at, text}, examples [every one, the newest first]}]}.
 
     `cost` is the winning chance (in %) it gave away per game. A pattern has to turn up twice to be listed, and it's
     only `certain` in 3 or more of at least 10 games. Moving too fast is only listed when the student's rushed moves
@@ -673,15 +673,21 @@ def _weakness(
         "id": topic, "title": TOPICS[topic].title, "times": len(seen), "missed": missed, "allowed": allowed,
         "games": in_games, "of": of, "cost": round(sum(m["cost"] for m in made) / of, 1), "certain": certain,
         "text": text, "advice": TOPICS[topic].advice, "practice": _practice(topic, made),
+        "examples": [_shown(r, m) for r, m in seen],
     }
+
+
+def _shown(report: dict[str, Any], mistake: dict[str, Any]) -> dict[str, Any]:
+    """A mistake as the page shows it, with the game to open."""
+    return {"game": report["id"], "ply": mistake["ply"], "move": mistake["move"], "opponent": report["opponent"],
+            "played_at": report["played_at"], "text": mistake["text"]}
 
 
 def _example(seen: list[tuple[dict[str, Any], dict[str, Any]]], shown: set[tuple[str, int]]) -> dict[str, Any]:
     """The mistake that cost the most (the latest, of equals), but not one that's been `shown` if there's another."""
     fresh = [(r, m) for r, m in seen if (r["id"], m["ply"]) not in shown]
     report, worst = max(fresh or seen, key=lambda pair: pair[1]["cost"])
-    return {"game": report["id"], "ply": worst["ply"], "move": worst["move"], "opponent": report["opponent"],
-            "played_at": report["played_at"], "text": worst["text"]}
+    return _shown(report, worst)
 
 
 def _too_fast(
@@ -817,7 +823,7 @@ def _unhelped(reports: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def overview(reports: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """Everything about the student's play at once, for the page: weaknesses(), plus `results` by colour, `openings`,
-    `phases` and `trend`."""
+    `phases` and `trend`. Those leave out the `coached` games (played with hints and take-backs); the weaknesses don't."""
     reports = list(reports)
     return {**weaknesses(reports), "results": by_color(reports), "openings": by_opening(reports),
-            "phases": by_phase(reports), "trend": trend(reports)}
+            "phases": by_phase(reports), "trend": trend(reports), "coached": sum(bool(r["helped"]) for r in reports)}

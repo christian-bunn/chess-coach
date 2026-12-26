@@ -54,6 +54,10 @@ function remember(id: string, kept: Kept | null) {
 /** Going through a lesson: one step at a time, marked by the server, picked up where it was left. */
 export function useLesson(lesson: Lesson) {
   const [index, setIndex] = useState(() => Math.min(lesson.progress.step, lesson.steps.length - 1))
+  /** The furthest step reached. Going back over the ones before it changes nothing that's kept. */
+  const [furthest, setFurthest] = useState(index)
+  /** The steps that have been left, as they were left. */
+  const attempts = useRef<Record<number, Attempt>>({})
   const [resumed, setResumed] = useState(index > 0)
   const step = lesson.steps[index]
   const [attempt, setAttempt] = useState(() => fresh(step.text, step.hint))
@@ -75,15 +79,22 @@ export function useLesson(lesson: Lesson) {
     window.clearTimeout(timer.current)
   }, [])
   useEffect(() => {
-    if (!finished) remember(lesson.id, missed && { step: index, missed })
-  }, [lesson.id, index, missed, finished])
+    if (!finished) remember(lesson.id, missed && { step: furthest, missed })
+  }, [lesson.id, furthest, missed, finished])
 
   const go = (to: number) => {
     turn.current++
     window.clearTimeout(timer.current)
+    // An answer that's still being marked is dropped, so the step goes back to how it was before it.
+    attempts.current[index] = attempt.phase === 'busy' ? { ...attempt, phase: 'ask', line: attempt.settled } : attempt
     setIndex(to)
-    setAttempt(fresh(lesson.steps[to].text, lesson.steps[to].hint))
+    setAttempt(attempts.current[to] ?? fresh(lesson.steps[to].text, lesson.steps[to].hint))
     setError(null)
+  }
+  /** Look at a step that's been reached already. It's still the furthest one that a lesson is picked up from. */
+  const goTo = (to: number) => {
+    if (finished || finishing.current || to === index || to < 0 || to > furthest) return
+    go(to)
   }
   const change = (next: Partial<Attempt>) => setAttempt((a) => ({ ...a, ...next }))
   const fail = (e: Error) => {
@@ -102,7 +113,8 @@ export function useLesson(lesson: Lesson) {
       },
     )
   }
-  const wrong = () => setMissed((all) => (all && !all.includes(index) ? [...all, index] : all))
+  // A step that was passed before has had its first try.
+  const wrong = () => index === furthest && setMissed((all) => (all && !all.includes(index) ? [...all, index] : all))
 
   const tap = (square: string) => {
     if (attempt.phase === 'busy' || attempt.phase === 'right' || attempt.found.includes(square)) return
@@ -192,6 +204,8 @@ export function useLesson(lesson: Lesson) {
       return
     }
     go(index + 1)
+    if (index < furthest) return
+    setFurthest(index + 1)
     lessonsApi.place(lesson.id, index + 1).catch(() => {}) // only where to pick it up; the lesson goes on
   }
 
@@ -201,11 +215,15 @@ export function useLesson(lesson: Lesson) {
     setResumed(false)
     setFinished(false)
     go(0)
+    attempts.current = {}
+    setAttempt(fresh(lesson.steps[0].text, lesson.steps[0].hint))
+    setFurthest(0)
     lessonsApi.place(lesson.id, 0).catch(() => {})
   }
 
   return {
-    step, index, attempt, finished, error, resumed, firstTry,
+    step, index, furthest, attempt, finished, error, resumed, firstTry, goTo,
+    previous: index > 0 && !finished ? () => goTo(index - 1) : null,
     tap, choose, move, retry, showMe, next, restart, hint: () => change({ hinted: true }),
   }
 }

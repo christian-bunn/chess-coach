@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from .. import vision
+from ..activity import local_day
 from ..config import Settings
 from ..lessons import (
     Lesson, LessonProgress, LessonStore, StepResult, check, lesson, lessons, next_lesson, public_step, solution,
@@ -24,6 +25,9 @@ from ..today import Vision as NextDrill
 from .common import activity
 
 router = APIRouter(prefix="/api/lessons")
+
+# How many of a drill's last runs the page gets.
+HISTORY = 100
 
 
 def setup(state, settings: Settings) -> None:
@@ -85,9 +89,17 @@ def _drill(drill: str) -> vision.Drill:
 
 @router.get("/vision")
 async def vision_drills(request: Request) -> dict:
-    """Every drill with the student's level and best scores, and the one to do next."""
+    """Every drill with the student's level, best scores and last runs (oldest first), and the one to do next."""
     store = _vision(request)
-    return {"drills": store.summary(), "levels": vision.LEVELS, "next": vision.suggested_drill(store)["id"]}
+    runs: dict[str, list[dict]] = {}
+    for record in activity(request).records(["vision"]):
+        detail = record["detail"]
+        # Runs logged before the level was can't be compared with any others, so they're left out.
+        if detail.get("level") is not None and detail.get("score") is not None:
+            runs.setdefault(detail.get("drill"), []).append(
+                {"day": local_day(record["at"]).isoformat(), "level": detail["level"], "score": detail["score"]})
+    drills = [d | {"history": runs.get(d["id"], [])[-HISTORY:]} for d in store.summary()]
+    return {"drills": drills, "levels": vision.LEVELS, "next": vision.suggested_drill(store)["id"]}
 
 
 @router.get("/vision/{drill}/questions")
@@ -102,7 +114,7 @@ def vision_questions(drill: str, level: int = Query(ge=1, le=vision.LEVELS), n: 
 async def vision_run(drill: str, body: RunIn, request: Request) -> vision.RunResult:
     """Record a finished run. Says how it compares with the best, and the level for next time."""
     result = _vision(request).record(_drill(drill).id, body.level, body.right, body.wrong)
-    activity(request).add("vision", seconds=body.seconds, drill=drill, score=result.score)
+    activity(request).add("vision", seconds=body.seconds, drill=drill, level=body.level, score=result.score)
     return result
 
 

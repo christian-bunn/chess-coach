@@ -10,9 +10,12 @@ export interface Progress {
   last_seen: string | null
   is_due: boolean
   mastered: boolean
+  /** The fewest moves a win without help has taken. Null until there's been one, and always for a draw or a pattern. */
+  best_moves: number | null
 }
 
-export interface Summary { total: number; tried: number; due: number; mastered: number }
+/** `done`: how many have been solved, or won or held, at least once. */
+export interface Summary { total: number; tried: number; done: number; due: number; mastered: number }
 
 /** What to do next: a review that's due, or else the next new one. */
 export interface Next { kind: 'endgame' | 'mate'; id: string; title: string; why: string; due: boolean }
@@ -65,6 +68,8 @@ export interface Verdict {
 export interface Reply { uci: string; san: string }
 export interface Hint { uci: string; san: string; piece: string }
 export interface Recorded { progress: Progress; summary: Summary; next: Next | null }
+/** `quickest`: it took fewer moves than any run before it. */
+export interface DrillRecorded extends Recorded { quickest: boolean }
 
 export interface PatternCard {
   id: string
@@ -105,11 +110,12 @@ export const endgames = {
   /** A drill from one of its starting positions, or from a new one: not `after`, the one that's on the board now. */
   drill: (id: string, { start, after }: { start?: string; after?: string }) =>
     request<DrillDetail>(`${at('drills', id)}?${new URLSearchParams(start ? { start } : after ? { after } : {})}`),
+  /** `mate_in` comes with a run's first move: the mate the engine saw from the start, or null if it saw none. */
   move: (id: string, start: string, moves: string[], uci: string) =>
-    request<{ san: string; reply: Reply | null; verdict: Verdict }>(`${at('drills', id)}/move`, { start, moves, uci }),
+    request<{ san: string; reply: Reply | null; verdict: Verdict; mate_in: number | null }>(`${at('drills', id)}/move`, { start, moves, uci }),
   hint: (id: string, start: string, moves: string[]) => request<Hint>(`${at('drills', id)}/hint`, { start, moves }),
-  result: (id: string, start: string, passed: boolean, clean: boolean, seconds: number) =>
-    request<Recorded>(`${at('drills', id)}/result`, { start, passed, clean, seconds }),
+  result: (id: string, start: string, body: { passed: boolean; clean: boolean; seconds: number; moves?: number }) =>
+    request<DrillRecorded>(`${at('drills', id)}/result`, { start, ...body }),
 
   patterns: () => request<{ patterns: PatternCard[]; summary: Summary; next: Next | null }>('/endgames/mates'),
   pattern: (id: string) => request<PatternDetail>(at('mates', id)),

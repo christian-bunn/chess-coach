@@ -20,7 +20,7 @@ from ..engine import EngineService
 from ..lessons import lesson_for_theme
 from ..solution import walk
 from ..tactics import (
-    CLIMB, GROUPS, MIX, TELLING, THEMES, PuzzleSet, Shown, TacticsStore, Verdict, example, judge, load_puzzles, settled,
+    CLIMB, GROUPS, MIX, TELLING, THEMES, Level, PuzzleSet, Shown, TacticsStore, Verdict, example, judge, load_puzzles, settled,
     story,
 )
 from ..tactics import Puzzle as TacticsPuzzle
@@ -31,6 +31,7 @@ router = APIRouter(prefix="/api/tactics")
 
 RunMode = Literal["survival", "sprint"]
 MISSED = 10  # how many missed puzzles to go over in one sitting
+LAST_RUNS = 30  # how many runs the page of a Survival or Sprint shows
 
 
 def setup(state, settings: Settings) -> None:
@@ -80,15 +81,27 @@ def _brief(puzzle: TacticsPuzzle) -> dict:
     }
 
 
-def _full(puzzle: TacticsPuzzle, again: bool = False) -> dict:
-    """The same with its first hint and what it was about. `again`: it was missed before and has come back."""
-    told = story(puzzle)
-    return {**_brief(puzzle), "about": told.theme, "idea": told.idea, "story": told.text, "again": again}
+def _missed_before(request: Request, pid: str) -> bool:
+    """Whether the student ever got this puzzle wrong, or needed a hint. One solved often enough since is off the
+    store's list, but the log still knows."""
+    return _store(request).owed(pid) or any(
+        not r["ok"] and r["detail"].get("puzzle") == pid for r in activity(request).records(["tactic"])
+    )
 
 
-def _next(store: TacticsStore, tags: tuple[str, ...]) -> dict | None:
-    shown: Shown | None = store.next(tags)
-    return _full(shown.puzzle, shown.again) if shown else None
+def _full(request: Request, puzzle: TacticsPuzzle) -> dict:
+    """The same with its first hint and what it was about. `seen`: it has been answered before, so it doesn't move the
+    rating. `again`: and it was missed."""
+    told, seen = story(puzzle), _store(request).answered(puzzle.id)
+    return {
+        **_brief(puzzle), "about": told.theme, "idea": told.idea, "story": told.text,
+        "seen": seen, "again": seen and _missed_before(request, puzzle.id),
+    }
+
+
+def _next(request: Request, tags: tuple[str, ...], level: Level) -> dict | None:
+    shown: Shown | None = _store(request).next(tags, level)
+    return _full(request, shown.puzzle) if shown else None
 
 
 def _theme_card(store: TacticsStore, tag: str) -> dict:
@@ -96,6 +109,13 @@ def _theme_card(store: TacticsStore, tag: str) -> dict:
     return {
         **asdict(store.theme(tag)), "name": theme.name, "what": theme.what, "puzzles": len(store.puzzles.by_theme[tag]),
     }
+
+
+def _runs(store: TacticsStore, mode: str) -> dict:
+    """The best score, how many runs there have been, and the last of them, oldest first."""
+    runs = store.runs(mode)
+    recent = [{"at": r["at"], "score": r["score"], "seconds": r.get("seconds")} for r in runs[-LAST_RUNS:]]
+    return {"best": store.best(mode), "played": len(runs), "recent": recent}
 
 
 @router.get("")
@@ -108,7 +128,7 @@ async def overview(request: Request) -> dict:
         "history": rating_history(request.app.state)[-150:],
         "today": {"done": answered, "solved": solved},
         "missed": min(MISSED, len(store.missed())),
-        "runs": {mode: {"best": store.best(mode), "played": len(store.runs(mode))} for mode in CLIMB},
+        "runs": {mode: _runs(store, mode) for mode in CLIMB},
         "weak": [record.tag for record in store.weak_themes(3)],
         "groups": [
             {"id": g.id, "name": g.name, "about": g.about, "themes": [_theme_card(store, t.tag) for t in g.themes]}
@@ -138,23 +158,59 @@ async def theme_page(tag: str, request: Request) -> dict:
 
 
 @router.get("/next")
-async def next_puzzle(request: Request, theme: list[str] = Query(default=[])) -> dict | None:
-    """The puzzle to do now: a rated one, or one of the themes given ("mix" for a warm-up). It stays the same until
-    it has a result."""
-    return _next(_store(request), _tags(theme))
+async def next_puzzle(
+    request: Request, theme: list[str] = Query(default=[]), level: Level = "normal"
+) -> dict | None:
+    """The puzzle to do now: a rated one (`level` says how hard, beside the student's rating), or one of the themes
+    given ("mix" for a warm-up). It stays the same until it has a result."""
+    return _next(request, _tags(theme), level)
+
+
+@router.get("/daily")
+async def daily(request: Request) -> dict:
+    """The puzzle of the day, and whether it has been answered today."""
+    store = _store(request)
+    puzzle = store.daily()
+    if puzzle is None:
+        raise HTTPException(404, "There are no puzzles")
+    return {"puzzle": _full(request, puzzle), "done": store.answered_today(puzzle.id)}
+
+
+@router.get("/history")
+async def history(
+    request: Request, only: Literal["missed", "solved"] | None = None,
+    limit: int = Query(60, ge=1, le=200), offset: int = Query(0, ge=0),
+) -> dict:
+    """The puzzles that have been answered, the last one first: one entry for each time. `missed` is anything but
+    solved at the first try, as in the log. `total` is how many there are of the kind asked for."""
+    store = _store(request)
+    entries = [
+        (r, puzzle) for r in reversed(activity(request).records(["tactic"]))
+        if (puzzle := store.puzzles.get(r["detail"].get("puzzle"))) and (only is None or bool(r["ok"]) == (only == "solved"))
+    ]
+    return {
+        "total": len(entries),
+        "entries": [
+            {
+                "at": r["at"], "ok": bool(r["ok"]), "seconds": r.get("seconds"), "mode": r["detail"].get("mode"),
+                "again": bool(r["detail"].get("again")), "puzzle": _brief(puzzle),
+            }
+            for r, puzzle in entries[offset:offset + limit]
+        ],
+    }
 
 
 @router.get("/missed")
 async def missed(request: Request) -> list[dict]:
     """The missed puzzles that are due to be tried again, a sitting's worth."""
-    return [_full(p, True) for p in _store(request).missed()[:MISSED]]
+    return [_full(request, p) for p in _store(request).missed()[:MISSED]]
 
 
 @router.get("/puzzles")
 async def puzzles(request: Request, id: list[str] = Query(max_length=100)) -> list[dict]:
     """Particular puzzles, to try again. Any that aren't there are left out."""
     store: PuzzleSet = _store(request).puzzles
-    return [_full(p, True) for pid in id if (p := store.get(pid))]
+    return [_full(request, p) for pid in id if (p := store.get(pid))]
 
 
 class CheckIn(BaseModel):
@@ -194,6 +250,7 @@ class ResultIn(BaseModel):
     hinted: bool = False
     seconds: float | None = Field(None, ge=0, le=86400)
     theme: list[str] = Field(default_factory=list, max_length=20)  # theme mode: what's being practised
+    level: Level = "normal"  # rated mode: how hard the next one should be
     more: bool = True  # whether to send the next puzzle
 
 
@@ -208,7 +265,7 @@ async def result(pid: str, body: ResultIn, request: Request) -> dict:
         "tactic", ok=body.solved and not body.hinted, seconds=body.seconds,
         puzzle=pid, puzzle_rating=puzzle.rating, themes=list(puzzle.themes), mode=body.mode, **rating, **again,
     )
-    return {**asdict(recorded), "next": _next(store, tags) if body.more else None}
+    return {**asdict(recorded), "next": _next(request, tags, body.level) if body.more else None}
 
 
 @router.post("/runs/{mode}/start")

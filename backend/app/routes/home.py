@@ -7,15 +7,17 @@ the first page of the day, so it has to open whatever state the rest is in.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import fields
 from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict
 
+from ..backup import KEEP, archive, copies
 from ..config import Settings
 from ..courses import CourseProgress
 from ..courses import courses as all_courses
@@ -53,6 +55,7 @@ def setup(state, settings: Settings) -> None:
     state.profile = ProfileStore(settings.progress_dir / "profile.json")
     state.today = TodayStore(settings.progress_dir / "today.json")
     state.milestones = MilestoneBook(settings.progress_dir / "milestones.json")
+    state.progress_dir = settings.progress_dir
 
 
 # --- What the other features know ------------------------------------------------------------------------------
@@ -169,6 +172,8 @@ def _home(state) -> dict[str, Any]:
         "week": week(records, today, profile.days, profile.minutes, tz),
         "ratings": {"days": CHANGE_DAYS, "tactics": rating("tactics"), "playing": rating("playing")},
         "milestones": [m for m in _milestones(state, records, ratings) if m.reached == today],
+        # The game played or brought in most recently, for a way straight into its review.
+        "last_game": _attempt("the last game", lambda: next(iter(state.library.list()), None), None),
     }
 
 
@@ -224,6 +229,22 @@ async def set_profile(body: ProfileIn, request: Request) -> dict:
     if before.finished and (before.level, before.minutes, before.focus) != (after.level, after.minutes, after.focus):
         state.today.remake(gather(state), after, state.activity.records(), different=False)
     return _home(state)
+
+
+@router.get("/backups")
+async def backups(request: Request) -> dict:
+    """The copies of the student's files that are made by themselves, one a day, and where they are."""
+    folder = request.app.state.progress_dir.resolve()
+    return {"folder": str(folder / "backups"), "progress": str(folder), "keep": KEEP, "copies": copies(folder)}
+
+
+@router.get("/backup")
+async def backup(request: Request) -> Response:
+    """Everything the student has done, as one zip to keep somewhere else."""
+    state = request.app.state
+    data = await asyncio.to_thread(archive, state.progress_dir)
+    name = f"chess-coach-progress-{_today(state).isoformat()}.zip"
+    return Response(data, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @router.get("/progress")

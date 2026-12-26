@@ -4,6 +4,9 @@ import type { Arrow } from 'react-chessboard'
 import { BEST_ARROW } from '../../board/arrows'
 import type { BoardProps, Mark } from '../../board/Board'
 import { BoardStage } from '../../board/BoardStage'
+import { dayNumber } from '../home/days'
+import { LineChart } from '../progress/LineChart'
+import '../progress/progress.css'
 import { navigate, useRoute } from '../../router'
 import { Button, Callout, Card, Chip, Failed, Grid, Icon, Loading, Page, ProgressBar, Tabs, type IconName } from '../../ui'
 import { visionApi, type VisionDrill, type VisionQuestion } from './api'
@@ -14,7 +17,7 @@ import { useRun } from './useRun'
 
 const BACK = { to: '/learn/vision', label: 'Board vision' }
 const ICONS: Record<string, IconName> = {
-  loose: 'eye', checks: 'bolt', captures: 'target', knight: 'compass', squares: 'search', colours: 'layers',
+  loose: 'eye', checks: 'bolt', captures: 'target', knight: 'compass', squares: 'search', names: 'pawn', colours: 'layers',
 }
 
 /** /learn/vision: the drills. /learn/vision/<drill>?level=3: one of them. */
@@ -67,7 +70,8 @@ function DrillPage({ id }: { id: string }) {
   const [played, setPlayed] = useState(0)
   const { value, error, again } = useFetched(visionApi.drills, String(played))
   const drill = value?.drills.find((d) => d.id === id)
-  if (error) return <Page title="Board vision" back={BACK}><Failed error={error} onRetry={again} /></Page>
+  // Only a first load that fails has nothing to show. After a run it's asked again, and the score stays up whatever comes.
+  if (error && !value) return <Page title="Board vision" back={BACK}><Failed error={error} onRetry={again} /></Page>
   if (!value) return <Loading />
   if (!drill) return <Page title="Board vision" back={BACK}><Failed error="There's no such drill." /></Page>
   const asked = Number(query.get('level'))
@@ -77,6 +81,8 @@ function DrillPage({ id }: { id: string }) {
 
 const EMPTY = '8/8/8/8/8/8/8/8 w - - 0 1'
 
+const FILES = [...'abcdefgh']
+const RANKS = [...'12345678']
 const FROM_GAMES = ['loose', 'checks', 'captures']
 const squaresIn = (text: string) => (text.match(/\b[a-h][1-8]\b/g) ?? []) as Square[]
 
@@ -111,9 +117,23 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
     : phase === 'wrong' ? run.next : null
   const options = live && question?.kind === 'choice' ? question.options : []
   const choose = (option: string) => question && run.answer(option, wrongChoice(question))
+  // Naming a square: its letter waits here for its number. A quick player's next letter can come before the next question.
+  const naming = live && question?.kind === 'name'
+  const [letter, setLetter] = useState<string | null>(null)
+  useEffect(() => {
+    if (!live) setLetter(null)
+  }, [live])
+  const file = (to: string) => phase !== 'wrong' && setLetter(to)
+  const rank = (to: string) => {
+    if (phase !== 'running' || !letter || !question) return
+    run.answer(`${letter}${to}`, `It's ${question.answer[0]}, not ${letter}${to}.`)
+    setLetter(null)
+  }
   useKeys(primary, {
     ...Object.fromEntries(options.map((o, i) => [String(i + 1), () => choose(o)])),
     ...(options.length === 2 ? { ArrowLeft: () => choose(options[0]), ArrowRight: () => choose(options[1]) } : {}),
+    ...(naming ? Object.fromEntries([...FILES.map((f) => [f, () => file(f)]), ...RANKS.map((r) => [r, () => rank(r)])]) : {}),
+    ...(live ? { Escape: run.stop } : {}),
     ...(phase === 'over' && upNext ? { a: run.start } : {}),
   })
 
@@ -133,6 +153,10 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
         if (answered.bad) marks[answered.bad] = 'bad'
         shown.answer.slice(1).forEach((to, i) => arrows.push({ startSquare: shown.answer[i], endSquare: to, color: BEST_ARROW }))
       }
+    }
+    if (shown.kind === 'name' && shown.target) {
+      if (answered.bad) marks[answered.bad] = 'bad'
+      marks[shown.target] = phase === 'right' ? 'good' : 'chosen'
     }
     if (shown.kind === 'square' || shown.kind === 'squares') {
       if (phase === 'wrong') for (const square of shown.answer) marks[square] = 'info'
@@ -185,6 +209,12 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
                 ))}
               </div>
             )}
+            {naming && (
+              <div className="lessons-names">
+                <Keys label="Letter" keys={FILES} chosen={letter} disabled={phase === 'wrong'} onPick={file} />
+                <Keys label="Number" keys={RANKS} disabled={phase === 'wrong' || !letter} onPick={rank} />
+              </div>
+            )}
             {(question.kind === 'squares' || question.kind === 'moves') && (
               <p className="lessons-count">{answered.found.length} found{question.count ? ` of ${question.count}` : ''}</p>
             )}
@@ -198,6 +228,7 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
             </div>
             <div className="lessons-actions">
               {phase === 'wrong' && <Button variant="primary" size="large" onClick={run.next}>Go on</Button>}
+              <Button variant="quiet" icon="cross" onClick={run.stop} title="Stop this run (Esc). Nothing is saved.">Stop</Button>
             </div>
             <Score score={run.score} goal={drill.goal} streak={run.streak} />
           </>
@@ -220,6 +251,7 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
               {upNext && <Button icon="refresh" onClick={run.start}>Level {level} again</Button>}
               <Button variant="quiet" to="/learn/vision">Another drill</Button>
             </div>
+            <History drill={drill} level={level} />
           </div>
         ) : (
           <div className="lessons-ready">
@@ -240,9 +272,45 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
             {drill.best[String(level)] !== undefined && <p>Your best at this level: <strong>{drill.best[String(level)]}</strong></p>}
             {run.error && <Failed error={run.error} onRetry={run.retry} />}
             <Button variant="primary" size="large" icon="start" onClick={run.start} disabled={run.loading || !!run.error}>Start</Button>
+            <History drill={drill} level={level} />
           </div>
         )}
       </BoardStage>
+    </div>
+  )
+}
+
+/** A row of keys to tap: the letters or the numbers of the squares. */
+function Keys({ label, keys, chosen = null, disabled, onPick }: {
+  label: string
+  keys: string[]
+  chosen?: string | null
+  disabled: boolean
+  onPick: (key: string) => void
+}) {
+  return (
+    <div role="group" aria-label={label}>
+      {keys.map((key) => (
+        <button key={key} type="button" disabled={disabled} aria-pressed={key === chosen} onClick={() => onPick(key)}>{key}</button>
+      ))}
+    </div>
+  )
+}
+
+/** Fewer runs than this don't make a line worth looking at. */
+const A_FEW = 3
+
+/** How the last runs at a level went. Scores at different levels can't be compared, so each has its own line. */
+function History({ drill, level }: { drill: VisionDrill; level: number }) {
+  const points = useMemo(
+    () => drill.history.filter((run) => run.level === level).map(({ day, score }) => ({ day, value: score })),
+    [drill.history, level],
+  )
+  if (points.length < A_FEW) return null
+  return (
+    <div className="lessons-history">
+      <span className="lessons-label">Your last {points.length} runs at level {level}</span>
+      <LineChart name="Score" main={points} from={dayNumber(points[0].day)} to={dayNumber(points[points.length - 1].day)} span={8} />
     </div>
   )
 }

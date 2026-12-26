@@ -1,4 +1,5 @@
 import { request } from '../../api'
+import type { GameSummary } from '../games/api'
 
 // Types mirror backend/app/routes/home.py, and the today, profile and progress modules behind it.
 
@@ -107,6 +108,8 @@ export interface Home {
   ratings: { days: number; tactics: RatingNow; playing: RatingNow }
   /** The ones reached today. */
   milestones: Milestone[]
+  /** The game played or brought in most recently, if there is one. */
+  last_game?: GameSummary | null
 }
 
 export interface Point {
@@ -143,6 +146,9 @@ export interface Progress {
 
 /** What the student's games say about their play: the part of insights.overview (backend/app/insights.py) that
  * Progress shows. Analyse has all of it. */
+/** Wins, draws and losses over some games. */
+export interface Tally { games: number; wins: number; draws: number; losses: number }
+
 export interface GamesSay {
   /** How many games it's from. */
   games: number
@@ -154,6 +160,9 @@ export interface GamesSay {
     phases: Record<'opening' | 'middlegame' | 'endgame', { accuracy: number | null; games: number }>
     text: string
   }
+  /** Games played without the coach's help, by the colour the student had. */
+  results?: { white: Tally; black: Tally }
+  openings?: (Tally & { name: string; color: 'white' | 'black' })[]
 }
 
 export const homeApi = {
@@ -165,4 +174,6 @@ export const homeApi = {
   saveProfile: (answers: Partial<Profile>) => request<Home>('/home/profile', answers),
   progress: () => request<Progress>('/home/progress'),
   gamesSay: () => request<GamesSay>('/analyse/overview'),
+  /** Today's puzzle, the same all day, and whether it's been answered. */
+  dailyPuzzle: () => request<{ puzzle: { id: string }; done: boolean }>('/tactics/daily'),
 }

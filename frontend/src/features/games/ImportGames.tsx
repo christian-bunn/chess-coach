@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'rea
 import type { Side } from '../../board/game'
 import { navigate } from '../../router'
 import { Button, Callout, Card, Failed, Page, Tabs } from '../../ui'
-import { games, type ImportOutcome, type Site, type Speed } from './api'
+import { SPEEDS, games, type ImportOutcome, type Site, type Speed } from './api'
 import { QueueCard } from './QueueCard'
+import { lastSpeeds, rememberSpeeds } from './lastSpeeds'
 import { useQueue } from './useQueue'
 
 type Way = Site | 'pgn'
@@ -11,10 +12,6 @@ const WAYS: { id: Way; label: string }[] = [
   { id: 'chess.com', label: 'Chess.com' }, { id: 'lichess', label: 'Lichess' }, { id: 'pgn', label: 'PGN' },
 ]
 const NAMES: Record<Site, string> = { 'chess.com': 'Chess.com', lichess: 'Lichess' }
-const SPEEDS: { id: Speed; label: string }[] = [
-  { id: 'rapid', label: 'Rapid' }, { id: 'blitz', label: 'Blitz' }, { id: 'bullet', label: 'Bullet' },
-  { id: 'classical', label: 'Classical' }, { id: 'daily', label: 'Daily' },
-]
 const BIGGEST_FILE = 5_000_000
 
 /** Bringing in games from elsewhere, to be gone over in the background. */
@@ -24,7 +21,7 @@ export function ImportGames() {
   const [way, setWay] = useState<Way>('chess.com')
   const [username, setUsername] = useState('')
   const [limit, setLimit] = useState(50)
-  const [speeds, setSpeeds] = useState<Speed[]>(['rapid', 'blitz', 'classical', 'daily'])
+  const [speeds, setSpeeds] = useState<Speed[]>(lastSpeeds)
   const [pgn, setPgn] = useState('')
   const [over, setOver] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -52,6 +49,7 @@ export function ImportGames() {
   }
   const submit = (e?: FormEvent) => {
     e?.preventDefault()
+    if (way !== 'pgn') rememberSpeeds(speeds)
     void run(() => (way === 'pgn' ? games.importPgn(pgn) : games.importFrom(way, username, limit, speeds)))
   }
   const read = async (chosen: File | undefined) => {
@@ -93,7 +91,7 @@ export function ImportGames() {
                 <label>
                   How many
                   <select value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
-                    {[20, 50, 100, 200].map((n) => <option key={n} value={n}>The latest {n}</option>)}
+                    {[20, 50, 100, 200, 500].map((n) => <option key={n} value={n}>The latest {n}</option>)}
                   </select>
                 </label>
               </div>

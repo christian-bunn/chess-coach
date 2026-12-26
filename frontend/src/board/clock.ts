@@ -1,6 +1,6 @@
 import type { Chess } from 'chess.js'
 
-/** A time control: minutes each, plus seconds added after every move. */
+/** A time control: minutes each, plus seconds added after every move. Its id is "10", or "10+5" with an increment. */
 export interface TimeControl {
   id: string
   label: string
@@ -10,25 +10,32 @@ export interface TimeControl {
 
 export const UNTIMED = 'untimed'
 
-export const TIME_CONTROLS: TimeControl[] = [
-  { id: '1', label: '1 min', minutes: 1, increment: 0 },
-  { id: '3', label: '3 min', minutes: 3, increment: 0 },
-  { id: '3+2', label: '3 | 2', minutes: 3, increment: 2 },
-  { id: '5', label: '5 min', minutes: 5, increment: 0 },
-  { id: '10', label: '10 min', minutes: 10, increment: 0 },
-  { id: '10+5', label: '10 | 5', minutes: 10, increment: 5 },
-  { id: '15+10', label: '15 | 10', minutes: 15, increment: 10 },
-  { id: '30', label: '30 min', minutes: 30, increment: 0 },
-]
+export const MOST_MINUTES = 180
+export const MOST_INCREMENT = 60
 
+/** The time control with that id ("10", "10+5"), whether or not it's one of those below. Null if it isn't one. */
 export function timeControl(id: string): TimeControl | null {
-  return TIME_CONTROLS.find((t) => t.id === id) ?? null
+  const found = /^(\d{1,3})(?:\+(\d{1,2}))?$/.exec(id)
+  if (!found) return null
+  const minutes = Number(found[1])
+  const increment = Number(found[2] ?? 0)
+  if (minutes < 1 || minutes > MOST_MINUTES || increment > MOST_INCREMENT) return null
+  return {
+    id: increment ? `${minutes}+${increment}` : String(minutes),
+    label: increment ? `${minutes} | ${increment}` : `${minutes} min`,
+    minutes,
+    increment,
+  }
 }
+
+/** The ones to choose from without typing. */
+export const TIME_CONTROLS: TimeControl[] =
+  ['1', '1+1', '2+1', '3', '3+2', '5', '5+3', '10', '10+5', '15', '15+10', '30'].map((id) => timeControl(id)!)
 
 /** "You each have 3 minutes, plus 2 seconds a move." */
 export function describeTimeControl(tc: TimeControl): string {
   const minutes = `${tc.minutes} minute${tc.minutes === 1 ? '' : 's'}`
-  return `You each have ${minutes}${tc.increment ? `, plus ${tc.increment} seconds a move` : ''}.`
+  return `You each have ${minutes}${tc.increment ? `, plus ${tc.increment} second${tc.increment === 1 ? '' : 's'} a move` : ''}.`
 }
 
 type Color = 'white' | 'black'

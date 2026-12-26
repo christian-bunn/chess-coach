@@ -2,6 +2,9 @@ import type { ReactNode, SVGProps } from 'react'
 
 // One line weight and one 24-unit grid, so any icon sits beside any other. They take the text's colour and size.
 const PATHS = {
+  keys: <><rect x="2.800" y="6.500" width="18.400" height="11" rx="2" /><path d="M6.500 10h.1M10 10h.1M13.500 10h.1M17 10h.1M7.500 14h9" /></>,
+  copy: <><rect x="8.500" y="8.500" width="11" height="11" rx="2" /><path d="M15.500 5.500v-.5a1.500 1.500 0 0 0-1.500-1.500H6A1.500 1.500 0 0 0 4.500 5v8A1.500 1.500 0 0 0 6 14.500h.5" /></>,
+  outside: <path d="M13.500 4.500h6v6M19.500 4.500 11 13M17 13.500V18a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 18V8.500A1.500 1.500 0 0 1 6 7h4.500" />,
   home: <path d="M4 11.2 12 4.5l8 6.7V19a1.2 1.2 0 0 1-1.2 1.2h-4.3v-5.4h-5v5.4H5.2A1.2 1.2 0 0 1 4 19z" />,
   pawn: <path d="M12 4a3.1 3.1 0 0 1 2 5.5h1.4v1.9h-1.5c.2 2.6 1.1 4 2.9 5.3H7.2c1.8-1.3 2.7-2.7 2.9-5.3H8.6V9.500H10A3.100 3.100 0 0 1 12 4zM5.800 20h12.400" />,
   target: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3.600" /><path d="M12 1.800v4M12 18.200v4M1.800 12h4M18.200 12h4" /></>,

@@ -5,7 +5,7 @@ from inspect import iscoroutinefunction
 import pytest
 from fastapi.testclient import TestClient
 
-from app.activity import ActivityLog
+from app.activity import ActivityLog, local_day
 from app.config import find_stockfish
 from app.lessons import LessonStore, lessons
 from app.main import app
@@ -86,8 +86,18 @@ def test_a_vision_run(client):
     result = client.post("/api/lessons/vision/loose/runs", json={"level": 1, "right": 9, "wrong": 1, "seconds": 118}).json()
     assert (result["score"], result["new_best"], result["next_level"]) == (8, True, 2)
     [record] = client.app.state.activity.records()
-    assert (record["kind"], record["seconds"], record["detail"]) == ("vision", 118, {"drill": "loose", "score": 8})
+    assert (record["kind"], record["seconds"], record["detail"]) == ("vision", 118, {"drill": "loose", "level": 1, "score": 8})
     assert client.get("/api/lessons/vision").json()["drills"][0]["level"] == 2
+
+
+def test_the_last_runs_of_a_vision_drill(client):
+    log = client.app.state.activity
+    log.add("vision", drill="loose", score=3)  # from before the level was logged
+    for level, right in ((1, 5), (2, 7)):
+        client.post("/api/lessons/vision/loose/runs", json={"level": level, "right": right, "wrong": 0})
+    drills = {d["id"]: d["history"] for d in client.get("/api/lessons/vision").json()["drills"]}
+    assert [(run["level"], run["score"]) for run in drills["loose"]] == [(1, 5), (2, 7)]
+    assert drills["loose"][0]["day"] == local_day(log.records()[-1]["at"]).isoformat() and drills["knight"] == []
 
 
 def test_saves_happen_one_at_a_time():

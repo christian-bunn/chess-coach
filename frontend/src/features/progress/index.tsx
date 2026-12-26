@@ -9,6 +9,7 @@ import { Games } from './Games'
 import { LineChart } from './LineChart'
 import { Milestones } from './Milestones'
 import { Practice } from './Practice'
+import { Themes } from './Themes'
 import './progress.css'
 
 type Range = '30' | '90' | 'all'
@@ -60,6 +61,12 @@ export default function ProgressPage() {
             {...shared} name="Game accuracy" series={charts.accuracy} average={charts.accuracy_average} unit="%" span={30} limits={[0, 100]}
             none={<>Finish a <Link to="/play/new">game</Link> to see how close your moves were to the engine's.</>}
           />
+          {charts.survival.points.length > 1 && (
+            <Chart {...shared} name="Survival, best run of the day" series={charts.survival} span={10} none={null} />
+          )}
+          {charts.sprint.points.length > 1 && (
+            <Chart {...shared} name="Sprint, best run of the day" series={charts.sprint} span={10} none={null} />
+          )}
           <Card className="progress-bests">
             <h3>Personal bests</h3>
             <div>
@@ -81,6 +88,7 @@ export default function ProgressPage() {
           </div>
         </Card>
       </Section>
+      <Themes />
       <Games />
       {started && <Section title="Where the time went"><Practice totals={progress.totals} /></Section>}
       <Milestones milestones={progress.milestones} />

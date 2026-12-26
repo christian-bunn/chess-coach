@@ -132,8 +132,11 @@ def test_a_full_plan_fits_and_is_in_order(minutes):
 def test_the_games_clock_is_in_the_link():
     """And it's one that New game has."""
     source = (Path(__file__).resolve().parents[2] / "frontend/src/board/clock.ts").read_text(encoding="utf-8")
-    controls = {i: (int(m), int(s)) for i, m, s in
-                re.findall(r"id: '([^']+)', label: '[^']+', minutes: (\d+), increment: (\d+)", source)}
+    # The ones New game offers without typing: "10", or "10+5" with seconds added each move.
+    offered = re.search(r"TIME_CONTROLS[^=]*=\s*\[([^\]]+)\]", source)
+    assert offered, "clock.ts no longer lists its time controls the way this test reads them"
+    controls = {i: (int(m), int(s or 0)) for i, m, s in re.findall(r"'((\d+)(?:\+(\d+))?)'", offered.group(1))}
+    assert len(controls) >= 8
     for minutes in MINUTES:
         game = next(t for t in plan(NOTHING_DUE, minutes=minutes).tasks if t.kind == "game")
         query = parse_qs(urlsplit(game.page).query)

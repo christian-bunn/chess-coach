@@ -201,9 +201,9 @@ def snapshot_of(library):
 
 
 class TestPlayedGames:
-    def reviewed(self, tmp_path):
+    def reviewed(self, tmp_path, moves=HANGS_QUEEN):
         library = GameLibrary(tmp_path / "other")
-        library.add(imported(pgn(HANGS_QUEEN)))
+        library.add(imported(pgn(moves)))
         run_all(library)
         return snapshot_of(library) | {"result": "You resigned. Your opponent wins this one."}
 
@@ -217,6 +217,22 @@ class TestPlayedGames:
         assert (game["opponent"], game["opponent_rating"], game["mode"]) == ("Biscuit", 700, "graded")
         assert game["opening"].startswith("Scandinavian") and game["accuracy"] is not None
         assert library.report(gid)["helped"] is False and len(library.reports()) == 1
+
+    def test_a_timed_game_says_how_long_the_moves_took(self, tmp_path):
+        library, snapshot = GameLibrary(tmp_path / "games"), self.reviewed(tmp_path, "1. e4 d5 2. d4 dxe4 3. Qg4 Bxg4")
+        play = dict(opponent="Biscuit", opponent_rating=700, mode="graded")
+        quick = [590.0 - n for n in range(len(snapshot["plies"]))]
+        gid = library.add_played(snapshot, **play, time_control="600", clocks=quick)
+        [game] = library.list()
+        assert (game["time_control"], game["speed"]) == ("600", "rapid") and library.get(gid)["clocks"] == quick
+        hung = next(m for m in library.report(gid)["mistakes"] if m["ply"] == 5)
+        assert hung["seconds"] == 2.0 and "too_fast" in hung["also"]
+
+    def test_clocks_that_dont_go_with_the_moves_are_left_out(self, tmp_path):
+        library, snapshot = GameLibrary(tmp_path / "games"), self.reviewed(tmp_path)
+        play = dict(opponent="Biscuit", opponent_rating=700, mode="graded")
+        gid = library.add_played(snapshot, **play, time_control="180+2", clocks=[170.0])
+        assert library.get(gid)["clocks"] is None and library.get(gid)["speed"] == "blitz"
 
     def test_the_same_game_twice_in_a_row_is_one_game(self, tmp_path):
         now = datetime(2026, 12, 1, tzinfo=UTC)

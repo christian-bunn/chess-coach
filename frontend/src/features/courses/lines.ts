@@ -54,9 +54,39 @@ export function movesFrom(sans: string[], start: number): string {
 /** "5.d5" or "5...Ne7", as the notes write moves. */
 export const label = (at: number, san: string) => movesFrom([...Array(at).fill(''), san], at)
 
-/** The address of a run. `everything` goes on to whatever else is due, in any course. */
-export function runAddress(course: string, line: string, mode: Mode, everything = false): string {
-  return `/learn/courses/${course}?line=${line}&mode=${mode}${everything ? '&everything=1' : ''}`
+/** What a session goes on to after the line on the board. It lives in the address, so a reload keeps it. Lines of any
+ * course are written "course:line" (see refOf). */
+export interface Queue {
+  /** Whatever is due, in any course. */
+  everything: boolean
+  /** Only these lines of this course (their ids), due or not; null if the session isn't about a set of lines. */
+  lines: string[] | null
+  /** Lines that went wrong, to play once more before the session ends. */
+  again: string[]
+  /** Lines put off until the others are done. */
+  skipped: string[]
+}
+
+export const refOf = (course: string, line: string) => `${course}:${line}`
+
+/** The address of a run. */
+export function runAddress(course: string, line: string, mode: Mode, queue: Partial<Queue> = {}): string {
+  const { everything = false, lines = null, again = [], skipped = [] } = queue
+  return [
+    `/learn/courses/${course}?line=${line}&mode=${mode}`,
+    everything && 'everything=1',
+    lines && `lines=${lines.join(',')}`, // empty on a chapter's last line, which is still part of that session
+    again.length > 0 && `again=${again.join(',')}`,
+    skipped.length > 0 && `skipped=${skipped.join(',')}`,
+  ].filter(Boolean).join('&')
+}
+
+/** The rest of the session, from an address made by runAddress. */
+export function queueFrom(query: URLSearchParams): Queue {
+  const list = (name: string) => (query.get(name) ?? '').split(',').filter(Boolean)
+  return {
+    everything: query.has('everything'), lines: query.has('lines') ? list('lines') : null, again: list('again'), skipped: list('skipped'),
+  }
 }
 
 export const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`

@@ -1,7 +1,7 @@
 import type { Classification, MoveGrade } from '../api'
 import { GOOD_GRADES, GRADE_META } from '../board/grades'
 import type { BoardPreview } from '../board/moveRefs'
-import { buildGame, moveLabel, type ReviewSnapshot } from '../board/game'
+import { buildGame, gameFrom, moveLabel, type ReviewSnapshot } from '../board/game'
 
 /** The grades the review counts, best first. */
 export const REVIEW_GRADES: Classification[] = [
@@ -58,15 +58,27 @@ export function costliest(moments: MoveGrade[], limit = 5): MoveGrade[] {
   return moments.filter(hadBetter).sort((a, b) => cost(b) - cost(a)).slice(0, limit).sort((a, b) => a.ply - b.ply)
 }
 
-/** A comment without its first word, where that's only the grade ("Mistake. ..."), which is shown already. */
-export function withoutGrade(message: string): string {
-  return message.replace(/^(Inaccuracy|Mistake|Blunder)[.!] (?=\S)/, '')
+/** The student's inaccuracies, mistakes, misses and blunders, and any mate they missed: what "next mistake" goes to. */
+export function mistakes(review: ReviewSnapshot): MoveGrade[] {
+  return keyMoments(review).filter((g) => g.classification !== 'great')
 }
 
-/** A comment without the sentence naming the better move ("3.d4 was better."), which would give the answer away
- * while retrying. */
+/** A comment without its first words, where they're only the grade and whose it is ("Mistake. ...", "Blunder by your
+ * opponent! ..."), which are shown already. */
+export function withoutGrade(message: string): string {
+  return message.replace(/^(Inaccuracy|Mistake|Blunder)( by your opponent)?[.!] (?=\S)/, '')
+}
+
+/** "12.Nf3 12...Nc6 13.d4": a line in SAN from the 0-based ply `from`. Every move has its number, so that each can be
+ * pointed at to see it on the board (moveRefs.ts). */
+export function numberedLine(line: string[], from: number): string {
+  return line.map((san, i) => moveLabel(from + i, san).replace(' ', '')).join(' ')
+}
+
+/** A comment without the sentence naming the better move ("3.d4 was better.", "3.d4 was a little stronger."), which
+ * would give the answer away while retrying. */
 export function withoutAnswer(message: string): string {
-  return message.replace(/ \S+ was better\.$/, '')
+  return message.replace(/ \S+ was (better|a little stronger)\.$/, '')
 }
 
 /** Whether the engine had a clearly better move than `grade`'s. */
@@ -79,21 +91,25 @@ export function notBest(grade: MoveGrade): boolean {
   return grade.classification !== 'forced' && !!grade.best_move && grade.best_move !== grade.uci
 }
 
+/** How the engine's better move is shown: not at all, as an arrow on the position after the move, or compared with the
+ * move, both as arrows on the position before it. */
+export type ShowBest = 'no' | 'arrow' | 'compare'
+
 /**
  * The board for move `ply` (1 = White's first) of the reviewed game: the position after it, with its grade on
- * the piece that moved. With `withBest`, the position before it instead, with the move and the engine's best
- * move drawn as arrows.
+ * the piece that moved, and the engine's better move as `showBest` says.
  */
-export function previewMove(review: ReviewSnapshot, ply: number, withBest = false): BoardPreview {
+export function previewMove(review: ReviewSnapshot, ply: number, showBest: ShowBest = 'no'): BoardPreview {
   const played = review.plies[ply - 1]
   const grade = played.grade
-  const best = withBest && grade && notBest(grade) ? grade : null
+  const best = showBest !== 'no' && grade && notBest(grade) ? grade : null
+  const before = best !== null && showBest === 'compare'
   return {
-    fen: buildGame(review.plies.slice(0, best ? ply - 1 : ply)).fen(),
+    fen: buildGame(review.plies.slice(0, before ? ply - 1 : ply)).fen(),
     from: played.uci.slice(0, 2),
     to: played.uci.slice(2, 4),
-    played: !best,
-    badge: !best ? grade?.classification : undefined,
+    played: !before,
+    badge: !before ? grade?.classification : undefined,
     label:
       moveLabel(ply - 1, played.san) +
       (grade ? ` · ${GRADE_META[grade.classification].label}` : '') +
@@ -112,4 +128,15 @@ export function winningChances(review: ReviewSnapshot): number[] {
     chances.push(last)
   }
   return chances
+}
+
+/** What a PGN of the game can say with nothing but the review to go on. */
+export function headersOf(review: ReviewSnapshot): Record<string, string | undefined> {
+  const mine = review.userColor === 'white'
+  const end = gameFrom(review.plies.map((p) => p.uci))
+  return {
+    White: mine ? 'You' : 'Opponent',
+    Black: mine ? 'Opponent' : 'You',
+    Result: end.isCheckmate() ? (end.turn() === 'w' ? '0-1' : '1-0') : end.isDraw() ? '1/2-1/2' : undefined,
+  }
 }

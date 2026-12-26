@@ -72,7 +72,7 @@ export interface StepResult {
   extra: string[]
 }
 
-export type DrillKind = 'square' | 'choice' | 'route' | 'squares' | 'moves'
+export type DrillKind = 'square' | 'name' | 'choice' | 'route' | 'squares' | 'moves'
 
 export interface VisionDrill {
   id: string
@@ -88,6 +88,8 @@ export interface VisionDrill {
   best: Record<string, number>
   runs: number
   last: string | null
+  /** The last runs, oldest first: only those since the level they were played at has been kept. */
+  history: { day: string; level: number; score: number }[]
 }
 
 export interface VisionQuestion {

@@ -367,6 +367,21 @@ def test_a_field_from_a_newer_version_is_ignored(tmp_path):
     assert EndgameStore(path).get("endgame", "queen").attempts == 2
 
 
+def test_the_quickest_win_and_what_counts_as_done(tmp_path):
+    path = tmp_path / "endgames.json"
+    path.write_text('{"version": 1, "endgame": {"queen": {"attempts": 2, "wins": 1}}}')  # from before it was kept
+    store = EndgameStore(path)
+    assert store.get("endgame", "queen").best_moves is None
+    store.record("endgame", "queen", passed=True, clean=True, moves=12)
+    store.record("endgame", "queen", passed=True, clean=True, moves=15)
+    store.record("endgame", "queen", passed=True, clean=False, moves=4)
+    store.record("endgame", "rook", passed=False, clean=False, moves=40)
+    again = EndgameStore(path)
+    assert again.get("endgame", "queen").best_moves == 12 and again.get("endgame", "rook").best_moves is None
+    counts = again.summary()["endgame"]
+    assert (counts["tried"], counts["done"]) == (2, 1)
+
+
 def test_what_to_do_next(tmp_path):
     clock = Clock()
     store = EndgameStore(tmp_path / "endgames.json", clock)

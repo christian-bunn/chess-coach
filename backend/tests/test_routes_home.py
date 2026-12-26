@@ -1,6 +1,6 @@
 """Home's API: setup, the day's plan made from every feature, and Progress, whatever state the rest is in."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -183,3 +183,27 @@ def test_the_real_features_all_give_fields_the_plan_knows(running):
         if hasattr(feature, "rating_history"):
             assert all({"at", "rating"} <= set(point) for point in feature.rating_history(state)), name
     assert isinstance(home.gather(state), Signals)
+
+
+def test_a_copy_of_everything_to_download(student, tmp_path, monkeypatch):
+    import io
+    import zipfile
+
+    from app import backup
+
+    monkeypatch.setattr(student.state, "progress_dir", tmp_path)
+    (tmp_path / "profile.json").write_text("{}")
+    backup.daily(tmp_path, date(2026, 12, 20))
+    listed = get(student, "/backups")
+    assert [c["day"] for c in listed["copies"]] == ["2026-12-20"] and listed["folder"].endswith("backups")
+    answer = student.client.get("/api/home/backup")
+    assert answer.status_code == 200 and answer.headers["content-type"] == "application/zip"
+    assert "chess-coach-progress-2026-12-21.zip" in answer.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(answer.content)) as archive:
+        assert archive.namelist() == ["profile.json"]
+
+
+def test_home_has_the_last_game(student, monkeypatch):
+    assert "last_game" in get(student)
+    monkeypatch.setattr(student.state, "library", SimpleNamespace(list=lambda: [{"id": "abc", "opponent": "Rosie"}]))
+    assert get(student)["last_game"] == {"id": "abc", "opponent": "Rosie"}

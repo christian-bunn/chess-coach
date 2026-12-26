@@ -25,8 +25,9 @@ class Library:
     def __init__(self):
         self.games = []
 
-    def add_played(self, snapshot, *, opponent, opponent_rating, mode, seconds=None):
+    def add_played(self, snapshot, *, opponent, opponent_rating, mode, seconds=None, time_control=None, clocks=None):
         self.games.append((snapshot, opponent, opponent_rating, mode, seconds))
+        self.timing = time_control, clocks
         return f"library-{len(self.games)}"
 
 
@@ -120,6 +121,19 @@ def test_a_finished_game_is_recorded_once(client):
     assert (again["before"], again["after"]) == (first["before"], first["after"])
     assert len(state.activity.records()) == len(state.library.games) == len(state.play_rating.games) == 1
     assert client.get("/api/bots").json()["bots"][3]["record"]["wins"] == 1
+
+
+def test_a_timed_game_is_kept_with_its_clock(client):
+    moves = ucis(SIX_MOVES)
+    clocks = [None, None, *(300.0 - n for n in range(len(moves) - 2))]
+    body = finished(moves, time_control="300+3", clocks=clocks)
+    assert client.post("/api/bots/games", json=body).json()["game"] == "library-1"
+    assert client.app.state.library.timing == ("300+3", clocks)
+    for wrong in ({"time_control": "5 min"}, {"clocks": [-1.0]}):
+        assert client.post("/api/bots/games", json=body | wrong).status_code == 422
+    # A page from before games kept their clock sends neither.
+    client.post("/api/bots/games", json=finished(moves, id="game-0002"))
+    assert client.app.state.library.timing == (None, None)
 
 
 def test_coached_games_are_kept_but_dont_move_the_rating(client):

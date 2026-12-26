@@ -1,5 +1,8 @@
 """End-to-end API tests against a real Stockfish."""
 
+import json
+import time
+
 import chess
 import pytest
 from fastapi.testclient import TestClient
@@ -46,6 +49,60 @@ def test_health(client):
 def test_start_position_is_roughly_equal(client):
     ev = client.post("/api/analyze", json={"moves": []}).json()["eval"]
     assert 45 < ev["white_win"] < 60
+
+
+def test_analysis_says_how_deep_it_looked(client):
+    assert client.post("/api/analyze", json={"moves": []}).json()["depth"] >= 1
+    over = client.post("/api/analyze", json={"moves": ["f2f3", "e7e5", "g2g4", "d8h4"]}).json()
+    assert over["lines"] == [] and over["depth"] is None
+
+
+def test_looking_deeper_is_kept_apart(client, monkeypatch):
+    monkeypatch.setattr("app.engine.DEEP_TIME", 0.1)
+    engines, fen = client.app.state.engines, "4k3/8/8/8/8/8/4P3/4K3 w - - 0 9"
+    usual = client.post("/api/analyze", json={"fen": fen}).json()
+    deep = client.post("/api/analyze", json={"fen": fen, "deep": True}).json()
+    assert deep["lines"] and deep["depth"] >= 1
+    assert f"{fen}|" in engines._cache and f"deep|{fen}|" in engines._cache
+    assert client.post("/api/analyze", json={"fen": fen}).json() == usual
+
+
+def test_looking_deeper_stops_when_the_page_moves_on(client):
+    engines, fen = client.app.state.engines, "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3"
+    body = json.dumps({"fen": fen, "deep": True}).encode()
+    messages, sent = [{"type": "http.request", "body": body, "more_body": False}], []
+
+    async def receive():
+        return messages.pop(0) if messages else {"type": "http.disconnect"}
+
+    async def send(message):
+        sent.append(message)
+
+    async def ask():
+        await client.app({
+            "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "path": "/api/analyze",
+            "raw_path": b"/api/analyze", "query_string": b"", "scheme": "http", "server": ("testserver", 80),
+            "client": ("127.0.0.1", 1), "app": client.app,
+            "headers": [(b"host", b"testserver"), (b"content-type", b"application/json")],
+        }, receive, send)
+
+    began = time.monotonic()
+    client.portal.call(ask)
+    assert not engines._analyse_lock.locked()
+    assert client.post("/api/analyze", json={"fen": fen}).json()["lines"]  # and the engine still answers
+    assert time.monotonic() - began < 5 and f"deep|{fen}|" not in engines._cache
+
+
+def test_threat(client):
+    def threat(**body):
+        response = client.post("/api/threat", json=body)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    assert threat(moves=SCHOLARS_SETUP[:5]) == {"uci": "h5f7", "san": "Qxf7#"}
+    assert threat(moves=[]) is None  # a quiet best move isn't a threat
+    assert threat(moves=["e2e4", "f7f6", "d1h5"]) is None  # in check: that comes first
+    assert client.post("/api/threat", json={"moves": ["e2e5"]}).status_code == 400
 
 
 def test_normal_opening_move_is_book(client):

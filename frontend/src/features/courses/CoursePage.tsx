@@ -1,15 +1,21 @@
+import { useState } from 'react'
 import { navigate } from '../../router'
 import { fromNow } from '../../time'
 import { Button, Card, Chip, Icon, Page, Ring, Section } from '../../ui'
-import type { Course, CourseLine } from './api'
+import * as api from './api'
 import { branch, count, dueLines, isDue, MASTERED, movesFrom, newLines, runAddress } from './lines'
 import { MiniBoard } from './MiniBoard'
 import { useKeys } from './useKeys'
+import { forgetRun } from './useRun'
 
 const A_DAY = 2 // new lines
 
 /** A course: its plan, the one thing to do next, and every line with how well it's known. */
-export function CoursePage({ course }: { course: Course }) {
+export function CoursePage({ course, forgotten }: {
+  course: api.Course
+  /** Lines (by id) were put back to new. */
+  forgotten: (lines: string[], summary: api.Counts) => void
+}) {
   const due = dueLines(course)
   const fresh = newLines(course)
   const { summary } = course
@@ -19,6 +25,12 @@ export function CoursePage({ course }: { course: Course }) {
   // On a page that scrolls, Space scrolls it.
   useKeys(null, nextTo ? { Enter: () => navigate(nextTo) } : {})
   const days = Math.ceil(fresh.length / A_DAY)
+  const learned = course.lines.filter((l) => l.progress)
+  const putBack = async (lines: api.CourseLine[], forget: () => Promise<{ summary: api.Counts }>) => {
+    const { summary } = await forget()
+    for (const l of lines) forgetRun(course.id, l.id) // a run left half way is of a line they no longer know
+    forgotten(lines.map((l) => l.id), summary)
+  }
   return (
     <Page title={course.name} intro={course.description} back={{ to: '/learn/courses', label: 'Courses' }}>
       <Card className="courses-hero">
@@ -38,7 +50,7 @@ export function CoursePage({ course }: { course: Course }) {
               {due.length > 0
                 ? fresh.length > 0 && `Then ${count(fresh.length, 'new line')} to go.`
                 : fresh.length > 0
-                  ? `${fresh[0].title}. ${days <= 1 ? 'Nearly there.' : `At ${A_DAY} new lines a day, you'd finish in ${days} days.`}`
+                  ? `${fresh[0].title}. ${days <= 1 ? 'Nearly there.' : `At ${A_DAY} new lines a day, you'd finish in ${days} days.`}${soonest ? ` The next review is ${fromNow(soonest)}.` : ''}`
                   : `You know the whole course. The next review is ${soonest ? fromNow(soonest) : 'not set'}.`}
             </span>
           </div>
@@ -47,20 +59,74 @@ export function CoursePage({ course }: { course: Course }) {
       </Card>
       {course.chapters.map((title, i) => {
         const lines = course.lines.filter((l) => l.chapter === i)
+        const known = lines.filter((l) => l.progress).map((l) => l.id)
         return (
-          <Section key={title} title={title} aside={<span className="muted">{lines.filter((l) => l.progress).length} of {lines.length}</span>}>
+          <Section key={title} title={title} aside={
+            <span className="courses-chapter-aside">
+              {known.length > 0 && (
+                <Button
+                  size="small" icon="refresh" to={runAddress(course.id, known[0], 'review', { lines: known.slice(1) })}
+                  title="Play the lines you've learned here from memory, due or not"
+                >
+                  Practise this chapter
+                </Button>
+              )}
+              <span className="muted">{known.length} of {lines.length}</span>
+            </span>
+          }>
             <p className="courses-chapter-intro">{course.intros[i]}</p>
             <ol className="courses-lines">
-              {lines.map((l) => <LineRow key={l.id} course={course} line={l} next={l === next} />)}
+              {lines.map((l) => <LineRow key={l.id} course={course} line={l} next={l === next} putBack={() => putBack([l], () => api.forget(course.id, l.id))} />)}
             </ol>
           </Section>
         )
       })}
+      {learned.length > 0 && (
+        <div className="courses-reset">
+          <PutBack
+            what="Put the whole course back to new"
+            question={`Put ${learned.length === 1 ? 'the line' : `all ${learned.length} lines`} you've learned here back to new?`}
+            onYes={() => putBack(learned, () => api.forgetAll(course.id))}
+          >
+            Start the course over
+          </PutBack>
+        </div>
+      )}
     </Page>
   )
 }
 
-function LineRow({ course, line, next }: { course: Course; line: CourseLine; next: boolean }) {
+/** Forgetting what's been learned, asked about first. With nothing inside, the button is only its icon. */
+function PutBack({ what, question, onYes, children }: {
+  what: string
+  question: string
+  onYes: () => Promise<void>
+  children?: string
+}) {
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  if (!asking) return <Button variant="quiet" icon="trash" title={what} aria-label={what} onClick={() => setAsking(true)}>{children}</Button>
+  const yes = () => {
+    setBusy(true)
+    setError(null)
+    onYes().then(() => setAsking(false), (e: Error) => setError(e.message)).finally(() => setBusy(false))
+  }
+  return (
+    <div className="courses-ask" role="group" aria-label={question}>
+      <span>{error ?? question}</span>
+      <Button variant="danger" size="small" disabled={busy} onClick={yes}>{error ? 'Try again' : 'Yes, start over'}</Button>
+      <Button size="small" autoFocus disabled={busy} onClick={() => setAsking(false)}>Keep it</Button>
+    </div>
+  )
+}
+
+function LineRow({ course, line, next, putBack }: {
+  course: api.Course
+  line: api.CourseLine
+  next: boolean
+  putBack: () => Promise<void>
+}) {
   const p = line.progress
   const due = isDue(line)
   const mastered = !due && p !== null && p.streak >= MASTERED
@@ -82,10 +148,13 @@ function LineRow({ course, line, next }: { course: Course; line: CourseLine; nex
         </span>
       </button>
       {p && (
-        <Button
-          variant="quiet" icon="eye" title="Go through it with the moves shown" aria-label={`Go through "${line.title}" with the moves shown`}
-          to={runAddress(course.id, line.id, 'learn')}
-        />
+        <>
+          <Button
+            variant="quiet" icon="eye" title="Go through it with the moves shown" aria-label={`Go through "${line.title}" with the moves shown`}
+            to={runAddress(course.id, line.id, 'learn')}
+          />
+          <PutBack what={`Put "${line.title}" back to new`} question="Put this line back to new?" onYes={putBack} />
+        </>
       )}
     </li>
   )

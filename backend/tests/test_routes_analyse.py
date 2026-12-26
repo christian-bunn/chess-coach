@@ -160,6 +160,39 @@ def test_what_the_games_say(client):
     assert isinstance(weakness, Weakness) and weakness.theme == "hangingPiece" and not weakness.certain
 
 
+def test_what_some_of_the_games_say(client):
+    two = PGN + "\n" + PGN.replace("2026.11.02", "2026.08.01").replace("[Result", '[TimeControl "180"]\n[Result', 1)
+    client.post("/api/games/import-pgn", json={"text": two, "color": "white"})
+    wait_until_done(client)
+
+    def games(**asked):
+        return client.get("/api/analyse/overview", params=asked).json()["games"]
+
+    said = client.get("/api/analyse/overview").json()
+    assert said["games"] == said["all_games"] == 2 and said["choices"] == {"sources": ["pgn"], "speeds": ["blitz"]}
+    assert games(source="pgn") == 2 and games(source="lichess") == 0
+    assert games(speed="blitz") == 1 and games(speed="rapid") == 0
+    assert games(since="2026-11-02") == 1 and games(since="2026-08-01") == 2 and games(since="2026-11-03") == 0
+    assert client.get("/api/analyse/overview?source=lichess").json()["all_games"] == 2
+    assert client.get("/api/analyse/overview?since=yesterday").status_code == 422
+
+
+def test_reading_a_game_for_the_board(client):
+    def read(text):
+        answer = client.post("/api/analyse/pgn", json={"text": text})
+        return answer.json() if answer.status_code == 200 else answer.json()["detail"]
+
+    # Two comments in a row, a mark after a comment, a variation, and another game after it.
+    messy = "1. e4 {one} {two} e5 {hm} $6 (1... c5 2. Nf3) 2. Nf3 *\n\n[Event \"Next\"]\n\n1. d4 *\n"
+    assert read(messy) == {"moves": ["e2e4", "e7e5", "g1f3"], "fen": None}
+    fen = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 5"
+    assert read(f'[SetUp "1"]\n[FEN "{fen}"]\n\n5. e4 *') == {"moves": ["e2e4"], "fen": fen}
+    assert "no moves" in read("") and "moves" in read("hello there")
+    assert read("1. e4 e5 2. Ke3 Nf6 *") .startswith("White's move 2 in that game can't be played.")
+    assert "isn't standard chess" in read('[Variant "Atomic"]\n\n1. e4 e5 *')
+    assert "where that game starts" in read('[SetUp "1"]\n[FEN "nonsense"]\n\n1. e4 *')
+
+
 def test_old_saved_games_are_there(client, tmp_path):
     bring_in(client)
     wait_until_done(client)

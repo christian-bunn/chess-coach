@@ -14,6 +14,29 @@
 .home-side .card {
   padding: 18px;
 }
+.home-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.home-quick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 4px;
+}
+.home-quick > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.home-last {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
 
 .home-plan {
   padding: 26px 28px 20px;

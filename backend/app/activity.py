@@ -23,7 +23,7 @@ Kinds, and what goes in `detail`:
     endgame  an endgame drill played out. ok: reached its goal. drill, group
     mate     a checkmate drill. ok: solved. drill, pattern
     lesson   a fundamentals lesson finished. ok: True. lesson
-    vision   a board-vision drill finished. drill, score
+    vision   a board-vision drill finished. drill, level, score
 """
 
 from __future__ import annotations

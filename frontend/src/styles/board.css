@@ -21,6 +21,14 @@
 .stage.timed {
   --around: 250px;
 }
+/* A row under the board (step buttons, a line about what's showing) needs its height too, so that the whole board
+   and both clocks stay in view. */
+.stage.has-under {
+  --around: 200px;
+}
+.stage.timed.has-under {
+  --around: 294px;
+}
 .stage.no-eval {
   --bar: 0px;
 }

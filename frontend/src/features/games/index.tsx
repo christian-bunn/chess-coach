@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
 import { useRoute } from '../../router'
-import { Button, Empty, Failed, Loading, Page } from '../../ui'
+import { Button, Callout, Empty, Failed, Loading, Page } from '../../ui'
 import { AnalyseTabs } from '../analyse/AnalyseTabs'
-import { games as api, type GameSummary } from './api'
+import { SOURCES, games as api, type GameSummary, type Site } from './api'
 import { GameList } from './GameList'
 import { GamePage } from './GamePage'
 import './games.css'
 import { ImportGames } from './ImportGames'
+import { lastSpeeds } from './lastSpeeds'
 import { QueueCard } from './QueueCard'
 import { useQueue } from './useQueue'
 
@@ -43,9 +44,45 @@ function AllGames({ left }: { left: MutableRefObject<Left> }) {
   }, [left])
   const queue = useQueue(refresh)
 
+  const accounts = Object.entries(queue.queue?.accounts ?? {}).filter(([, name]) => name) as [Site, string][]
+  const [fetching, setFetching] = useState(false)
+  const [news, setNews] = useState<{ added: number; lines: string[]; failed: boolean } | null>(null)
+  /** The latest games of every account used before. One that doesn't answer doesn't keep the others from coming in. */
+  const fetchNew = async () => {
+    setFetching(true)
+    setNews(null)
+    const found = { added: 0, lines: [] as string[], failed: false }
+    for (const [site, name] of accounts) {
+      try {
+        const { added, text } = await api.importFrom(site, name, 50, lastSpeeds())
+        found.added += added
+        found.lines.push(`${SOURCES[site]}: ${text}`)
+      } catch (e) {
+        found.failed = true
+        found.lines.push(`${SOURCES[site]}: ${(e as Error).message}`)
+      }
+    }
+    setFetching(false)
+    setNews(found)
+    refresh()
+    void queue.refresh()
+  }
+
   const importing = <Button variant="primary" icon="download" to="/analyse/games/import">Bring in games</Button>
   return (
-    <Page title="Your games" actions={<><AnalyseTabs at="games" />{games && games.length > 0 && importing}</>}>
+    <Page title="Your games" actions={<><AnalyseTabs at="games" />{games && games.length > 0 && (
+        <>
+          {accounts.length > 0 && (
+            <Button
+              icon="refresh" disabled={fetching} onClick={() => void fetchNew()}
+              title={`Asks for the latest games of ${accounts.map(([site, name]) => `${name} on ${SOURCES[site]}`).join(' and ')}`}
+            >
+              {fetching ? 'Getting them…' : 'Get my new games'}
+            </Button>
+          )}
+          {importing}
+        </>
+      )}</>}>
       {error && !games ? (
         <Failed error={error} onRetry={refresh} />
       ) : !games ? (
@@ -62,6 +99,11 @@ function AllGames({ left }: { left: MutableRefObject<Left> }) {
             left.current = { games, top: page()?.scrollTop ?? 0 }
           }}
         >
+          {news && (
+            <Callout tone={news.failed ? 'bad' : news.added > 0 ? 'good' : 'info'} title={news.added > 0 ? 'They’re in' : news.failed ? "That didn't work" : 'Nothing new'}>
+              {news.lines.map((line) => <p key={line}>{line}</p>)}
+            </Callout>
+          )}
           <QueueCard {...queue} />
           <GameList games={games} drawnTo={left.current.top} />
         </div>

@@ -414,3 +414,8 @@ textarea::placeholder {
     gap: 10px;
   }
 }
+
+.setting-row .volume {
+  width: min(220px, 40vw);
+  accent-color: var(--accent);
+}

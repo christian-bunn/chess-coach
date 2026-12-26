@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { defaultPieces } from 'react-chessboard'
-import type { Side } from '../../board/game'
+import { sans, type Side } from '../../board/game'
+import { useMoveKeys } from '../../board/useMoveKeys'
 import { boardColours, usePrefs } from '../../prefs'
 import { fromNow } from '../../time'
 import { Chip, Icon, type IconName } from '../../ui'
@@ -41,6 +42,8 @@ export function comesBack(progress: Progress): string {
   return progress.streak > 0 ? `It comes back ${when}, to check that it's stuck.` : `It comes back ${when}.`
 }
 
+export const countMoves = (n: number) => `${n} ${n === 1 ? 'move' : 'moves'}`
+
 /** Enter and Space press the obvious button, unless the student is on another one. H asks for a hint. */
 export function useKeys(go: (() => void) | null, hint: (() => void) | null = null) {
   const latest = useRef({ go, hint })
@@ -49,16 +52,82 @@ export function useKeys(go: (() => void) | null, hint: (() => void) | null = nul
     const pressed = (e: KeyboardEvent) => {
       if (isTyping(e) || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
       const { go, hint } = latest.current
-      const does = e.key === 'Enter' || e.key === ' ' ? go : e.key === 'h' ? hint : null
+      const does = e.key === 'Enter' || e.key === ' ' ? go : e.key.toLowerCase() === 'h' ? hint : null
       if (!does || (does === go && (e.target as HTMLElement).closest('button, a, summary'))) return
       // Taken before the board sees it, which would pick up the piece that was clicked last.
       e.preventDefault()
       e.stopPropagation()
       does()
     }
+    // A button that was clicked lets go of the keyboard, so Enter is still for going on. `detail` counts the clicks of a
+    // mouse or a finger; it's 0 when the button was pressed with a key.
+    const clicked = (e: MouseEvent) => {
+      const button = (e.target as HTMLElement).closest?.('button, summary')
+      if (e.detail > 0 && button && button === document.activeElement && !button.closest('dialog')) (button as HTMLElement).blur()
+    }
     window.addEventListener('keydown', pressed, true)
-    return () => window.removeEventListener('keydown', pressed, true)
+    window.addEventListener('click', clicked)
+    return () => {
+      window.removeEventListener('keydown', pressed, true)
+      window.removeEventListener('click', clicked)
+    }
   }, [])
+}
+
+/** Looking back over a run's moves, with the arrow keys or the buttons. `at` of its `total` moves are on the board;
+ * `live` is the position being played from. A new move, or a new `phase` of the run, comes back to that one. */
+export function useLook(total: number, phase: string) {
+  const [look, setLook] = useState<number | null>(null)
+  useEffect(() => setLook(null), [total, phase])
+  const at = look === null ? total : Math.min(look, total)
+  const step = (to: number) => setLook(to >= total ? null : Math.max(0, to))
+  useMoveKeys(total === 0 ? null : {
+    back: () => step(at - 1),
+    forward: () => step(at + 1),
+    first: () => step(0),
+    last: () => step(total),
+  })
+  return { at, live: at === total, step }
+}
+
+/** The number that goes in front of the move at 0-based ply `i`, counted from `fen`; nothing for Black's, unless it
+ * comes first. */
+function moveNumber(fen: string, i: number, first: boolean): string {
+  const black = fen.split(' ')[1] === 'b' ? 1 : 0
+  const n = Math.floor((i + black) / 2) + 1
+  return i % 2 === black ? `${n}.` : first ? `${n}…` : ''
+}
+
+/** "3… Kd6 4. e5" for moves in SAN that start at 0-based ply `from`. */
+export const lineText = (fen: string, from: number, line: string[]) =>
+  line.map((san, i) => `${moveNumber(fen, from + i, i === 0)} ${san}`.trim()).join(' ')
+
+/** The moves so far, on one line that wraps. Choosing one shows the board after it. */
+export function Line({ fen, moves, at, onStep }: { fen: string; moves: string[]; at: number; onStep: (ply: number) => void }) {
+  const text = useMemo(() => sans(moves, fen), [moves, fen])
+  const box = useRef<HTMLParagraphElement>(null)
+  // The move on the board is kept in view, without scrolling anything else.
+  useEffect(() => {
+    const move = box.current?.querySelector<HTMLElement>('[aria-current]')
+    if (!box.current || !move) return
+    const top = move.offsetTop - box.current.offsetTop
+    if (top < box.current.scrollTop || top + move.offsetHeight > box.current.scrollTop + box.current.clientHeight) {
+      box.current.scrollTo({ top: top - box.current.clientHeight / 2 })
+    }
+  }, [at, moves.length])
+  return (
+    <p className="endgames-moves" ref={box} role="group" aria-label="Moves">
+      {text.map((san, i) => {
+        const number = moveNumber(fen, i, i === 0)
+        return (
+          <span key={i}>
+            {number && <i>{number}</i>}
+            <button type="button" aria-current={i + 1 === at || undefined} onClick={() => onStep(i + 1)} title="Show this position">{san}</button>
+          </span>
+        )
+      })}
+    </p>
+  )
 }
 
 /** The end of a run: what was done, and what's next. */

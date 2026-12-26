@@ -1,5 +1,14 @@
 /* The Learn page: a card for each part, with how far along it is. */
 
+/* What to do next, above the cards */
+.learn-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+
 .learn-card {
   display: flex;
   flex-direction: column;

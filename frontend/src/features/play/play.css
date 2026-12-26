@@ -188,6 +188,20 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.play-custom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 0.9rem;
+}
+.play-custom label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.play-custom input {
+  width: 4.6em;
+}
 .play-note {
   font-size: 0.86rem;
   color: var(--muted);
@@ -218,7 +232,41 @@
   align-self: center;
 }
 
+/* Under the board */
+
+.play-under {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 38px;
+}
+.play-under .step-buttons {
+  flex: none;
+  grid-auto-columns: 42px;
+}
+/* On an earlier position: it has to be plain that this isn't the game as it stands. */
+.play-back {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 2px 2px 12px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  font-size: 0.86rem;
+  line-height: 1.25;
+}
+.play-back .btn {
+  flex: none;
+}
+
 /* Beside the game */
+
+.stage-panel .move-nav:empty {
+  display: none;
+}
 
 .play-coach {
   flex: 1;
@@ -314,8 +362,8 @@
 .play-hints .btn:last-child {
   margin-left: auto;
 }
-.play-resign,
-.play-resign:hover:not(:disabled) {
+.play-sure,
+.play-sure:hover:not(:disabled) {
   background: var(--bad-soft);
   border-color: var(--bad);
   color: var(--bad);
@@ -380,7 +428,8 @@
 .play-after .btn {
   padding-inline: 0.6em;
 }
-.play-after .primary {
+.play-after .primary,
+.play-after .play-after-wide {
   grid-column: 1 / -1;
 }
 .play-next {
@@ -436,6 +485,18 @@
     padding: 10px 16px;
     background: var(--bg);
     border-top: 1px solid var(--line);
+  }
+  .play-under {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .play-under .step-buttons {
+    grid-auto-columns: 1fr;
+  }
+  .play-back {
+    flex: none;
+    min-height: 38px;
   }
   .play-feed {
     overflow: visible;

@@ -1,22 +1,47 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BoardStage } from '../../board/BoardStage'
 import { gameFrom, sans, squaresOf } from '../../board/game'
-import { Moves, StepButtons } from '../../review/Moves'
+import { StepButtons } from '../../board/StepButtons'
+import { useMoveKeys } from '../../board/useMoveKeys'
+import { Moves } from '../../review/Moves'
 import { ReviewStage } from '../../review/ReviewStage'
 import '../../review/review.css'
 import { navigate, useRoute } from '../../router'
 import { Button, Callout, Empty, Loading, Page, ProgressBar } from '../../ui'
-import { isTyping } from '../../ui/keys'
 import { SOURCES, day, games, type FullGame } from './api'
 import { lastList } from './lastList'
 import { QueueFailed } from './QueueCard'
 import { useQueue, type QueueState } from './useQueue'
+
+/** What the game's PGN says about it. */
+function headersOf(game: FullGame): Record<string, string | null> {
+  const mine = game.color === 'white'
+  const played = game.played_at ? new Date(game.played_at) : null
+  const two = (n: number) => String(n).padStart(2, '0')
+  return {
+    White: mine ? 'You' : game.opponent,
+    Black: mine ? game.opponent : 'You',
+    [mine ? 'BlackElo' : 'WhiteElo']: game.opponent_rating === null ? null : String(game.opponent_rating),
+    Date: played && `${played.getFullYear()}.${two(played.getMonth() + 1)}.${two(played.getDate())}`,
+    Result: game.outcome && (game.outcome === 'draw' ? '1/2-1/2' : (game.outcome === 'win') === mine ? '1-0' : '0-1'),
+    Site: game.url,
+  }
+}
 
 const back = () => ({ to: lastList(), label: 'Your games' })
 
 /** One game: its review, or the game itself while the coach is still going over it. */
 export function GamePage({ id }: { id: string }) {
   const { query } = useRoute()
+  // The address follows the move on the board, so coming back or reloading opens it there. Not at every step: holding a
+  // key down makes dozens a second, and browsers refuse that many.
+  const address = (ply: number) => `/analyse/games/${encodeURIComponent(id)}?at=${ply}`
+  const settling = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(settling.current), [])
+  const onMove = (ply: number) => {
+    window.clearTimeout(settling.current)
+    settling.current = window.setTimeout(() => navigate(address(ply), { replace: true }), 200)
+  }
   const [game, setGame] = useState<FullGame | null>(null)
   const [error, setError] = useState<string | null>(null)
   const load = useCallback(
@@ -56,6 +81,9 @@ export function GamePage({ id }: { id: string }) {
   if (!game) return <Loading />
   const subtitle = `${day(game.played_at)} · ${SOURCES[game.source]}`
   if (!game.snapshot || game.status === 'waiting') return <Waiting game={game} subtitle={subtitle} onDone={() => void load()} />
+  // ?move= is a link to a mistake, which opens beside the better move; ?at= is only a place in the game.
+  const linked = query.get('move')
+  const start = linked ?? query.get('at')
   return (
     <ReviewStage
       title={`You and ${game.opponent}${game.opponent_rating ? ` (${game.opponent_rating})` : ''}`}
@@ -63,7 +91,12 @@ export function GamePage({ id }: { id: string }) {
       report={game.report}
       subtitle={subtitle}
       back={back()}
-      start={Number(query.get('move')) || undefined}
+      start={start ? Number(start) : undefined}
+      startWithBest={linked !== null}
+      onMove={onMove}
+      address={address}
+      headers={headersOf(game)}
+      link={game.url && (game.source === 'chess.com' || game.source === 'lichess') ? { href: game.url, label: `See it on ${SOURCES[game.source]}` } : null}
       actions={<Delete id={id} />}
     />
   )
@@ -127,15 +160,12 @@ function Waiting({ game, subtitle, onDone }: { game: FullGame; subtitle: string;
     if (queue.queue && !mine) onDone()
     // Only when there's news.
   }, [queue.queue?.waiting, mine])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e)) return
-      if (e.key === 'ArrowLeft') setAt((n) => Math.max(0, n - 1))
-      else if (e.key === 'ArrowRight') setAt((n) => Math.min(game.uci.length, n + 1))
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [game.uci.length])
+  useMoveKeys({
+    back: () => setAt((n) => Math.max(0, n - 1)),
+    forward: () => setAt((n) => Math.min(game.uci.length, n + 1)),
+    first: () => setAt(0),
+    last: () => setAt(game.uci.length),
+  })
   const last = at > 0 ? squaresOf(game.uci[at - 1]) : null
   return (
     <BoardStage
@@ -149,16 +179,31 @@ function Waiting({ game, subtitle, onDone }: { game: FullGame; subtitle: string;
       }}
     >
       {game.result && <h2>{game.result}</h2>}
-      <Progress queue={queue} id={game.id} />
+      <Progress queue={queue} id={game.id} skipped={game.status === 'failed'} />
       <Moves plies={sans(game.uci).map((san) => ({ san, grade: null }))} current={at} onSelect={setAt} />
       <StepButtons at={at} of={game.uci.length} onStep={setAt} />
     </BoardStage>
   )
 }
 
-function Progress({ queue: { queue, change, failed }, id }: { queue: QueueState; id: string }) {
+function Progress({ queue: { queue, change, failed }, id, skipped }: {
+  queue: QueueState
+  id: string
+  /** It was tried, and didn't work. */
+  skipped: boolean
+}) {
   if (failed) return <QueueFailed failed={failed} />
   if (!queue) return <Loading what="One moment…" />
+  const now = queue.current?.id === id ? queue.current : null
+  // Others may be waiting, but this one isn't any more.
+  if ((skipped && !now) || (queue.problem && queue.waiting === 0)) {
+    return (
+      <Callout tone="bad" title="That didn't work">
+        <p>{queue.problem ?? "This game couldn't be analysed, so it was skipped."}</p>
+        <Button size="small" icon="refresh" onClick={() => void change({ first: id })}>Try again</Button>
+      </Callout>
+    )
+  }
   if (queue.paused) {
     return (
       <Callout tone="accent" title="Going over games is paused">
@@ -166,15 +211,6 @@ function Progress({ queue: { queue, change, failed }, id }: { queue: QueueState;
       </Callout>
     )
   }
-  if (queue.problem && queue.waiting === 0) {
-    return (
-      <Callout tone="bad" title="That didn't work">
-        <p>{queue.problem}</p>
-        <Button size="small" icon="refresh" onClick={() => void change({ first: id })}>Try again</Button>
-      </Callout>
-    )
-  }
-  const now = queue.current?.id === id ? queue.current : null
   return (
     <Callout tone="info" title="The coach is going over this game">
       <p>

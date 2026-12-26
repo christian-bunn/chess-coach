@@ -39,6 +39,7 @@ class Analysis:
     turn: chess.Color
     score: chess.engine.Score  # side to move's point of view, assuming best play
     lines: tuple[Line, ...]
+    depth: int | None = None  # how many half-moves ahead the engine got, where it said
 
     @property
     def best(self) -> Line | None:
@@ -51,6 +52,9 @@ class Analysis:
         return chess.engine.PovScore(self.score, self.turn).white()
 
 
+# "Look deeper" on the analysis board: as far as it gets in this many seconds, and never less than the usual look.
+DEEP_DEPTH = 30
+DEEP_TIME = 8.0
 # Threats only need a quick look; they're context for the explanation, not part of the grade.
 THREAT_DEPTH = 14
 # The longest a bot looks at its candidate moves, in seconds (EngineService.look).
@@ -135,15 +139,17 @@ class EngineService:
                 except chess.engine.EngineTerminatedError:
                     pass
 
-    async def analyse(self, board: chess.Board) -> Analysis:
+    async def analyse(self, board: chess.Board, deep: bool = False) -> Analysis:
+        """The engine's look at a position. `deep` takes longer over it, and is kept apart from the usual look, which
+        is what moves are graded with."""
         self.last_used = clock.monotonic()
-        key = _position_key(board)
+        key = ("deep|" if deep else "") + _position_key(board)
         async with self._analyse_lock:
             cached = self._cache.get(key)
             if cached is not None:
                 self._cache.move_to_end(key)
                 return cached
-            analysis = await self._run_analysis(board)
+            analysis = await self._run_analysis(board, deep)
             self.last_used = clock.monotonic()
             self._remember(key, analysis)
             return analysis
@@ -153,14 +159,15 @@ class EngineService:
         if len(self._cache) > self.CACHE_SIZE:
             self._cache.popitem(last=False)
 
-    async def _run_analysis(self, board: chess.Board) -> Analysis:
+    async def _run_analysis(self, board: chess.Board, deep: bool = False) -> Analysis:
         if board.is_checkmate():
             return Analysis(board.turn, chess.engine.Mate(0), ())
         if board.is_game_over():  # stalemate, insufficient material, 75-move rule, fivefold repetition
             return Analysis(board.turn, chess.engine.Cp(0), ())
 
         limit = chess.engine.Limit(
-            depth=self.settings.analysis_depth, time=self.settings.analysis_time
+            depth=max(DEEP_DEPTH, self.settings.analysis_depth) if deep else self.settings.analysis_depth,
+            time=max(DEEP_TIME, self.settings.analysis_time) if deep else self.settings.analysis_time,
         )
         infos = await self._ask_analyser(lambda e: e.analyse(board, limit, multipv=self.settings.analysis_lines))
         lines = tuple(
@@ -170,7 +177,7 @@ class EngineService:
         )
         if not lines:
             raise RuntimeError(f"Engine returned no analysis for {board.fen()}")
-        return Analysis(board.turn, lines[0].score, lines)
+        return Analysis(board.turn, lines[0].score, lines, infos[0].get("depth"))
 
     async def threat(self, board: chess.Board) -> Line | None:
         """What the side that just moved would play if it could move again (a null-move search).

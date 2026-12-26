@@ -71,6 +71,9 @@ export interface FinishedGame {
   /** For a game played on from a position: what it's from, and how many of the moves were there. */
   started_from: string | null
   set_plies: number
+  /** For a timed game: its time control in seconds ("600+5"), and what the mover had left (seconds) after each move. */
+  time_control?: string
+  clocks?: (number | null)[]
   snapshot: ReviewSnapshot
 }
 

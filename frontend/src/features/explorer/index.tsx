@@ -1,46 +1,89 @@
-import { Chess } from 'chess.js'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { BEST_ARROW, MOVE_ARROW } from '../../board/arrows'
 import { BoardStage } from '../../board/BoardStage'
+import { StepButtons } from '../../board/StepButtons'
+import { useMoveKeys } from '../../board/useMoveKeys'
+import { navigate, useRoute } from '../../router'
 import { useApp } from '../../state'
-import { isTyping } from '../../ui/keys'
+import { addressOf, askedFor } from './address'
+import './explorer.css'
 import { OpeningsPanel } from './OpeningsPanel'
-import { useOpenings } from './useOpenings'
+import { useOpenings, type Place } from './useOpenings'
+
+const LIST = '/learn/explorer'
+
+/** What was on the board last. The address has its moves, but not which opening was picked or the side. */
+let last: { address: string; place: Place } | null = null
 
 /** Every named opening, to look through, practise and keep in a repertoire. */
 export default function ExplorerPage() {
   const { playFrom } = useApp()
+  const { query } = useRoute()
   const openings = useOpenings()
-  const b = openings.board
+  const { board, line, path, at, side, practice, steps } = openings
+
+  // A new address changes the board: a link, a reload, or the back button.
+  const written = useRef<string | null>(null)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e) || !openings.line || openings.practice) return
-      if (e.key === 'ArrowLeft') openings.step(openings.at - 1)
-      else if (e.key === 'ArrowRight') openings.step(openings.at + 1)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
+    const address = window.location.hash.slice(1)
+    if (address === written.current) return
+    written.current = null
+    const asked = askedFor(query)
+    if (!asked) openings.close()
+    else if (last?.address === address) openings.open(last.place)
+    else openings.openMoves(asked.moves, asked.at)
+  }, [query])
+  // And the address follows the board, once it's still. Opening something from the list is a step of its own, so the
+  // back button returns to the list; the moves after that aren't.
+  useEffect(() => {
+    if (!line) return
+    const address = addressOf(path, at)
+    last = { address, place: { line, path, at, side } }
+    const timer = setTimeout(() => {
+      if (!window.location.hash.startsWith(`#${LIST}`)) return // already on the way to another page
+      written.current = address
+      navigate(address, { replace: window.location.hash.includes('?moves=') })
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [line, path, at, side])
+
+  useMoveKeys(
+    line && {
+      back: () => steps.go(steps.at - 1),
+      forward: () => steps.go(steps.at + 1),
+      first: () => steps.go(0),
+      last: () => steps.go(steps.of),
+    },
+  )
   return (
     <BoardStage
       title="Opening explorer"
       back={{ to: '/learn', label: 'Learn' }}
       taken={false}
-      evaluation={openings.practice ? undefined : openings.evaluation}
+      evaluation={practice ? undefined : openings.evaluation}
       board={{
-        game: b?.game ?? new Chess(),
-        orientation: b?.orientation ?? 'white',
-        interactive: b?.interactive ?? false,
-        userColor: b?.userColor ?? 'w',
-        lastMove: b?.lastMove ?? null,
+        game: board.game,
+        orientation: board.orientation,
+        interactive: board.interactive,
+        userColor: board.userColor,
+        lastMove: board.lastMove,
         badge: null,
-        arrows: b?.arrow
-          ? [{ startSquare: b.arrow.from, endSquare: b.arrow.to, color: openings.practice ? BEST_ARROW : MOVE_ARROW }]
+        arrows: board.arrow
+          ? [{ startSquare: board.arrow.from, endSquare: board.arrow.to, color: practice ? BEST_ARROW : MOVE_ARROW }]
           : [],
-        onMove: (uci) => (openings.practice ? openings.practiceMove(uci) : openings.explore(uci)),
+        animate: openings.glide,
+        onMove: (uci) => (practice ? openings.practiceMove(uci) : openings.explore(uci)),
       }}
+      under={line && <StepButtons at={steps.at} of={steps.of} onStep={steps.go} />}
     >
-      <OpeningsPanel openings={openings} onPlayFrom={(moves, side, name) => playFrom({ moves, side, name, back: '/learn/explorer' })} />
+      <OpeningsPanel
+        openings={openings}
+        onClose={() => {
+          openings.close()
+          navigate(LIST)
+        }}
+        onPlayFrom={(moves, side, name) => playFrom({ moves, side, name, back: addressOf(path, at) })}
+      />
     </BoardStage>
   )
 }

@@ -1,51 +1,54 @@
-import type { Classification, MoveGrade, Puzzle, PuzzleSummary } from '../../api'
+import { useEffect, useRef, useState } from 'react'
+import { api, type Classification, type Puzzle } from '../../api'
+import { gameFrom, moveLabel, type Ply } from '../../board/game'
 import { GRADE_META } from '../../board/grades'
+import { analyseAddress } from '../../board/links'
+import { MoveList } from '../../board/MoveList'
 import type { MoveRef } from '../../board/moveRefs'
+import { MoveRefText } from '../../board/MoveRefText'
+import { Walkthrough, type WalkView } from '../../board/Walkthrough'
 import { withoutAnswer } from '../../review/review'
 import { fromNow } from '../../time'
-import { moveLabel, type Ply } from '../../board/game'
-import type { PuzzleStatus } from './usePuzzles'
-import { MoveList } from '../../board/MoveList'
-import { MoveRefText } from '../../board/MoveRefText'
-import type { Walk } from '../../board/walk'
-import { Walkthrough, type WalkView } from '../../board/Walkthrough'
+import { Button, Failed, Icon } from '../../ui'
+import { copyText } from '../../ui/share'
+import type { usePuzzles } from './usePuzzles'
 
-/** The game played on from a solved puzzle: its moves, and how it stands ("Your move.", "Checkmate. You win!"). */
+/** The game played on from a finished puzzle: its moves, and how it stands ("Your move.", "Checkmate. You win!"). */
 export interface PlayOn {
   plies: Ply[]
   status: string
+  opponent: string
+  over: boolean
+  /** The move whose position is on the board (0-based). */
+  current: number
+  onSelect: (index: number) => void
+  /** Something didn't get through: send it again. */
+  onRetry: (() => void) | null
+  onStop: () => void
 }
 
 interface PuzzlePanelProps {
-  summary: PuzzleSummary | null
-  /** Every puzzle, the soonest due first (null while loading). */
-  list: Puzzle[] | null
-  puzzle: Puzzle | null
-  status: PuzzleStatus
-  attempt: MoveGrade | null
-  /** The puzzle as rescheduled after this review (null until the first answer). */
-  scheduled: Puzzle | null
-  loading: boolean
+  puzzles: ReturnType<typeof usePuzzles>
+  /** The address is a puzzle's, so it's on its way if it isn't here. */
+  opening: boolean
   playOn: PlayOn | null
-  /** Solved, and not played on yet: ▶ Play on is offered. */
-  canPlayOn: boolean
-  onPlayOn: () => void
+  /** An earlier position is on the board. */
+  lookingBack: boolean
   /** The puzzle due longest ago (or back to the list if none is due). */
   onNext: () => void
+  /** Ask again for the puzzle that couldn't be had. */
+  onReload: () => void
   onOpen: (id: string) => void
   onClose: () => void
-  onTryAgain: () => void
-  onShowSolution: () => void
-  onRemove: () => void
+  onHint: () => void
+  onPlayOn: () => void
+  onRemoved: () => void
   /** Show a move mentioned in the text on the board (null: back to the puzzle). */
   onPreview: (move: MoveRef | null) => void
-  /** Why the engine's move is the one. undefined: the engine is still on it. null: there's nothing to show. */
-  why: Walk | null | undefined
-  /** The move of that explanation that's on the board, if one is. */
+  /** The move of the explanation that's on the board, if one is. */
   view: WalkView | null
   onView: (view: WalkView | null) => void
 }
-
 
 const MASTERED_STREAK = 4
 
@@ -61,12 +64,13 @@ function gradePhrase(grade: Classification): string {
 }
 
 export function PuzzlePanel(props: PuzzlePanelProps) {
-  const { summary, list, puzzle, loading, onNext, onOpen, onClose, onPreview } = props
+  const { puzzles, opening, onNext, onReload, onOpen, onClose, onPreview } = props
+  const { summary, list, listError, puzzle, loading, failed } = puzzles
   return (
     <section className="puzzles" aria-label="Puzzles from your mistakes">
       <div className="review-head">
         <h2>Learn from your mistakes</h2>
-        {puzzle && <button onClick={onClose}>All puzzles</button>}
+        {(puzzle || opening) && <button onClick={onClose}>All puzzles</button>}
       </div>
       {summary && summary.total > 0 && (
         <p className="muted puzzle-summary">
@@ -75,8 +79,12 @@ export function PuzzlePanel(props: PuzzlePanelProps) {
       )}
       <div className="review-body">
         {puzzle ? (
-          <PuzzleCard {...props} puzzle={puzzle} />
-        ) : loading || list === null ? (
+          <PuzzleCard key={puzzle.id} {...props} puzzle={puzzle} />
+        ) : failed && opening ? (
+          <Failed error={failed} onRetry={onReload} />
+        ) : list === null && listError && !opening ? (
+          <Failed error={listError} onRetry={puzzles.retryList} />
+        ) : opening || list === null ? (
           <p className="muted">Loading…</p>
         ) : list.length === 0 ? (
           <p>
@@ -86,9 +94,10 @@ export function PuzzlePanel(props: PuzzlePanelProps) {
           </p>
         ) : (
           <>
+            {failed && <Failed error={failed} onRetry={onReload} />}
             {!!summary?.due && (
               <div className="moment-actions">
-                <button className="primary" onClick={onNext}>
+                <button className="primary" onClick={onNext} disabled={loading}>
                   Start the due puzzles ({summary.due})
                 </button>
               </div>
@@ -128,36 +137,27 @@ export function PuzzlePanel(props: PuzzlePanelProps) {
 }
 
 function PuzzleCard({
-  puzzle,
-  status,
-  attempt,
-  scheduled,
-  playOn,
-  canPlayOn,
-  onPlayOn,
-  onNext,
-  onTryAgain,
-  onShowSolution,
-  onRemove,
-  onPreview,
-  why,
-  view,
-  onView,
+  puzzles, puzzle, playOn, lookingBack, onNext, onHint, onPlayOn, onRemoved, onPreview, view, onView,
 }: PuzzlePanelProps & { puzzle: Puzzle }) {
-  const finished = status === 'right' || status === 'shown'
+  const { status, finished, attempt, hint, scheduled, why, loading, failed, canPlayOn, canHint, canShow } = puzzles
   const index = puzzle.moves.length
   // The game with the move each text is about: the one played in the game, your try, or the solution.
   const played = [...puzzle.moves, puzzle.played]
   const tried = attempt ? [...puzzle.moves, attempt.uci] : puzzle.moves
   const solution = [...puzzle.moves, puzzle.best]
   const meta = GRADE_META[puzzle.grade]
-  // An inaccuracy's comment ends by naming the better move, which would give the answer away.
+  // The comment on a try may end by naming the better move, which would give the answer away.
   const attemptText = withoutAnswer(attempt?.message ?? '')
   const schedule = scheduled
     ? scheduled.streak > 0
       ? `Next review ${fromNow(scheduled.due)}.`
       : 'This one comes back tomorrow.'
     : null
+  const next = (
+    <button className={!playOn || playOn.over ? 'primary' : ''} onClick={onNext} disabled={loading}>
+      {loading ? 'Getting the next one…' : 'Next puzzle'}
+    </button>
+  )
   return (
     <div className={`moment puzzle ${status}`}>
       <div className="moment-head">
@@ -179,24 +179,31 @@ function PuzzleCard({
           <MoveRefText
             text={
               {
-                thinking: 'Your move.',
+                thinking: lookingBack ? 'This is how the position came about. Come forward again to play your move.' : 'Your move.',
                 grading: 'Checking your move…',
                 right: `Correct! ${attemptText}`,
                 wrong: attemptText,
-                shown: `The move was ${moveLabel(index, puzzle.best_san)}. It's drawn on the board: play it, and your opponent plays on.`,
-                error: "I couldn't reach the engine.",
+                close: `${attemptText} There's a stronger one, though. This try doesn't count, so have another go.`,
+                shown: `The move was ${moveLabel(index, puzzle.best_san)}. It's drawn on the board.`,
+                error: "I couldn't reach the engine. That try doesn't count.",
               }[status]
             }
             context={status === 'shown' ? solution : tried}
             onPreview={onPreview}
           />
         </p>
+        {status === 'thinking' && (hint.text || hint.loading) && (
+          <div className="puzzle-hint" aria-live="polite">
+            <Icon name="bulb" />
+            <p>{hint.loading ? 'Thinking of a hint…' : <MoveRefText text={hint.text} context={solution} onPreview={onPreview} />}</p>
+          </div>
+        )}
         {finished && puzzle.comment && (
           <p className="muted">
             <MoveRefText text={`In the game: ${puzzle.comment}`} context={played} onPreview={onPreview} />
           </p>
         )}
-        {finished && why && (
+        {finished && !playOn && why && (
           <Walkthrough
             walk={why} title={`Why the engine plays ${why.steps[0]?.san ?? puzzle.best_san}`}
             showing={view ?? { ply: null, aside: null }}
@@ -205,39 +212,143 @@ function PuzzleCard({
             onAside={(aside) => onView({ ply: null, aside })}
           />
         )}
-        {finished && why === undefined && <p className="muted walk-wait">Working out why…</p>}
+        {finished && !playOn && why === undefined && <p className="muted walk-wait">Working out why…</p>}
         {schedule && <p className="muted">{schedule}</p>}
         {playOn && (
           <div className="play-on">
             <p>
-              <strong>Playing on</strong> <span className="muted">· graded, against your last game's opponent</span>
+              <strong>Playing on</strong> <span className="muted">· graded, against {playOn.opponent}</span>
             </p>
-            <p>{playOn.status}</p>
-            <MoveList plies={playOn.plies} />
+            <p role="status">{playOn.status}</p>
+            <MoveList plies={playOn.plies} current={playOn.current} onSelect={playOn.onSelect} />
           </div>
         )}
-        <div className="moment-actions">
-          {(status === 'wrong' || status === 'error') && (
-            <button className="primary" onClick={onTryAgain}>
-              Try again
+        {failed && <p role="alert">I couldn't get the next puzzle. {failed}</p>}
+        {playOn ? (
+          <div className="moment-actions">
+            {playOn.onRetry && <button className="primary" onClick={playOn.onRetry}>Try again</button>}
+            {playOn.over && next}
+            <button onClick={playOn.onStop} title="Back to the puzzle and its explanation">
+              {playOn.over ? 'Back to the puzzle' : 'Stop playing'}
             </button>
-          )}
-          {(status === 'thinking' || status === 'wrong') && <button onClick={onShowSolution}>Show solution</button>}
-          {finished && (
-            <button className="primary" onClick={onNext}>
-              Next puzzle
-            </button>
-          )}
-          {canPlayOn && (
-            <button onClick={onPlayOn} title="Your opponent plays on from here: a graded game against your last game's level">
-              Play on
-            </button>
-          )}
-        </div>
+            {!playOn.over && next}
+          </div>
+        ) : (
+          <div className="moment-actions">
+            {finished && next}
+            {puzzles.canTryAgain && (
+              <button className={finished ? '' : 'primary'} onClick={puzzles.tryAgain} title="Try again (R)">
+                {finished ? 'Try it again' : 'Try again'}
+              </button>
+            )}
+            {status === 'thinking' && (
+              <button onClick={onHint} disabled={!canHint} title={hint.level === 2 ? 'This counts as seeing the solution (H)' : 'Hint (H)'}>
+                {['Hint', 'Show the piece', 'Show the move', 'Show the move'][hint.level]}
+              </button>
+            )}
+            {canShow && <button onClick={puzzles.showSolution} title="Show the solution (S)">Show solution</button>}
+            {canPlayOn && (
+              <button onClick={onPlayOn} title="Your opponent plays on from here, in a graded game of its own">
+                Play it out
+              </button>
+            )}
+          </div>
+        )}
+        {finished && !playOn && <Further puzzle={puzzle} />}
       </div>
-      <button type="button" className="link puzzle-remove" onClick={onRemove}>
+      <Remove onRemove={puzzles.remove} onRemoved={onRemoved} />
+    </div>
+  )
+}
+
+/** Where else to take a finished puzzle: the analysis board, the game it's from, or another program. */
+function Further({ puzzle }: { puzzle: Puzzle }) {
+  // Which game it's from is only looked for now: every game's moves have to be read to find it.
+  const [game, setGame] = useState<{ id: string; move: number } | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    api.puzzles.game(puzzle.id, controller.signal).then(
+      (found) => {
+        if (!controller.signal.aborted) setGame(found)
+      },
+      () => {}, // it isn't kept here, so there's nothing to link to
+    )
+    return () => controller.abort()
+  }, [puzzle.id])
+  const [copied, setCopied] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (copied === null) return
+    const timer = setTimeout(() => setCopied(null), 2500)
+    return () => clearTimeout(timer)
+  }, [copied])
+  return (
+    <div className="moment-actions">
+      <Button
+        size="small" icon="search"
+        to={analyseAddress({ moves: [...puzzle.moves, puzzle.best], at: puzzle.moves.length, side: puzzle.color })}
+      >
+        Analyse this
+      </Button>
+      {game && <Button size="small" icon="book" to={`/analyse/games/${game.id}?move=${game.move}`}>See it in the game</Button>}
+      <Button
+        size="small" title="Copy the puzzle's position (FEN)"
+        onClick={() => void copyText(gameFrom(puzzle.moves).fen()).then(setCopied)}
+      >
+        <span aria-live="polite">{copied === null ? 'Copy position' : copied ? 'Copied' : "Couldn't copy it"}</span>
+      </Button>
+    </div>
+  )
+}
+
+/** Removing a puzzle can't be undone, so it asks first. */
+function Remove({ onRemove, onRemoved }: { onRemove: () => Promise<void>; onRemoved: () => void }) {
+  const [sure, setSure] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+  const remove = () => {
+    setBusy(true)
+    setError(null)
+    onRemove().then(
+      // Not if they've gone on to another puzzle meanwhile.
+      () => alive.current && onRemoved(),
+      (e: Error) => {
+        if (!alive.current) return
+        setBusy(false)
+        setError(e.message)
+      },
+    )
+  }
+  if (!sure) {
+    return (
+      <button type="button" className="link puzzle-remove" onClick={() => setSure(true)}>
         Remove this puzzle
       </button>
+    )
+  }
+  return (
+    <div className="puzzle-removing">
+      <p role={error ? 'alert' : undefined}>
+        {error ? `That didn't work. ${error}` : "Remove this puzzle for good? It won't come back for review."}
+      </p>
+      <div className="moment-actions">
+        <Button variant="danger" size="small" disabled={busy} onClick={remove}>{error ? 'Try again' : 'Remove it'}</Button>
+        <Button
+          size="small" disabled={busy}
+          onClick={() => {
+            setSure(false)
+            setError(null)
+          }}
+        >
+          Keep it
+        </Button>
+      </div>
     </div>
   )
 }
