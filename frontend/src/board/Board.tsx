@@ -1,9 +1,10 @@
 import type { Chess, Square } from 'chess.js'
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
-import { Chessboard, defaultArrowOptions, defaultPieces, type Arrow } from 'react-chessboard'
+import { Chessboard, defaultArrowOptions, type Arrow } from 'react-chessboard'
 import type { Classification } from '../api'
 import { GRADE_META } from './grades'
 import { GLIDE, boardColours, usePrefs } from '../prefs'
+import { usePieces } from './pieces'
 import { playMove } from './sounds'
 
 /** A square picked out: a right or wrong answer, something to look at, or one the student has chosen. */
@@ -32,10 +33,17 @@ export interface BoardProps {
   onSquare?: (square: string) => void
   /** Off for drills where reading the squares is the point. */
   coordinates?: boolean
+  /** In a game, while it isn't the student's turn: a move they make with their own pieces is handed over here, to be
+   * played when it is (null: they've called it off). Any square can be named; whether the move is legal is settled
+   * then, since the position will have changed. */
+  onPremove?: (uci: string | null) => void
+  /** The move that's waiting, to show on the board. */
+  premove?: { from: string; to: string } | null
 }
 
 const LAST_MOVE = 'rgba(240, 186, 62, 0.5)'
 const SELECTED = 'rgba(74, 134, 214, 0.55)'
+const PREMOVE = 'rgba(92, 104, 150, 0.7)'
 const MARKS: Record<Mark, string> = {
   good: 'rgba(66, 168, 112, 0.72)',
   bad: 'rgba(214, 69, 64, 0.72)',
@@ -69,8 +77,11 @@ export function Board({
   marks,
   onSquare,
   coordinates,
+  onPremove,
+  premove = null,
 }: BoardProps) {
   const prefs = usePrefs()
+  const pieces = usePieces()
   const colours = boardColours(prefs.board)
   const id = useId()
   const [selected, setSelected] = useState<Square | null>(null)
@@ -132,6 +143,9 @@ export function Board({
   // move, and a quick player's next click would land on that.
   const ownsPiece = (square: string | null | undefined) =>
     interactive && !onSquare && !!square && game.get(square as Square)?.color === mover
+  // Waiting for the opponent, in a game that takes moves ahead of time.
+  const ahead = !interactive && !onSquare && !!onPremove && userColor !== 'both'
+  const waitingPiece = (square: string | null | undefined) => ahead && !!square && game.get(square as Square)?.color === userColor
 
   const squareStyles: Record<string, CSSProperties> = {}
   const style = (square: string, extra: CSSProperties) => {
@@ -154,9 +168,13 @@ export function Board({
     const right = file === (orientation === 'white' ? 'h' : 'a')
     return `square-badge${top ? ' edge-top' : ''}${right ? ' edge-right' : ''}`
   }
+  if (premove) {
+    style(premove.from, { backgroundColor: PREMOVE })
+    style(premove.to, { backgroundColor: PREMOVE })
+  }
   if (selected) {
     style(selected, { backgroundColor: SELECTED })
-    for (const move of prefs.legalMoves ? legalFrom(selected) : []) {
+    for (const move of prefs.legalMoves && !ahead ? legalFrom(selected) : []) {
       style(move.to, { backgroundImage: move.isCapture() ? CAPTURE_RING : MOVE_DOT })
     }
   }
@@ -171,7 +189,8 @@ export function Board({
           showAnimations: animate && glide > 0,
           animationDurationInMs: glide,
           arrowOptions: ARROW_OPTIONS,
-          allowDragging: interactive && !onSquare,
+          pieces,
+          allowDragging: (interactive || ahead) && !onSquare,
           showNotation: coordinates ?? prefs.coordinates,
           arrows,
           darkSquareStyle: { backgroundColor: colours.dark },
@@ -179,10 +198,15 @@ export function Board({
           alphaNotationStyle: { fontSize: 'calc(var(--board-size) / 8 * 0.17)', fontWeight: 600 },
           numericNotationStyle: { fontSize: 'calc(var(--board-size) / 8 * 0.17)', fontWeight: 600 },
           lightSquareStyle: { backgroundColor: colours.light },
-          canDragPiece: ({ square }) => ownsPiece(square),
+          canDragPiece: ({ square }) => ownsPiece(square) || waitingPiece(square),
           onPieceDrag: ({ square }) => setSelected(square as Square | null),
           onPieceDrop: ({ sourceSquare, targetSquare }) => {
             setSelected(null)
+            if (ahead && targetSquare) {
+              // It stays where it is for now: the squares are marked, and it's played when the turn comes.
+              if (targetSquare !== sourceSquare && waitingPiece(sourceSquare)) onPremove?.(`${sourceSquare}${targetSquare}`)
+              return false
+            }
             if (!interactive || !targetSquare) return false
             return tryMove(sourceSquare as Square, targetSquare as Square) === 'moved'
           },
@@ -191,6 +215,8 @@ export function Board({
           },
           onSquareRightClick: ({ square }) => {
             setSelected(null)
+            // The right button calls off a move that's waiting, as it does on the big chess sites.
+            if (premove) return onPremove?.(null)
             const colour = DRAWN[held.current]
             setRings(({ [square]: had, ...rest }) => (had === colour ? rest : { ...rest, [square]: colour }))
           },
@@ -198,6 +224,18 @@ export function Board({
             noRings()
             if (onSquare) {
               onSquare(square)
+              return
+            }
+            if (ahead) {
+              if (selected && square !== selected) {
+                onPremove?.(`${selected}${square}`)
+                setSelected(null)
+              } else if (waitingPiece(square) && square !== selected) {
+                setSelected(square as Square)
+              } else {
+                setSelected(null)
+                if (premove) onPremove?.(null)
+              }
               return
             }
             if (!interactive) return
@@ -240,7 +278,7 @@ export function Board({
                     setPromotion(null)
                   }}
                 >
-                  {defaultPieces[code]()}
+                  {pieces[code]()}
                 </button>
               )
             })}

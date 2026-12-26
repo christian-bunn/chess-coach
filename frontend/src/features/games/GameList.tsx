@@ -29,6 +29,9 @@ const SORTS: { id: string; label: string; compare: ((a: GameSummary, b: GameSumm
   { id: 'rating', label: 'Strongest opponent first', compare: by((g) => g.opponent_rating, -1) },
 ]
 
+/** The opening's name, or what there is instead of one. */
+const openingOf = (g: GameSummary) => (g.set_position ? 'From a set position' : g.opening)
+
 /** Every game, narrowed down by what's in the address (so coming back from a review finds the same list). */
 export function GameList({ games, drawnTo = 0 }: { games: GameSummary[]; drawnTo?: number }) {
   const { query } = useRoute()
@@ -54,7 +57,7 @@ export function GameList({ games, drawnTo = 0 }: { games: GameSummary[]; drawnTo
       (g) =>
         (result === 'all' || g.outcome === result) && (colour === 'both' || g.color === colour) && (from === 'all' || g.source === from) &&
         (speed === 'any' || g.speed === speed) && (mode === 'any' || g.mode === mode) &&
-        words.every((w) => `${g.opponent} ${g.opening ?? ''}`.toLowerCase().includes(w)),
+        words.every((w) => `${g.opponent} ${openingOf(g) ?? ''}`.toLowerCase().includes(w)),
     )
     return sort.compare ? some.sort(sort.compare) : some
   }, [games, text, result, colour, from, speed, mode, sort])
@@ -144,7 +147,7 @@ function Row({ game: g }: { game: GameSummary }) {
           <strong>{g.opponent}</strong>
           {g.opponent_rating !== null && <span className="muted">{g.opponent_rating}</span>}
         </span>
-        <span className="games-opening">{g.opening ?? 'No named opening'}</span>
+        <span className="games-opening">{openingOf(g) ?? 'No named opening'}</span>
         <span className="games-accuracy">
           {g.status === 'done'
             ? g.accuracy === null ? '–' : <><b>{Math.round(g.accuracy)}%</b> <small>accuracy</small></>

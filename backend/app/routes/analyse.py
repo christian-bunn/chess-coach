@@ -138,21 +138,41 @@ class PgnIn(BaseModel):
 
 @router.post("/pgn")
 async def read_pgn(body: PgnIn) -> dict:
-    """The first game in some pasted PGN, for the analysis board: {moves (UCI), fen (None from the normal start)}.
-    It copes with what the page's own reader doesn't: comments and marks in any order, and several games at once."""
+    """The first game in some pasted PGN, for the analysis board: {moves (UCI), fen (None from the normal start), tree,
+    cut}. `tree` is the main line and the variations in one text, each variation in brackets after the move it's instead
+    of ("e2e4,e7e5(c7c5,g1f3),g1f3"), as the page's own address has it. `cut` is how many variations stop early, at a
+    move that can't be played. It copes with what the page's own reader doesn't: variations, comments and marks in any
+    order, and several games at once."""
     return await asyncio.to_thread(_first_game, body.text)
+
+
+class _Builder(chess.pgn.GameBuilder):
+    """Tells a move that can't be played in the game itself from one in a variation, which is no reason to turn the
+    game down."""
+
+    def begin_game(self) -> None:
+        super().begin_game()
+        self.game.broken = False  # the main line stops at a move that can't be played
+        self.game.cut = 0  # and this many variations do
+
+    def handle_error(self, error: Exception) -> None:
+        if len(self.variation_stack) == 1:
+            self.game.broken = True
+        elif not str(error).split(" in ")[0].endswith(("'*'", "'1-0'", "'0-1'", "'1/2-1/2'")):
+            # Some programs write a result at the end of a variation. Nothing is lost there.
+            self.game.cut += 1
 
 
 def _first_game(text: str) -> dict:
     try:
-        game = chess.pgn.read_game(io.StringIO(text.lstrip("\ufeff")))
+        game = chess.pgn.read_game(io.StringIO(text.lstrip("\ufeff")), Visitor=_Builder)
         start = game.board() if game else None
     except ValueError:  # a position or a kind of chess it doesn't know
         raise HTTPException(400, "We couldn't read where that game starts from.") from None
     moves = list(game.mainline_moves()) if game else []
     if start is not None and (type(start) is not chess.Board or start.chess960):
         raise HTTPException(400, "That game isn't standard chess, so this board can't show it.")
-    if game and game.errors:
+    if game and game.broken:
         if not moves:
             raise HTTPException(400, "We couldn't read any moves in that. A game's moves look like 1. e4 e5 2. Nf3.")
         end = game.end().board()
@@ -160,8 +180,44 @@ def _first_game(text: str) -> dict:
         raise HTTPException(400, f"{side}'s move {end.fullmove_number} in that game can't be played. Check it, or paste only the moves before it.")
     if not moves:
         raise HTTPException(400, "There are no moves in that. A game's moves look like 1. e4 e5 2. Nf3.")
+    if not all(moves):  # "--" in a file: a turn nobody took
+        raise HTTPException(400, "That game skips a turn, which this board can't show.")
     fen = start.fen()
-    return {"moves": [m.uci() for m in moves], "fen": None if fen == chess.STARTING_FEN else fen}
+    tree, skipped = _tree_text(game)
+    return {
+        "moves": [m.uci() for m in moves], "fen": None if fen == chess.STARTING_FEN else fen, "tree": tree,
+        "cut": game.cut + skipped,
+    }
+
+
+def _tree_text(game: chess.pgn.Game) -> tuple[str, int]:
+    """The game's moves with its variations in brackets, and how many variations stop at a skipped turn. The same move
+    twice in one place (a file can have that) is one move, with what followed each. It keeps a list of what's left to
+    write rather than calling itself, as lines can be nested as deep as a file likes."""
+    skipped = 0
+    written: list[str] = []
+    todo: list[tuple[str, list[chess.pgn.GameNode]]] = [("after", [game])]  # each a move, however often it's there
+    while todo:
+        does, nodes = todo.pop()
+        if does == "close":
+            written.append(")")
+            continue
+        if does == "aside":
+            written.append(f"({nodes[0].move.uci()}")
+            todo += [("close", []), ("after", nodes)]
+            continue
+        following: dict[chess.Move, list[chess.pgn.GameNode]] = {}
+        for child in (c for node in nodes for c in node.variations):
+            if child.move:
+                following.setdefault(child.move, []).append(child)
+            else:
+                skipped += 1
+        if following:
+            main, *others = following.values()
+            written.append(f"{',' if written else ''}{main[0].move.uci()}")
+            todo.append(("after", main))
+            todo += [("aside", other) for other in reversed(others)]
+    return "".join(written), skipped
 
 
 class ReportIn(BaseModel):

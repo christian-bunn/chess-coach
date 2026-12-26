@@ -1,8 +1,7 @@
 /* The analysis board, and what your games say. */
 
 .analyse-buttons,
-.analyse-play,
-.analyse-aside {
+.analyse-play {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -62,8 +61,7 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
-.analyse-line button,
-.analyse-other button {
+.analyse-line button {
   flex: none;
   min-height: 0;
   padding: 0 5px;
@@ -75,8 +73,7 @@
   font-variant-numeric: tabular-nums;
 }
 .analyse-line button:hover:not(:disabled),
-.analyse-line button:focus-visible,
-.analyse-other button:hover:not(:disabled) {
+.analyse-line button:focus-visible {
   background: var(--hover);
 }
 .analyse-line button:focus-visible {
@@ -88,15 +85,57 @@
   font-weight: 450;
   white-space: nowrap;
 }
-.analyse-other {
-  flex: 1 1 100%;
+.analyse-steps {
   display: flex;
-  flex-wrap: wrap;
-  max-height: 84px;
-  overflow-y: auto;
+  flex-direction: column;
+  gap: 8px;
 }
-.analyse-other button {
-  padding: 2px 5px;
+.analyse-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 300px;
+  overflow-y: auto;
+  font-variant-numeric: tabular-nums;
+}
+.analyse-pair {
+  display: grid;
+  grid-template-columns: 2.4em 1fr 1fr;
+  align-items: center;
+}
+.analyse-pair > .muted:not(:first-child) {
+  padding-left: 7px;
+}
+.analyse-variation {
+  /* One after another like words, so a long variation takes as many lines as it needs. */
+  margin: 1px 0;
+  padding-left: 6px;
+  border-left: 2px solid var(--line);
+  font-size: 0.92rem;
+}
+.analyse-tree button {
+  display: inline-flex;
+  justify-self: start;
+  gap: 0;
+  padding: 2px 7px;
+  min-height: 0;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.analyse-variation button {
+  padding: 1px 5px;
+  font-size: inherit;
+  font-weight: 450;
+}
+.analyse-tree button:hover:not(:disabled) {
+  background: var(--raised);
+}
+.analyse-tree button[aria-current] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 .analyse-book {
   display: flex;
@@ -198,14 +237,6 @@
 .analyse-lines b.black {
   background: #3b3143;
   color: #f3ede6;
-}
-.analyse-aside {
-  padding: 10px 12px;
-  border-radius: var(--radius-small);
-  background: var(--accent-soft);
-}
-.analyse-aside > span {
-  flex: 1 1 100%;
 }
 .analyse-castling {
   display: grid;
@@ -440,8 +471,15 @@
   .analyse-openings td:nth-child(3) {
     width: 90px;
   }
-  .analyse-other button,
+  .analyse-tree button,
+  .analyse-ways button,
   .analyse-book li button {
     min-height: 34px;
   }
+}
+
+/* The engine's button keeps to one line; the verdict beside it wraps if it has to. */
+.analyse-verdict .btn {
+  flex: none;
+  white-space: nowrap;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { defaultPieces } from 'react-chessboard'
+import { usePieces } from '../../board/pieces'
 import { sans, type Side } from '../../board/game'
 import { useMoveKeys } from '../../board/useMoveKeys'
 import { boardColours, usePrefs } from '../../prefs'
@@ -11,6 +11,7 @@ import type { Progress } from './api'
 /** A small picture of a position. */
 export function SmallBoard({ fen, side, marked = [] }: { fen: string; side: Side; marked?: string[] }) {
   const colours = boardColours(usePrefs().board)
+  const drawn = usePieces()
   const squares = fen.split(' ')[0].split('/').flatMap((row, r) =>
     [...row].flatMap((c) => (/\d/.test(c) ? Array<string>(Number(c)).fill('') : [c]))
       .map((piece, f) => ({ piece, name: `${'abcdefgh'[f]}${8 - r}`, dark: (r + f) % 2 === 1 })))
@@ -19,7 +20,7 @@ export function SmallBoard({ fen, side, marked = [] }: { fen: string; side: Side
     <span className="endgames-small-board" aria-hidden>
       {squares.map(({ piece, name, dark }) => (
         <span key={name} className={marked.includes(name) ? 'marked' : ''} style={{ backgroundColor: dark ? colours.dark : colours.light }}>
-          {piece && defaultPieces[`${piece === piece.toUpperCase() ? 'w' : 'b'}${piece.toUpperCase()}`]()}
+          {piece && drawn[`${piece === piece.toUpperCase() ? 'w' : 'b'}${piece.toUpperCase()}`]()}
         </span>
       ))}
     </span>

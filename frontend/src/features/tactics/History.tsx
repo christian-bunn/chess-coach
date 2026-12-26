@@ -47,7 +47,7 @@ export function History() {
   return (
     <Page
       title="Puzzles you’ve done" back={{ to: '/tactics', label: 'Tactics' }}
-      intro="The last one first. Open one to try it again. One solved with a hint counts as missed here."
+      intro="The last one first. Open one to try it again."
     >
       <Tabs
         label="Which puzzles" options={FILTERS} value={only}
@@ -57,7 +57,7 @@ export function History() {
         <div className="tactics-missed">
           {found.entries.map((entry, i) => (
             <PuzzleCard key={`${entry.at}${i}`} puzzle={entry.puzzle} ok={entry.ok}>
-              <span className="muted">{when(entry.at)}{entry.mode && `, ${MODES[entry.mode]}`}</span>
+              <span className="muted">{when(entry.at)}{entry.mode && `, ${MODES[entry.mode]}`}{entry.hinted && ', found with a hint'}</span>
             </PuzzleCard>
           ))}
         </div>

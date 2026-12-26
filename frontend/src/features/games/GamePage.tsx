@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BoardStage } from '../../board/BoardStage'
-import { gameFrom, sans, squaresOf } from '../../board/game'
+import { gameFrom, sans, squaresOf, startOf } from '../../board/game'
 import { StepButtons } from '../../board/StepButtons'
 import { useMoveKeys } from '../../board/useMoveKeys'
 import { Moves } from '../../review/Moves'
@@ -166,21 +166,24 @@ function Waiting({ game, subtitle, onDone }: { game: FullGame; subtitle: string;
     first: () => setAt(0),
     last: () => setAt(game.uci.length),
   })
+  const fen = game.snapshot?.fen
+  const opening = fen ? 'From a set position' : game.opening
   const last = at > 0 ? squaresOf(game.uci[at - 1]) : null
   return (
     <BoardStage
       title={`You and ${game.opponent}`}
       back={back()}
-      meta={<><span>{subtitle}</span>{game.opening && <span className="opening-name">{game.opening}</span>}</>}
+      meta={<><span>{subtitle}</span>{opening && <span className="opening-name">{opening}</span>}</>}
       actions={<Delete id={game.id} />}
       board={{
-        game: gameFrom(game.uci.slice(0, at)), orientation: game.color, interactive: false, userColor: 'w', lastMove: last, badge: null,
+        game: gameFrom(game.uci.slice(0, at), fen), orientation: game.color, interactive: false, userColor: 'w', lastMove: last, badge: null,
         arrows: [], onMove: () => {}, animate: false,
       }}
+      taken={!fen}
     >
       {game.result && <h2>{game.result}</h2>}
       <Progress queue={queue} id={game.id} skipped={game.status === 'failed'} />
-      <Moves plies={sans(game.uci).map((san) => ({ san, grade: null }))} current={at} onSelect={setAt} />
+      <Moves start={startOf(fen)} plies={sans(game.uci, fen).map((san) => ({ san, grade: null }))} current={at} onSelect={setAt} />
       <StepButtons at={at} of={game.uci.length} onStep={setAt} />
     </BoardStage>
   )

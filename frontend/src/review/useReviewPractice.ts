@@ -66,7 +66,7 @@ export function useReviewPractice(review: ReviewSnapshot | null) {
     setPractice({ ply, status: 'grading', tried: uci, attempt: null })
     try {
       const moves = review.plies.slice(0, ply - 1).map((p) => p.uci)
-      const grade = await api.grade([...moves, uci], controller.signal)
+      const grade = await api.grade([...moves, uci], controller.signal, review.fen)
       if (controller.signal.aborted) return
       setPractice({ ply, status: GOOD_GRADES.has(grade.classification) ? 'right' : 'wrong', tried: uci, attempt: grade })
     } catch {
@@ -77,7 +77,7 @@ export function useReviewPractice(review: ReviewSnapshot | null) {
   let board: PracticeBoard | null = null
   if (practice && review) {
     const original = review.plies[practice.ply - 1]
-    const game = buildGame(review.plies.slice(0, practice.ply - 1))
+    const game = buildGame(review.plies.slice(0, practice.ply - 1), review.fen)
     const { tried, attempt, status } = practice
     if (tried) game.move({ from: tried.slice(0, 2), to: tried.slice(2, 4), promotion: tried[4] })
     const best = original.grade?.best_move

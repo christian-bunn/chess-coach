@@ -125,6 +125,16 @@ def test_the_students_own_games_by_position(tmp_path):
     assert nowhere["games"] == 0 and nowhere["moves"] == [] and nowhere["recent"] == [] and nowhere["counted"]
 
 
+def test_a_game_from_a_set_position_isnt_among_them(tmp_path):
+    library = own_library(tmp_path)
+    fen = board_after("e4", "e5").fen()
+    library.add_played(
+        {"plies": [{"uci": "g1f3", "san": "Nf3", "grade": None}], "evals": [], "userColor": "white", "result": "You win!",
+         "fen": fen}, opponent="Wren", opponent_rating=850, mode="graded",
+    )
+    assert OwnGames().at(library, board_after("e4", "e5"), "white")["games"] == 1
+
+
 def test_own_games_follow_the_library(tmp_path):
     library, own = own_library(tmp_path / "one"), OwnGames()
     gid = own.at(library, chess.Board(), "white")["recent"][0]["id"]

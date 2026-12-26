@@ -15,7 +15,13 @@ export interface Prefs {
   autoNext: boolean
   /** The evaluation bar beside the board in a game where the coach shows it. */
   evalBar: boolean
+  /** Which drawing of the pieces (board/pieces.tsx). */
+  pieces: PieceSet
+  /** In a game: a move made while the opponent is thinking is played the moment it's your turn. */
+  premoves: boolean
 }
+
+export type PieceSet = 'classic' | 'modern' | 'letters'
 
 export type Speed = 'off' | 'fast' | 'normal' | 'slow'
 /** The glide in milliseconds; 0 is no glide at all. */
@@ -30,13 +36,14 @@ export const BOARD_THEMES: { id: BoardTheme; name: string; light: string; dark: 
 ]
 
 const KEY = 'chess-coach.prefs'
-const DEFAULTS: Prefs = { theme: 'dark', board: 'rosewood', coordinates: true, legalMoves: true, speed: 'normal', autoQueen: false, autoNext: false, evalBar: true }
+const DEFAULTS: Prefs = { theme: 'dark', board: 'rosewood', coordinates: true, legalMoves: true, speed: 'normal', autoQueen: false, autoNext: false, evalBar: true, pieces: 'classic', premoves: true }
 
 function load(): Prefs {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>
     const prefs = { ...DEFAULTS, ...saved }
     if (!(prefs.speed in GLIDE)) prefs.speed = DEFAULTS.speed
+    if (!['classic', 'modern', 'letters'].includes(prefs.pieces)) prefs.pieces = DEFAULTS.pieces
     return BOARD_THEMES.some((t) => t.id === prefs.board) ? prefs : { ...prefs, board: DEFAULTS.board }
   } catch {
     return DEFAULTS

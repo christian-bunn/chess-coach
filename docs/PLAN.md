@@ -126,12 +126,27 @@ Every page was gone through for what someone who trains daily on those sites wou
 977 backend tests pass (one skipped, the voice model). Typecheck and production build pass. Each area was tried
 in the browser on a copy of the real progress folder, at desktop and phone width.
 
+Then, the same day, what that pass had left:
+
+- **A bot from any position:** a pasted FEN, a board set up on the analysis board, or the end of a puzzle. The
+  starting position travels with the game everywhere (the game state, the stored game, the review, the PGN), move
+  numbers come from it, and such a game never touches the rating, the bot records, the milestones or the results.
+- **Premoves:** a move made while the bot is thinking is played when the turn comes, if it's still legal
+  (`onPremove` on the shared board; the queue is in `features/play/index.tsx`).
+- **Piece sets:** Classic, Modern and Letters (`board/pieces.tsx`; the last two are drawn there), used by every
+  board, small board, row of taken pieces and promotion choice.
+- **A variation tree** on the analysis board (`features/analyse/tree.ts`): any number of lines, nested, promoted
+  and deleted, in the address and in PGN both ways. Old addresses and saved boards still open.
+- Hints are recorded with puzzle results, so the history tells a hint from a miss; the analysis board's flip is
+  kept in its address.
+
+986 backend tests pass (one skipped, the voice model). Typecheck and production build pass.
+
 Known and left:
 
-- A bot can't be played from a set-up (FEN) position, only from one reached by moves.
-- No premoves. No piece sets beyond the one. The analysis board holds one side line, not a tree.
-- The puzzle history can't tell a solve with a hint from a miss (the log doesn't record hints).
-- Flipping the board isn't remembered from page to page.
+- PGN files with a FEN header are still skipped on import.
+- The puzzles made from your mistakes aren't made from games that began at a set-up position.
+- A flip is remembered on the analysis board only; other pages face your side again when reopened.
 
 ## Where it stands (26 December 2026)
 

@@ -23,6 +23,8 @@ export interface GameSummary {
   /** How much help there was, in games played here. */
   mode: 'coached' | 'graded' | 'unassisted' | null
   opening: string | null
+  /** It began from a position that was set up (the snapshot's `fen`). */
+  set_position?: boolean
   /** How many, counting both sides'. */
   moves: number
   status: Status

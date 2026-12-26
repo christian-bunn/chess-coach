@@ -31,6 +31,13 @@ const GROUPS: { title: string; keys: [ReactNode, string][] }[] = [
     ],
   },
   {
+    title: 'Playing a bot',
+    keys: [
+      [<>Move early</>, 'A move made while your opponent is thinking is played the moment it’s your turn, if it’s still possible'],
+      [<>Right-click</>, 'Call that move off (so does a click on an empty square)'],
+    ],
+  },
+  {
     title: 'Game review',
     keys: [
       [<><kbd>N</kbd> <kbd>P</kbd></>, 'The next and the previous mistake of yours'],

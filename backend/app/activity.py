@@ -11,11 +11,14 @@ Kinds, and what goes in `detail`:
              mode "coached"|"graded"|"unassisted", opening, eco, moves (number of full moves),
              blunders (the student's own, when the game was graded), started_from (the opening or position it was
              played on from; absent for a game from the beginning. Those don't count towards the playing rating or
-             the milestones for beating a bot)
+             the milestones for beating a bot), set_position (True when it began from a position that was set up,
+             absent otherwise. Either side may have been far ahead, so it's time spent and nothing more: see
+             progress.py)
     tactic   one tactics puzzle. ok: solved at the first try.
              puzzle, puzzle_rating, themes [..], mode "rated"|"theme"|"survival"|"sprint", rating (after; rated only),
              again (True when they'd answered this puzzle before, absent otherwise. It's work done, but it isn't a
-             first try, so it doesn't count towards the success rate)
+             first try, so it doesn't count towards the success rate), hinted (True when it was found with a hint,
+             absent otherwise: ok is False for those too)
     run      a finished Survival or Sprint. mode, score
     mistake  a review of a puzzle from the student's own games. ok: solved at the first try. puzzle, grade
     line     a run through a course line. ok: no mistakes. course, line, mode "learn"|"review", mistakes

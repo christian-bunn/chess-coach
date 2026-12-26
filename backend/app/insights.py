@@ -459,12 +459,13 @@ def game_report(game: dict[str, Any]) -> dict[str, Any]:
     turning_point {ply, move, by "you"|"opponent", before, after, text} or None; mistakes [{ply, move, grade, phase,
     kind, theme, also [..], cost, before, after, seconds, text}], in order; focus {id, title, text, advice, practice,
     ply}, the one thing to work on; pace {quick, quick_bad, calm, calm_bad}, how many moves were rushed and how many
-    weren't, with the mistakes among each; plus the game's id, source, played_at, color, outcome, opponent, opening,
-    eco, speed and helped.
+    weren't, with the mistakes among each; set_position, whether it began from a position that was set up; plus the
+    game's id, source, played_at, color, outcome, opponent, opening, eco, speed and helped.
     """
     snapshot = game["snapshot"]
     plies, side = snapshot["plies"], game["color"]
-    board = chess.Board(snapshot["fen"]) if snapshot.get("fen") else chess.Board()
+    set_position = bool(snapshot.get("fen"))
+    board = chess.Board(snapshot["fen"]) if set_position else chess.Board()
     mine: list[dict[str, Any]] = []
     theirs: list[dict[str, Any]] = []
     by_phase: dict[str, list[dict[str, Any]]] = {p: [] for p in PHASES}
@@ -473,7 +474,8 @@ def game_report(game: dict[str, Any]) -> dict[str, Any]:
     for i, played in enumerate(plies):
         if phase != "endgame":  # once it's an endgame it stays one, even with a new queen on the board
             phase = ("endgame" if _pieces(board) <= ENDGAME_PIECES else
-                     "opening" if i < 2 * OPENING_MOVES else "middlegame")
+                     # A position that was set up has its opening behind it, whatever its moves are numbered.
+                     "opening" if i < 2 * OPENING_MOVES and not set_position else "middlegame")
         move, grade = chess.Move.from_uci(played["uci"]), played.get("grade")
         labels.append(numbered_san(board, move))
         if grade:
@@ -493,6 +495,7 @@ def game_report(game: dict[str, Any]) -> dict[str, Any]:
         **{k: game.get(k) for k in ("id", "source", "played_at", "color", "outcome", "opponent", "opening", "eco",
                                     "speed")},
         "helped": bool(game.get("helped")),
+        "set_position": set_position,
         "pace": pace,
         "moves": (len(plies) + 1) // 2,
         "accuracy": _round(accuracy(mine)),
@@ -739,7 +742,7 @@ def by_opening(reports: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     """Results and accuracy for each opening and side, the most played first: {name, color, games, wins, draws,
     losses, score, accuracy, opening_accuracy, certain}."""
     groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
-    for r in _unhelped(reports):
+    for r in _comparable(reports):
         groups.setdefault((opening_family(r["opening"]), r["color"]), []).append(r)
     listed = []
     for (name, color), games in groups.items():
@@ -751,7 +754,7 @@ def by_opening(reports: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def by_color(reports: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """Results and accuracy as White and as Black (see _record)."""
-    own = _unhelped(reports)
+    own = _comparable(reports)
     return {color: _record([r for r in own if r["color"] == color]) for color in ("white", "black")}
 
 
@@ -762,7 +765,7 @@ def by_phase(reports: Iterable[dict[str, Any]]) -> dict[str, Any]:
     would flatter endgames, where most games are already decided. `weakest` is only named when the difference is
     bigger than chance would explain.
     """
-    own = _unhelped(reports)
+    own = _comparable(reports)
     phases, spread = {}, {}
     for p in PHASES:
         parts = [r["phases"][p] for r in own if r["phases"][p]["moves"]]
@@ -796,7 +799,7 @@ def trend(reports: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """Accuracy over time: {games: [{id, played_at, accuracy, average}], before, now, change, clear, text}, the
     oldest first. `average` runs over the last 10 games. It compares the latest half (at most 20 games) with as many
     before it, and is only `clear` when the change is bigger than the usual ups and downs."""
-    games = [r for r in reversed(_newest(_unhelped(reports))) if r["accuracy"] is not None and r["played_at"]]
+    games = [r for r in reversed(_newest(_comparable(reports))) if r["accuracy"] is not None and r["played_at"]]
     scores = [r["accuracy"] for r in games]
     points = [{"id": r["id"], "played_at": r["played_at"], "accuracy": r["accuracy"],
                "average": _round(mean(scores[max(0, i - 9): i + 1]))} for i, r in enumerate(games)]
@@ -816,14 +819,18 @@ def trend(reports: Iterable[dict[str, Any]]) -> dict[str, Any]:
             "clear": clear, "text": text}
 
 
-def _unhelped(reports: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The games played without the coach's hints and take-backs, whose numbers can be compared."""
-    return [r for r in reports if not r["helped"]]
+def _comparable(reports: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The games whose numbers can be compared: played without the coach's hints and take-backs, and not from a position
+    that was set up, which may have been won or lost before it began. (Older reports don't say: there were none.)"""
+    return [r for r in reports if not r["helped"] and not r.get("set_position")]
 
 
 def overview(reports: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """Everything about the student's play at once, for the page: weaknesses(), plus `results` by colour, `openings`,
-    `phases` and `trend`. Those leave out the `coached` games (played with hints and take-backs); the weaknesses don't."""
+    `phases` and `trend`. Those leave out the `coached` games (played with hints and take-backs) and the ones from
+    `set_positions`; the weaknesses don't, as a mistake is a mistake wherever it's made. (A game that's both is only in
+    `coached`.)"""
     reports = list(reports)
     return {**weaknesses(reports), "results": by_color(reports), "openings": by_opening(reports),
-            "phases": by_phase(reports), "trend": trend(reports), "coached": sum(bool(r["helped"]) for r in reports)}
+            "phases": by_phase(reports), "trend": trend(reports), "coached": sum(bool(r["helped"]) for r in reports),
+            "set_positions": sum(bool(r.get("set_position")) and not r["helped"] for r in reports)}

@@ -396,6 +396,12 @@ textarea::placeholder {
   height: 44px;
   border-radius: 5px;
 }
+.piece-swatches span {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 84px;
+  height: 42px;
+}
 
 @media (max-width: 760px) {
   .page {

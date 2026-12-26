@@ -3,7 +3,7 @@ import type { FocusEvent, MouseEvent } from 'react'
 import type { Analysis, Eval } from '../../api'
 import { formatEval } from '../../board/grades'
 import { Button, Callout, Failed } from '../../ui'
-import { startOf, withNumbers } from './line'
+import { startOf, withNumbers } from './tree'
 import type { useEngine, useThreat } from './useEngine'
 
 const LINES = 3

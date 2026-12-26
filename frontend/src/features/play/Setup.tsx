@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { MOST_INCREMENT, MOST_MINUTES, TIME_CONTROLS, UNTIMED, timeControl } from '../../board/clock'
 import { Board } from '../../board/Board'
-import { gameFrom, squaresOf, type Side } from '../../board/game'
+import { squaresOf, type Side } from '../../board/game'
 import { useApp, type PlayFromRequest } from '../../state'
 import { Button, Chip, Failed, Icon, Loading, Page, Stat, Tabs, type IconName } from '../../ui'
 import { playApi, type Bot, type BotWithRecord, type Opponents, type PracticeOpening } from './api'
 import { BotAvatar } from './BotAvatar'
+import { isNormalStart, readPosition, useStartingPoint } from './position'
 import type { Assistance } from './useCoachGame'
 import './play.css'
 
@@ -23,6 +24,8 @@ export interface Choices {
   assistance: Assistance
   timing: string
   practising: PracticeOpening | null
+  /** The position to start from, if one was set up. */
+  fen: string | null
 }
 
 interface SetupProps {
@@ -32,6 +35,8 @@ interface SetupProps {
   timing: string
   /** Playing on from this position, rather than a game from the start. */
   from?: PlayFromRequest
+  /** A position to begin with in the box for one (an address like /play/new?fen=...). */
+  position?: string | null
   /** Who's being played now: starting this game ends that one. */
   playing: string | null
   onStart: (choices: Choices) => void
@@ -65,9 +70,10 @@ export function Setup(props: SetupProps) {
 }
 
 function Choosing({
-  wanted, assistance: lastAssistance, timing: lastTiming, from, playing, onStart, onCancel, bots, rating, suggested,
+  wanted, assistance: lastAssistance, timing: lastTiming, from, position, playing, onStart, onCancel, bots, rating, suggested,
   openings, title,
 }: SetupProps & Opponents & { title: string }) {
+  const { connection } = useApp()
   const [last] = useState(remembered)
   const [botId, setBotId] = useState(() => (bots.some((b) => b.id === wanted) ? wanted : suggested.id))
   const [color, setColor] = useState<Side | 'random'>(last.color)
@@ -87,21 +93,37 @@ function Choosing({
   const badClock = custom !== null && !timeControl(`${custom.minutes}+${custom.seconds || 0}`)
   const bot = bots.find((b) => b.id === botId) ?? bots[0]
   const mine = openings.filter((o) => o.side === color)
-  const practising = from ? null : (mine.find((o) => o.id === practice) ?? null)
+  // A position to start from, as it's typed; null while that's put away.
+  const [typed, setTyped] = useState<string | null>(position || null)
+  const read = !from && typed?.trim() ? readPosition(typed) : null
+  const pasted = read && 'fen' in read ? read.fen : null
+  const fen = pasted && !isNormalStart(pasted) ? pasted : null
+  const point = useStartingPoint(from?.fen ?? fen, from?.moves ?? [], connection)
+  const problem = read && 'problem' in read ? read.problem : point.problem
+  const cantStart = badClock || problem !== null || point.checking || (typed !== null && !pasted && !from)
+  // Not one reached by moves: how such a game goes says nothing about either player.
+  const setUp = from ? !!from.fen : fen !== null
+  const practising = from || typed !== null ? null : (mine.find((o) => o.id === practice) ?? null)
+  const toMove: Side = point.game?.turn() === 'b' ? 'black' : 'white'
 
-  // Focused, so Enter starts the game straight away.
+  // Focused, so Enter starts the game straight away: once, as soon as it can be pressed.
   const startRow = useRef<HTMLDivElement>(null)
-  useEffect(() => startRow.current?.querySelector('button')?.focus({ preventScroll: true }), [])
+  const focused = useRef(false)
+  useEffect(() => {
+    if (focused.current || point.checking) return
+    focused.current = true
+    if (!(document.activeElement instanceof HTMLInputElement)) startRow.current?.querySelector('button')?.focus({ preventScroll: true })
+  }, [point.checking])
 
   const start = () => {
-    if (!from) {
+    if (!from && typed === null) {
       try {
         localStorage.setItem(KEY, JSON.stringify({ color, practice: practising?.id ?? '' }))
       } catch {
         // not remembered; fine
       }
     }
-    onStart({ bot, color, assistance, timing, practising })
+    onStart({ bot, color, assistance, timing, practising, fen })
   }
 
   return (
@@ -133,14 +155,15 @@ function Choosing({
               <p className="muted">About {bot.rating} · {bot.style}</p>
             </div>
           </div>
-          {from && (
+          {from && point.game && (
             <div className="play-mini">
               <Board
-                game={gameFrom(from.moves)} orientation={from.side} interactive={false} userColor="w" badge={null} arrows={[]}
+                game={point.game} orientation={from.side} interactive={false} userColor="w" badge={null} arrows={[]}
                 lastMove={from.moves.length ? squaresOf(from.moves.at(-1)!) : null} onMove={() => {}} animate={false} coordinates={false}
               />
             </div>
           )}
+          {from && problem && <p className="play-note" role="alert">{problem}</p>}
           <p className="play-tip"><Icon name="target" /><span><strong>To beat it:</strong> {bot.tip}</span></p>
 
           {!from && (
@@ -155,7 +178,7 @@ function Choosing({
               />
             </Choice>
           )}
-          {!from && color !== 'random' && (
+          {!from && typed === null && color !== 'random' && (
             <Choice label="Practise an opening">
               <select value={practising?.id ?? ''} onChange={(e) => setPractice(e.target.value)} aria-label="Practise an opening">
                 <option value="">Whatever comes up</option>
@@ -163,6 +186,33 @@ function Choosing({
               </select>
             </Choice>
           )}
+          {!from && (typed === null ? (
+            <Button className="play-place" size="small" variant="quiet" icon="pawn" onClick={() => setTyped('')}>Start from a position</Button>
+          ) : (
+            <Choice label="Start from a position">
+              <input
+                type="text" className="play-fen" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus={!position}
+                placeholder="Paste a position (FEN)" aria-label="The position, as FEN" aria-describedby="play-fen-says"
+                spellCheck={false} autoComplete="off" autoCapitalize="off"
+              />
+              {pasted && point.game && (
+                <div className="play-mini">
+                  <Board
+                    game={point.game} orientation={color === 'black' ? 'black' : 'white'} interactive={false} userColor="w" badge={null}
+                    arrows={[]} lastMove={null} onMove={() => {}} animate={false} coordinates={false}
+                  />
+                </div>
+              )}
+              <p className="play-note" id="play-fen-says" role="status">
+                {problem
+                  ?? (!pasted ? 'Copy position, on the puzzles and in a review, gives you one to paste here.'
+                    : !fen ? 'That’s the normal starting position, so this is an ordinary game.'
+                      : point.checking ? 'Checking the position…'
+                        : `${toMove === 'white' ? 'White' : 'Black'} to move${color === 'random' ? '' : color === toMove ? ', so you begin' : `, so ${bot.name} begins`}.`)}
+              </p>
+              <Button className="play-place" size="small" variant="quiet" onClick={() => setTyped(null)}>Use the normal start</Button>
+            </Choice>
+          ))}
           <Choice label="Help">
             <div className="play-modes">
               {MODES.map((m) => (
@@ -176,9 +226,11 @@ function Choosing({
               ))}
             </div>
             <p className="play-note">
-              {assistance === 'coached'
-                ? "Coached games don't change your rating."
-                : from ? "Games from a set position don't change your rating." : 'This game counts towards your rating.'}
+              {setUp
+                ? "From a set position, so it doesn't count towards your rating or your record against anyone."
+                : assistance === 'coached'
+                  ? "Coached games don't change your rating."
+                  : from ? "Games from a set position don't change your rating." : 'This game counts towards your rating.'}
             </p>
           </Choice>
           <Choice label="Clock">
@@ -231,11 +283,12 @@ function Choosing({
               {[
                 from ? COLOURS[from.side] : COLOURS[color], MODES.find((m) => m.id === assistance)?.label,
                 badClock ? null : (timeControl(timing)?.label ?? 'No clock'), practising?.name,
+                fen && 'From a position',
               ].filter(Boolean).join(' · ')}
             </p>
             {playing && <p className="play-note">This ends your game against {playing}, with no result.</p>}
             <div ref={startRow}>
-              <Button variant="primary" size="large" icon="start" onClick={start} disabled={badClock}>Play {bot.name}</Button>
+              <Button variant="primary" size="large" icon="start" onClick={start} disabled={cantStart}>Play {bot.name}</Button>
               {onCancel && <Button size="large" onClick={onCancel}>{playing && !from ? 'Back to my game' : 'Cancel'}</Button>}
             </div>
           </div>

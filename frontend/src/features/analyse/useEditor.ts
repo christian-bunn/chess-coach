@@ -1,6 +1,7 @@
 import { Chess, DEFAULT_POSITION, SQUARES, type Square } from 'chess.js'
 import { useState } from 'react'
-import { castlingOn, position, type Line } from './line'
+import { castlingOn, position } from './line'
+import type { Tree } from './tree'
 
 /** Square -> piece, as "wK". */
 type Pieces = Partial<Record<Square, string>>
@@ -78,7 +79,7 @@ export function useEditor() {
       setOpened(DEFAULT_POSITION)
     },
     /** What to analyse. Throws an Error to show if it isn't a possible position. */
-    line: (): Line => position(fen),
+    tree: (): Tree => position(fen),
   }
 }
 

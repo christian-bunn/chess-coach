@@ -232,6 +232,15 @@
   align-self: center;
 }
 
+.play-place {
+  align-self: flex-start;
+}
+.play-fen {
+  width: 100%;
+  min-width: 0;
+  font-size: 0.86rem;
+}
+
 /* Under the board */
 
 .play-under {

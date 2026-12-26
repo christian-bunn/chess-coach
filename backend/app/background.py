@@ -43,6 +43,7 @@ log = logging.getLogger(__name__)
 SUMMARY_FIELDS = (
     "id", "source", "url", "played_at", "added", "color", "outcome", "ended", "result", "opponent", "opponent_rating",
     "rating", "time_control", "speed", "mode", "opening", "eco", "status", "accuracy", "opponent_accuracy", "puzzled",
+    "set_position",
 )
 _ID = re.compile(r"[0-9a-f]{12}")  # so an id from outside can never be a path
 SAME_GAME_SECONDS = 120  # a game sent twice within this is one game
@@ -66,6 +67,8 @@ class GameLibrary:
     status ("waiting" to be analysed, "done", "stopped" by the student, or "failed"); snapshot, the review as the page
     takes it: {plies: [{uci, san, grade}], evals (one more than plies), userColor, result}, or None until there is
     one; accuracy and opponent_accuracy; puzzled, the plies that have been made into puzzles.
+
+    A game that began from a position that was set up has it as `fen` in its snapshot, and `set_position` in the list.
 
     In the list (SUMMARY_FIELDS) `moves` is how many there were, counting both sides'.
     """
@@ -175,7 +178,9 @@ class GameLibrary:
         moves = [p["uci"] for p in snapshot["plies"]]
         for g in self.list()[:3]:
             recent = (now - datetime.fromisoformat(g["added"])).total_seconds() < SAME_GAME_SECONDS
-            if g["source"] == "app" and recent and (self.get(g["id"]) or {}).get("moves") == moves:
+            if g["source"] != "app" or not recent or (kept := self.get(g["id"])) is None:
+                continue
+            if kept["moves"] == moves and _set_up(kept) == (snapshot.get("fen") or None):
                 return g["id"]
         gid = secrets.token_hex(6)
         self._keep_played(gid, iso(now), snapshot, opponent, opponent_rating, mode, seconds, time_control, clocks)
@@ -338,8 +343,14 @@ def _part(data: dict[str, Any], key: str, kind: type) -> Any:
     return data[key] if isinstance(data.get(key), kind) else kind()
 
 
+def _set_up(game: dict[str, Any]) -> str | None:
+    """The position a game began from (FEN), or None for the normal one."""
+    return (game.get("snapshot") or {}).get("fen") or None
+
+
 def _summary(game: dict[str, Any]) -> dict[str, Any]:
-    return {**{k: game.get(k) for k in SUMMARY_FIELDS}, "moves": len(game["moves"])}
+    return {**{k: game.get(k) for k in SUMMARY_FIELDS}, "moves": len(game["moves"]),
+            "set_position": _set_up(game) is not None}
 
 
 # --------------------------------------------------------------------------------------- the review
@@ -417,6 +428,7 @@ async def review(
             await before_each(ply)
         after = await engine.analyse(after_board)
         grade = openings.mark_book(grade_move(board, move, before, after), board, move)
+        grade.ply = ply  # its place in this game, which from a set position isn't the move number's
         mine = grade.color == color
         grade.message = describe_user_move(grade, board) if mine else describe_opponent_move(grade, board)
         plies.append({"uci": uci, "san": grade.san, "grade": asdict(grade)})
@@ -446,7 +458,8 @@ def clearest_mistakes(report: dict[str, Any], limit: int = PUZZLES_PER_GAME) -> 
 def save_puzzles(library: GameLibrary, store: PuzzleStore, untried: int = UNTRIED_PUZZLES) -> int:
     """Turn the clearest mistakes of the latest games into puzzles, while fewer than `untried` are waiting to be
     tried. Returns how many were added. Call it again when some have been done, to bring in the next ones.
-    (Mistakes in games played here are saved as they happen.)"""
+    (Mistakes in games played here are saved as they happen, but for those in a game from a set position: a puzzle is
+    kept as the moves that lead to it from the normal start, and there aren't any.)"""
     room = untried - sum(p.reviews == 0 for p in store.all())
     added = 0
     for summary in library.list():
@@ -634,7 +647,7 @@ class Analyser:
             game = self.library.get(gid)
             if game is None:
                 raise ValueError("Its file is gone or damaged")
-            fen = (game["snapshot"] or {}).get("fen")
+            fen = _set_up(game)
             for attempt in (1, 2):
                 try:
                     await self._gate(0)  # no need for an engine yet if it isn't its turn

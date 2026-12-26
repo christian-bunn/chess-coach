@@ -13,6 +13,8 @@ interface ResultCardProps {
   levels: Level[]
   plies: Ply[]
   setPlies: number
+  /** It began from a position that was set up. */
+  setUp: boolean
   userColor: Side
   assistance: Assistance
   recorded: RecordedGame | 'sending' | 'failed' | null
@@ -31,7 +33,7 @@ function headline(outcome: Outcome, level: Level | null): string {
 
 /** How the game went, and what to do next. */
 export function ResultCard({
-  outcome, level, levels, plies, setPlies, userColor, assistance, recorded, canReview, onReview, onRematch, onSwap, onRecordAgain,
+  outcome, level, levels, plies, setPlies, setUp, userColor, assistance, recorded, canReview, onReview, onRematch, onSwap, onRecordAgain,
 }: ResultCardProps) {
   const buttons = useRef<HTMLDivElement>(null)
   useEffect(() => buttons.current?.querySelector('button')?.focus({ preventScroll: true }), [])
@@ -74,14 +76,15 @@ export function ResultCard({
           : !done ? 'Saving the game…'
             : !done.recorded ? 'Too short to count as a game, so it isn\'t kept.'
               : done.rated ? 'Kept with your games.'
-                : assistance === 'coached' ? "Kept with your games. Coached games don't change your rating."
-                  : "Kept with your games. A set position doesn't change your rating."}
+                : setUp ? "Kept with your games. From a set position, so it doesn't count towards your rating."
+                  : assistance === 'coached' ? "Kept with your games. Coached games don't change your rating."
+                    : "Kept with your games. A set position doesn't change your rating."}
       </p>
       {recorded === 'failed' && <Button size="small" icon="refresh" onClick={onRecordAgain}>Save it again</Button>}
 
       <div className="play-after" ref={buttons}>
         {canReview && <Button variant="primary" size="large" icon="chart" onClick={onReview}>Review the game</Button>}
-        <Button size="large" icon="refresh" onClick={onRematch} title={setPlies ? 'The same position again' : 'The same opponent and the same colour'}>
+        <Button size="large" icon="refresh" onClick={onRematch} title={setPlies || setUp ? 'The same position again' : 'The same opponent and the same colour'}>
           Rematch
         </Button>
         {onSwap && <Button size="large" icon="flip" onClick={onSwap} title={`The same opponent, with you as ${userColor === 'white' ? 'Black' : 'White'}`}>Swap colours</Button>}

@@ -77,7 +77,13 @@ or any minutes and seconds you type. Every finished game is kept, with its revie
 
 During a game you can look back through the moves (the board says so, and returns to the game when a move
 arrives), take a move back in a coached game, offer a draw (the bot agrees unless the engine has it clearly
-ahead), and resign. Afterwards: a rematch with the same colours or swapped.
+ahead), and resign. A move made while the bot is thinking is played the moment it's your turn, if it's still
+possible. Afterwards: a rematch with the same colours or swapped.
+
+A game can also start from any position: paste one on the New game page, set one up on the analysis board, or
+play on from a puzzle, a course line or a move in a review. The bot moves first if it's its turn. A game from a
+set-up position is kept and reviewed like any other, but one side may start well ahead, so it never counts
+towards your rating, your record against the bot, the milestones or your results.
 
 ### Tactics
 
@@ -143,8 +149,11 @@ ahead), and resign. Afterwards: a rematch with the same colours or swapped.
   so when there are too few games to be sure, and doesn't invent a reason for a mistake that has none it can show.
 - **Analysis board:** any position, both sides, the engine's lines as you go, each move of them to point at or
   play. How deep it looked, and a longer look on request. What the other side is threatening (X). The book
-  moves from here. A second line beside the first, kept when you swap them. Paste a position or a game; copy or
-  download the game; save a board to come back to. Every "Analyse this" in the app opens it on that position.
+  moves from here. Variations as a tree: another move from any position starts a new line beside the old one,
+  lines sit nested under the move they leave from, and any of them can be moved up, made the main line or
+  deleted. Paste a position or a game, with its variations; copy or download the game as PGN, with them; save a
+  board to come back to. The whole tree and which way the board faces are in the address. Every "Analyse this"
+  in the app opens it on that position.
 
 ### Progress
 
@@ -155,8 +164,9 @@ rating of 1400, a clean game) and not for clicking.
 
 ### Settings
 
-What you want most and how long you have, dark or light, four board colours, how fast the pieces move, always
-promoting to a queen, sounds and how loud, the coach's voice, how the coach behaves in a coached game, whether
+What you want most and how long you have, dark or light, four board colours, three sets of pieces (Classic,
+Modern and Letters; the last two are drawn for this app), how fast the pieces move, always promoting to a queen,
+moves made ahead of time, sounds and how loud, the coach's voice, how the coach behaves in a coached game, whether
 the next puzzle comes by itself, the evaluation bar, and a copy of all your progress to download.
 
 ### Keys and the mouse

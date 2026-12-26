@@ -184,13 +184,39 @@ def test_reading_a_game_for_the_board(client):
 
     # Two comments in a row, a mark after a comment, a variation, and another game after it.
     messy = "1. e4 {one} {two} e5 {hm} $6 (1... c5 2. Nf3) 2. Nf3 *\n\n[Event \"Next\"]\n\n1. d4 *\n"
-    assert read(messy) == {"moves": ["e2e4", "e7e5", "g1f3"], "fen": None}
+    assert read(messy) == {
+        "moves": ["e2e4", "e7e5", "g1f3"], "fen": None, "tree": "e2e4,e7e5(c7c5,g1f3),g1f3", "cut": 0,
+    }
     fen = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 5"
-    assert read(f'[SetUp "1"]\n[FEN "{fen}"]\n\n5. e4 *') == {"moves": ["e2e4"], "fen": fen}
+    assert read(f'[SetUp "1"]\n[FEN "{fen}"]\n\n5. e4 *') == {
+        "moves": ["e2e4"], "fen": fen, "tree": "e2e4", "cut": 0,
+    }
     assert "no moves" in read("") and "moves" in read("hello there")
     assert read("1. e4 e5 2. Ke3 Nf6 *") .startswith("White's move 2 in that game can't be played.")
     assert "isn't standard chess" in read('[Variant "Atomic"]\n\n1. e4 e5 *')
     assert "where that game starts" in read('[SetUp "1"]\n[FEN "nonsense"]\n\n1. e4 *')
+
+
+def test_reading_a_game_with_variations(client):
+    def read(text):
+        answer = client.post("/api/analyse/pgn", json={"text": text})
+        return (answer.json()["tree"], answer.json()["cut"]) if answer.status_code == 200 else answer.json()["detail"]
+
+    # One inside another, two at the same move, and the game carrying on after them.
+    nested = "1. e4 e5 (1... c5 2. Nf3 $1 (2. c3 {a (quiet) one} d5) 2... d6) (1... e6) 2. Nf3 Nc6 *"
+    assert read(nested) == ("e2e4,e7e5(c7c5,g1f3(c2c3,d7d5),d7d6)(e7e6),g1f3,b8c6", 0)
+    # A variation that starts with the game's own move is the same line until it leaves it.
+    assert read("1. e4 (1. e4 c5) 1... e5 2. Nf3 *") == ("e2e4,e7e5(c7c5),g1f3", 0)
+    # A move that can't be played spoils its own variation only. A result at the end of one spoils nothing.
+    assert read("1. e4 e5 (1... c5 2. Ke4 d6) (1... e6 2. d4 1-0) 2. Nf3 *") == ("e2e4,e7e5(c7c5)(e7e6,d2d4),g1f3", 1)
+    assert read("1. e4 e5 (1... c5) 2. Ke3 (2. Nf3) *").startswith("White's move 2 in that game can't be played.")
+    # A turn nobody took.
+    assert read("1. e4 e5 (1... c5 2. -- d5) 2. Nf3 *") == ("e2e4,e7e5(c7c5),g1f3", 1)
+    assert "skips a turn" in read("1. e4 -- 2. d4 *")
+    # Nested deeper than anyone would, each line leaving the last one a move later.
+    deep = "Nf3 (Nc3 Nf6 (Nc6 Nf3 (Nb1 Nf6 (Nb8 " * 300 + "Nf3" + ")" * 1200 + " *"
+    tree, cut = read(deep)
+    assert cut == 0 and tree.count("(") == 1200 and tree.startswith("g1f3(b1c3,g8f6(b8c6,g1f3(c3b1")
 
 
 def test_old_saved_games_are_there(client, tmp_path):

@@ -1,9 +1,10 @@
+import { usePieces } from '../../board/pieces'
 import { useEffect, useRef, useState } from 'react'
-import { defaultPieces } from 'react-chessboard'
 import { api, type OpeningLine } from '../../api'
 import { Button, Callout, Icon, Tabs } from '../../ui'
 import type { Editor } from './useEditor'
-import { EMPTY, parse, type Line } from './line'
+import { parse, type Pasted } from './line'
+import { treeOf, type Tree } from './tree'
 
 type Way = 'pieces' | 'paste' | 'opening'
 const PIECES = ['K', 'Q', 'R', 'B', 'N', 'P']
@@ -14,7 +15,8 @@ export function SetUp({ way, onWay, editor, onReady, onCancel }: {
   way: Way
   onWay: (way: Way) => void
   editor: Editor
-  onReady: (line: Line) => void
+  /** `note` is something the student should know about what's on the board. */
+  onReady: (tree: Tree, note?: string) => void
   onCancel: () => void
 }) {
   const [error, setError] = useState<string | null>(null)
@@ -22,12 +24,12 @@ export function SetUp({ way, onWay, editor, onReady, onCancel }: {
   // Reading a game can take a moment. If they've gone on to something else by then, it's too late.
   const asked = useRef(0)
   useEffect(() => () => void asked.current++, [way])
-  const use = async (make: () => Line | Promise<Line>) => {
+  const use = async (make: () => Pasted | Promise<Pasted>) => {
     const mine = ++asked.current
     setError(null)
     try {
-      const line = await make()
-      if (mine === asked.current) onReady(line)
+      const { tree, note } = await make()
+      if (mine === asked.current) onReady(tree, note)
     } catch (e) {
       if (mine === asked.current) setError((e as Error).message)
     }
@@ -42,9 +44,9 @@ export function SetUp({ way, onWay, editor, onReady, onCancel }: {
         options={[{ id: 'pieces', label: 'Place pieces' }, { id: 'paste', label: 'Paste' }, { id: 'opening', label: 'Opening' }]}
         value={way} onChange={onWay} label="How to set it up"
       />
-      {way === 'pieces' && <Position editor={editor} onUse={() => use(editor.line)} />}
+      {way === 'pieces' && <Position editor={editor} onUse={() => use(() => ({ tree: editor.tree() }))} />}
       {way === 'paste' && <Paste onUse={(text) => use(() => parse(text))} />}
-      {way === 'opening' && <FindOpening onPick={(o) => onReady({ ...EMPTY, main: o.moves, at: o.moves.length })} />}
+      {way === 'opening' && <FindOpening onPick={(o) => onReady(treeOf(o.moves))} />}
       {error && <Callout tone="bad" title="Not quite">{error}</Callout>}
     </section>
   )
@@ -52,6 +54,7 @@ export function SetUp({ way, onWay, editor, onReady, onCancel }: {
 
 /** The pieces to choose from. On a phone it's under the board, so choosing and placing are on one screen. */
 export function Palette({ editor: { chosen, choose } }: { editor: Editor }) {
+  const drawn = usePieces()
   return (
     <div className="analyse-palette" role="group" aria-label="Pieces">
       {(['w', 'b'] as const).flatMap((side) => PIECES.map((p) => {
@@ -60,7 +63,7 @@ export function Palette({ editor: { chosen, choose } }: { editor: Editor }) {
           <button
             key={side + p} type="button" aria-pressed={chosen === side + p} onClick={() => choose(side + p)} title={name} aria-label={name}
           >
-            {defaultPieces[side + p]()}
+            {drawn[side + p]()}
           </button>
         )
       }))}

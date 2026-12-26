@@ -15,6 +15,8 @@ interface CoachPanelProps {
   level: Level | null
   /** How many moves have been played, to tell a comment on this move from an old one. */
   played: number
+  /** Where the game began, if it was from a position that was set up. */
+  fen: string | null
   /** The game has only just begun, so the opponent says hello. */
   greeting: boolean
   canShowBest: boolean
@@ -46,7 +48,7 @@ const HINTS: Record<number, { title: string; icon: IconName }> = {
 
 /** Beside a game in progress: who it's against, what the coach has to say (the newest first and biggest), and hints. */
 export function CoachPanel(props: CoachPanelProps) {
-  const { messages, phase, level, played, greeting, coached, onPreview } = props
+  const { messages, phase, level, played, fen, greeting, coached, onPreview } = props
   const newest = messages.at(-1)
   const older = messages.slice(0, -1).reverse()
   const bot = asBot(level)
@@ -66,7 +68,7 @@ export function CoachPanel(props: CoachPanelProps) {
         <div aria-live="polite">
           {newest && (
             <Message
-              key={newest.id} message={newest} onPreview={onPreview}
+              key={newest.id} message={newest} fen={fen} onPreview={onPreview}
               // A comment from a few moves back has had its moment.
               look={newest.context && played - newest.context.length > 3 ? 'past' : 'newest'}
             >
@@ -79,7 +81,7 @@ export function CoachPanel(props: CoachPanelProps) {
         </div>
         {older.length > 0 && (
           <div className="play-older" aria-label="Earlier">
-            {older.map((m) => <Message key={m.id} message={m} look="past" onPreview={onPreview} />)}
+            {older.map((m) => <Message key={m.id} message={m} fen={fen} look="past" onPreview={onPreview} />)}
           </div>
         )}
       </div>
@@ -117,8 +119,9 @@ function Decision({ canShowBest, onTryAgain, onShowBest, onContinue }: CoachPane
   )
 }
 
-function Message({ message, look, onPreview, children }: {
+function Message({ message, fen, look, onPreview, children }: {
   message: CoachMessage
+  fen: string | null
   /** The newest message stands out; the ones before it are there to look back at. */
   look: 'newest' | 'past'
   onPreview: CoachPanelProps['onPreview']
@@ -132,14 +135,14 @@ function Message({ message, look, onPreview, children }: {
       {meta && grade && (
         <header>
           <span className="badge" style={{ background: meta.color }}>{meta.symbol}</span>
-          <strong>{moveLabel(grade.ply - 1, grade.san)}</strong>
+          <strong>{moveLabel(grade.ply - 1, grade.san, fen)}</strong>
           <span className="muted">{message.opponent ? `${meta.label} by your opponent` : meta.label}</span>
         </header>
       )}
       {hint && <header><Icon name={hint.icon} /><strong>{hint.title}</strong></header>}
       <p>
         {message.prefix}
-        <MoveRefText text={message.text} context={message.context} onPreview={onPreview} />
+        <MoveRefText text={message.text} context={message.context} fen={fen} onPreview={onPreview} />
         {message.loading && <span className="typing" aria-label="Coach is thinking" />}
       </p>
       {children}

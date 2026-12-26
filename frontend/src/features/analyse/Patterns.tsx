@@ -131,6 +131,12 @@ export function Patterns() {
             {said.coached === 1 ? 'it' : 'them'} do count above.
           </p>
         )}
+        {(said.set_positions ?? 0) > 0 && (
+          <p className="muted">
+            {said.set_positions === 1 ? 'One game that began from a set position isn’t' : `${said.set_positions} games that began from a set position aren’t`}{' '}
+            counted in these results either: one side may have started well ahead.
+          </p>
+        )}
         <p className="muted">{said.trend.text}</p>
       </Section>
 

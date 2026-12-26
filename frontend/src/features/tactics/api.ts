@@ -101,6 +101,8 @@ export interface HistoryEntry {
   mode: Mode | null
   /** It had been answered before. */
   again: boolean
+  /** Found, but with a hint. (Older entries don't say, and read as missed.) */
+  hinted?: boolean
   puzzle: TacticsPuzzle
 }
 

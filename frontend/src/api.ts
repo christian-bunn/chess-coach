@@ -24,6 +24,7 @@ export interface Eval {
 }
 
 export interface MoveGrade {
+  /** Which move of the game it is, by either side: 1 is the first, wherever the game began. */
   ply: number
   color: 'white' | 'black'
   uci: string
@@ -123,6 +124,8 @@ interface PositionRequest {
 export interface HintRequest extends PositionRequest {
   /** 1: the idea, 2: the piece, 3: the move. */
   level: number
+  /** Where the moves start from, if not the normal starting position. */
+  fen?: string | null
 }
 
 export interface HintResult {
@@ -254,8 +257,10 @@ export const api = {
   levels: () => request<Level[]>('/levels'),
   hint: (body: HintRequest, signal?: AbortSignal) => request<HintResult>('/hint', body, signal),
   // `fen`: where the moves start from, if not the normal starting position.
-  analyze: (moves: string[], signal?: AbortSignal, fen?: string) => request<Analysis>('/analyze', { moves, fen }, signal),
-  grade: (moves: string[], signal?: AbortSignal, fen?: string) => request<MoveGrade>('/grade', { moves, fen }, signal),
+  analyze: (moves: string[], signal?: AbortSignal, fen?: string | null) => request<Analysis>('/analyze', { moves, fen }, signal),
+  // (The server counts a move by its number, which from a set position isn't how many there have been.)
+  grade: (moves: string[], signal?: AbortSignal, fen?: string | null) =>
+    request<MoveGrade>('/grade', { moves, fen }, signal).then((grade): MoveGrade => ({ ...grade, ply: moves.length })),
   openings: {
     featured: () => request<{ group: string; side: 'white' | 'black'; lines: OpeningLine[] }[]>('/openings/featured'),
     search: (q: string, signal?: AbortSignal) =>

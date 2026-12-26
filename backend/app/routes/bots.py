@@ -9,6 +9,7 @@ import asyncio
 import logging
 from typing import Annotated, Literal
 
+import chess
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
@@ -80,6 +81,7 @@ class PlayedSnapshot(BaseModel, extra="allow"):
     """The page's ReviewSnapshot: the moves with their grades, the evaluations, and how it ended in words."""
 
     plies: list[PlayedPly] = Field(max_length=2000)
+    fen: str | None = Field(None, max_length=100)  # where the moves start, if not from the normal starting position
 
 
 class FinishedGameIn(BaseModel):
@@ -107,7 +109,11 @@ async def finished_game(body: FinishedGameIn, request: Request) -> dict:
     if bot is None:
         raise HTTPException(400, f"There's no opponent called {body.bot!r}")
     plies = body.snapshot.plies
-    board = replay([ply.uci for ply in plies])
+    fen = body.snapshot.fen
+    board = replay([ply.uci for ply in plies], fen)
+    # The normal starting position, written out, isn't a set one.
+    if fen is not None and chess.Board(fen).fen() == chess.STARTING_FEN:
+        fen = body.snapshot.fen = None
     if len(plies) - body.set_plies < FEWEST_PLIES and not board.is_checkmate():
         return {"recorded": False, "rated": False, "before": mine.rating, "after": mine.rating, "accuracy": None,
                 "game": None, "suggested": _suggested(mine.suggest())}
@@ -116,18 +122,20 @@ async def finished_game(body: FinishedGameIn, request: Request) -> dict:
     how_well = accuracy(grades)
     how_well = None if how_well is None else round(how_well, 1)
     new = mine.find(body.id) is None
-    started_from = body.started_from or ("a set position" if body.set_plies else None)
-    game = mine.record(body.id, bot, body.result, body.side, body.mode, set_position=started_from is not None)
+    started_from = body.started_from or ("a set position" if body.set_plies or fen else None)
+    # A position that was set up can be a queen up for one side, so how it went says nothing about either player.
+    game = mine.record(body.id, bot, body.result, body.side, body.mode, set_position=started_from is not None,
+                       counted=fen is None)
     library_id = None
     if new:
-        found = opening(board)
+        found = None if fen else opening(board)
         activity(request).add(
             "game", ok={"win": True, "loss": False, "draw": None}[body.result], seconds=body.seconds,
             result=body.result, side=body.side, opponent=bot.name, opponent_rating=bot.rating, accuracy=how_well,
             mode=body.mode, opening=found.name if found else None, eco=found.eco if found else None,
             moves=(len(plies) + 1) // 2,
             blunders=sum(grade["classification"] == "blunder" for grade in grades) if grades else None,
-            **({"started_from": started_from} if started_from else {}),
+            **({"started_from": started_from} if started_from else {}), **({"set_position": True} if fen else {}),
         )
         library_id = await _add_to_library(state, body, bot)
     return {"recorded": True, "rated": game.rated, "before": game.before, "after": game.after,

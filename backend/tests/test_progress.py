@@ -344,6 +344,17 @@ def test_a_win_from_a_position_isnt_beating_the_bot():
     assert found([*head_start, game(back(2), rating=850)])["first-win"].reached == back(2)
 
 
+def test_a_game_from_a_set_up_position_is_time_spent_and_nothing_more():
+    one = {"rating": 1700, "started_from": "position you set up", "set_position": True, "seconds": 600}
+    records = [game(back(n), moves=30, accuracy=95, blunders=0, **one) for n in range(12)]
+    ms = found(records)
+    assert not any(ms[mid].reached for mid in ("first-win", "beat-800", "both-colours", "clean-game", "steady"))
+    assert ms["days-50"].value == 12
+    [total] = totals(records, D, UTC)["all"]
+    assert (total.kind, total.count, total.minutes, total.success) == ("game", 12, 120, None)
+    assert not charts(records, tz=UTC)["accuracy"].points
+
+
 def test_a_clean_game_is_long_accurate_and_blunder_free():
     good = {"moves": 30, "accuracy": 88, "blunders": 0}
     for change in ({"moves": 8}, {"accuracy": 84}, {"accuracy": None}, {"blunders": 1}, {"blunders": None},

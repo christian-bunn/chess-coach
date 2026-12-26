@@ -260,6 +260,32 @@ class TestPlayedGames:
         gid = library.add_played(snapshot, opponent="Biscuit", opponent_rating=700, mode="graded")
         assert library.status(gid) == "done" and library.report(gid)["mistakes"] == []
 
+    def test_a_game_from_a_set_up_position(self, tmp_path):
+        library, fen = GameLibrary(tmp_path / "games"), "6k1/5ppp/8/8/8/8/5PPP/R5K1 b - - 0 23"
+        plies = [{"uci": uci, "san": "", "grade": None} for uci in ("h7h6", "a1a8")]
+        snapshot = {"plies": plies, "evals": [], "userColor": "white", "result": "Checkmate. You win!", "fen": fen}
+        play = dict(opponent="Biscuit", opponent_rating=700, mode="graded")
+        gid = library.add_played(snapshot, **play)
+        assert library.summary(gid)["set_position"] and library.summary(gid)["opening"] is None
+        # The same moves from somewhere else are another game.
+        assert library.add_played(snapshot | {"fen": fen.replace("5PPP", "6PP")}, **play) != gid
+        run_all(library)
+        kept = library.get(gid)
+        assert kept["status"] == "done" and kept["snapshot"]["fen"] == fen
+        # Its moves are counted from where it began, and named by the number they had.
+        assert [p["grade"]["ply"] for p in kept["snapshot"]["plies"]] == [1, 2]
+        assert kept["snapshot"]["plies"][0]["grade"]["color"] == "black" and library.report(gid)["set_position"]
+
+    def test_a_list_from_before_set_positions_is_read_again(self, tmp_path):
+        library = GameLibrary(tmp_path / "games")
+        library.add_played(self.reviewed(tmp_path), opponent="Biscuit", opponent_rating=700, mode="graded")
+        index = tmp_path / "games" / "index.json"
+        old = json.loads(index.read_text())
+        for game in old["games"]:
+            del game["set_position"]
+        index.write_text(json.dumps(old))
+        assert [g["set_position"] for g in GameLibrary(tmp_path / "games").list()] == [False]
+
     def test_games_saved_the_old_way_are_taken_in_once(self, tmp_path):
         old = tmp_path / "games.json"
         saved = {"id": "0123456789ab", "saved": "2026-10-24T09:00:00+00:00", "moves": 6, "color": "white",

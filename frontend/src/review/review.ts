@@ -69,10 +69,10 @@ export function withoutGrade(message: string): string {
   return message.replace(/^(Inaccuracy|Mistake|Blunder)( by your opponent)?[.!] (?=\S)/, '')
 }
 
-/** "12.Nf3 12...Nc6 13.d4": a line in SAN from the 0-based ply `from`. Every move has its number, so that each can be
+/** "12.Nf3 12...Nc6 13.d4": a line in SAN from the 0-based ply `from` of a game (that began at `fen`). Every move has its number, so that each can be
  * pointed at to see it on the board (moveRefs.ts). */
-export function numberedLine(line: string[], from: number): string {
-  return line.map((san, i) => moveLabel(from + i, san).replace(' ', '')).join(' ')
+export function numberedLine(line: string[], from: number, fen?: string | null): string {
+  return line.map((san, i) => moveLabel(from + i, san, fen).replace(' ', '')).join(' ')
 }
 
 /** A comment without the sentence naming the better move ("3.d4 was better.", "3.d4 was a little stronger."), which
@@ -105,13 +105,13 @@ export function previewMove(review: ReviewSnapshot, ply: number, showBest: ShowB
   const best = showBest !== 'no' && grade && notBest(grade) ? grade : null
   const before = best !== null && showBest === 'compare'
   return {
-    fen: buildGame(review.plies.slice(0, before ? ply - 1 : ply)).fen(),
+    fen: buildGame(review.plies.slice(0, before ? ply - 1 : ply), review.fen).fen(),
     from: played.uci.slice(0, 2),
     to: played.uci.slice(2, 4),
     played: !before,
     badge: !before ? grade?.classification : undefined,
     label:
-      moveLabel(ply - 1, played.san) +
+      moveLabel(ply - 1, played.san, review.fen) +
       (grade ? ` · ${GRADE_META[grade.classification].label}` : '') +
       (best ? ` · best was ${best.best_san}` : ''),
     best: best?.best_move ? { from: best.best_move.slice(0, 2), to: best.best_move.slice(2, 4) } : undefined,
@@ -133,7 +133,7 @@ export function winningChances(review: ReviewSnapshot): number[] {
 /** What a PGN of the game can say with nothing but the review to go on. */
 export function headersOf(review: ReviewSnapshot): Record<string, string | undefined> {
   const mine = review.userColor === 'white'
-  const end = gameFrom(review.plies.map((p) => p.uci))
+  const end = gameFrom(review.plies.map((p) => p.uci), review.fen)
   return {
     White: mine ? 'You' : 'Opponent',
     Black: mine ? 'Opponent' : 'You',

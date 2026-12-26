@@ -96,6 +96,9 @@ async def save_puzzle(body: MovesIn, request: Request) -> dict:
     or missed a mate. The puzzle is the position before it."""
     if not body.moves:
         raise HTTPException(400, "No move to save")
+    if body.fen is not None:
+        # A puzzle is kept as moves from the normal start, which a game from a set position hasn't got.
+        return {"saved": False, "id": None}
     board = replay(body.moves[:-1])
     move = replay(body.moves).peek()
     grade = await grade_played(engine_service(request), board, move)

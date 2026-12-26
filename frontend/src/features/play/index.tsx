@@ -1,11 +1,11 @@
 import { Chess } from 'chess.js'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Eval } from '../../api'
 import { BEST_ARROW, MOVE_ARROW } from '../../board/arrows'
 import type { BoardProps } from '../../board/Board'
 import { BoardStage } from '../../board/BoardStage'
 import { timeControl } from '../../board/clock'
-import { buildGame, moveLabel, other, squaresOf } from '../../board/game'
+import { buildGame, moveLabel, other, sideAt, squaresOf, startOf } from '../../board/game'
 import { MoveList } from '../../board/MoveList'
 import type { BoardPreview } from '../../board/moveRefs'
 import { StepButtons } from '../../board/StepButtons'
@@ -27,7 +27,32 @@ const MODE_NAMES = { coached: 'Coached', graded: 'Graded', unassisted: 'Unassist
 /** Play: a game against a bot, with as much coaching as you want. */
 export default function PlayPage() {
   const { coach, levels, connection, voiceAvailable, pending, startPending, cancelPending } = useApp()
-  const { evalBar } = usePrefs()
+  const { evalBar, premoves } = usePrefs()
+  // A move made while the opponent was thinking, to be played the moment the turn comes round: the move, and how
+  // many moves the game had and which game it was, so that only the opponent's next move sets it off.
+  const [queued, setQueued] = useState<{ uci: string; at: number; game: string } | null>(null)
+  const latest = useRef({ coach, queued })
+  latest.current = { coach, queued }
+  useEffect(() => {
+    const { coach: now, queued: waiting } = latest.current
+    if (!waiting) return
+    // A take-back, another game, the review, the end: it isn't wanted any more.
+    if (now.id !== waiting.game || now.plies.length < waiting.at || now.elsewhere || now.reviewOpen || now.phase === 'over' || now.phase === 'setup') {
+      setQueued(null)
+      return
+    }
+    const mine = now.userColor === 'white' ? 'w' : 'b'
+    if (now.phase !== 'user' || now.game.turn() !== mine) return
+    setQueued(null)
+    // Back at the student's turn with no new move (a move withdrawn to try again): nothing to answer.
+    if (now.plies.length <= waiting.at) return
+    // The position has changed since it was made, so it's played only if it's still a move. A pawn reaching the
+    // last row becomes a queen: there's no one to ask.
+    const from = waiting.uci.slice(0, 2)
+    const to = waiting.uci.slice(2, 4)
+    const found = now.game.moves({ square: from as Parameters<typeof now.game.get>[0], verbose: true }).find((m) => m.to === to)
+    if (found) now.actions.playMove(`${from}${to}${found.promotion ? 'q' : ''}`)
+  }, [coach.phase, coach.plies.length, coach.id, coach.elsewhere, coach.reviewOpen])
   const { parts, query } = useRoute()
   const { phase, plies, userColor, actions } = coach
   const from = parts[1] === 'from' && pending
@@ -55,8 +80,9 @@ export default function PlayPage() {
 
   // In a coached game you can play on from the position you're looking at: moving there takes back what came after. Once
   // the game is over that takes the button, so that a slip of the hand can't undo it.
-  const yourTurnThere = viewing !== null && viewing % 2 === (userColor === 'white' ? 0 : 1)
-  const canPlayHere = coach.coached && viewing !== null && phase !== 'bot' && phase !== 'grading'
+  const yourTurnThere = viewing !== null && sideAt(viewing, coach.fen) === userColor
+  // A position that was set up is as far back as its game goes.
+  const canPlayHere = coach.coached && viewing !== null && viewing >= (coach.fen ? coach.setPlies : 0) && phase !== 'bot' && phase !== 'grading'
   const canMoveHere = canPlayHere && yourTurnThere && !coach.outcome
   const playFromHere = (uci?: string) => {
     if (viewing === null) return
@@ -67,17 +93,17 @@ export default function PlayPage() {
   }
   const browse = useMemo((): BoardPreview | null => {
     if (viewing === null) return null
-    const fen = buildGame(plies.slice(0, viewing)).fen()
-    if (viewing === 0) return { fen, from: '', to: '', played: true, label: 'the starting position' }
+    const fen = buildGame(plies.slice(0, viewing), coach.fen).fen()
+    if (viewing === 0) return { fen, from: '', to: '', played: true, label: coach.fen ? 'the position it began from' : 'the starting position' }
     const ply = plies[viewing - 1]
     return {
       fen,
       ...squaresOf(ply.uci),
       played: true,
       badge: coach.gradesHidden ? undefined : ply.grade?.classification,
-      label: moveLabel(viewing - 1, ply.san),
+      label: moveLabel(viewing - 1, ply.san, coach.fen),
     }
-  }, [viewing, plies, coach.gradesHidden])
+  }, [viewing, plies, coach.fen, coach.gradesHidden])
   const shown = settingUp ? null : (preview ?? browse)
   const shownGame = useMemo(() => (shown ? new Chess(shown.fen) : null), [shown])
 
@@ -106,12 +132,21 @@ export default function PlayPage() {
         assistance={mode ?? coach.assistance}
         timing={time ?? coach.timeControl}
         from={from || undefined}
+        position={query.get('fen')}
         playing={playing}
-        onStart={({ bot, color, assistance, timing, practising }) => {
+        onStart={({ bot, color, assistance, timing, practising, fen }) => {
           if (from) {
             actions.setTimeControl(timing)
             startPending(bot, assistance)
             actions.setStartedFrom(from.name)
+            return
+          }
+          if (fen) {
+            const side = color === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : color
+            actions.setTimeControl(timing)
+            actions.playOnFrom([], side, bot, assistance, `Playing from the position you set up, against ${bot.name} (about ${bot.rating}).`, fen)
+            actions.setStartedFrom('position you set up')
+            navigate('/play', { replace: true })
             return
           }
           actions.newGame(color, bot, assistance, timing, practising && { name: practising.name, moves: practising.moves })
@@ -136,6 +171,8 @@ export default function PlayPage() {
 
   const last = plies.at(-1)
   const userChar = userColor === 'white' ? 'w' : 'b'
+  // While the opponent is thinking, the board takes a move ahead of time (see `queued`).
+  const canQueue = premoves && viewing === null && (phase === 'bot' || phase === 'grading') && coach.game.turn() !== userChar
   const evaluation: Eval | null =
     viewing !== null
       ? (coach.evals[viewing] ?? null)
@@ -162,17 +199,19 @@ export default function PlayPage() {
           arrows: coach.hintArrow ? [{ startSquare: coach.hintArrow.from, endSquare: coach.hintArrow.to, color: BEST_ARROW }] : [],
           onMove: actions.playMove,
           highlight: coach.pieceHint,
+          onPremove: canQueue ? (uci) => setQueued(uci ? { uci, at: plies.length, game: coach.id } : null) : undefined,
+          premove: queued ? squaresOf(queued.uci) : null,
         }
 
   const { level, outcome } = coach
-  const opening = openingOf(plies)
+  const opening = coach.fen ? 'From a set position' : openingOf(plies)?.name
   // With a position or an opening to practise, the student keeps the side it's for.
-  const canSwap = !coach.setPlies && !coach.practising
+  const canSwap = !coach.setPlies && !coach.fen && !coach.practising
   const rematch = (swap: boolean) => {
     if (!level) return
-    if (coach.setPlies) {
+    if (coach.setPlies || coach.fen) {
       const start = plies.slice(0, coach.setPlies).map((p) => p.uci)
-      actions.playOnFrom(start, userColor, level, coach.assistance, `The same position again, against ${level.name}.`)
+      actions.playOnFrom(start, userColor, level, coach.assistance, `The same position again, against ${level.name}.`, coach.fen)
       if (coach.startedFrom) actions.setStartedFrom(coach.startedFrom)
     } else {
       actions.newGame(swap ? other(userColor) : userColor, level, coach.assistance, coach.timing ?? coach.timeControl, coach.practising)
@@ -184,7 +223,7 @@ export default function PlayPage() {
       meta={
         <>
           <Chip>{MODE_NAMES[coach.assistance]}</Chip>
-          {opening && <span className="opening-name">{opening.name}</span>}
+          {opening && <span className="opening-name">{opening}</span>}
         </>
       }
       actions={<Button size="small" icon="plus" to="/play/new">New game</Button>}
@@ -192,6 +231,8 @@ export default function PlayPage() {
       // Nothing during an unassisted game: it would give away whether there's something to find.
       evaluation={coach.gradesHidden || !evalBar ? undefined : evaluation}
       clock={coach.clock}
+      // What's missing from a position that was set up was never taken.
+      taken={!coach.fen}
       names={(side) => (side === userColor ? 'You' : (level?.name ?? 'Opponent'))}
       toMove={phase === 'over' ? null : coach.game.turn() === 'w' ? 'white' : 'black'}
       under={
@@ -215,6 +256,7 @@ export default function PlayPage() {
           levels={levels}
           plies={plies}
           setPlies={coach.setPlies}
+          setUp={coach.fen !== null}
           userColor={userColor}
           assistance={coach.assistance}
           recorded={coach.recorded}
@@ -230,6 +272,7 @@ export default function PlayPage() {
           phase={phase}
           level={level}
           played={plies.length}
+          fen={coach.fen}
           greeting={plies.length - coach.setPlies < 2}
           canShowBest={!!coach.pendingRetry?.best_move}
           onTryAgain={() => actions.tryAgain(false)}
@@ -254,6 +297,7 @@ export default function PlayPage() {
         plies={plies}
         showGrades={!coach.gradesHidden}
         current={(viewing ?? plies.length) - 1}
+        start={startOf(coach.fen)}
         onSelect={(index) => stepTo(index + 1)}
       />
       <div className="move-nav" role="group" aria-label="The game">

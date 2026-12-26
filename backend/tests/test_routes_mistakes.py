@@ -85,6 +85,12 @@ def test_the_game_a_puzzle_is_from(client, pid):
     assert client.get("/api/puzzles/nope/game").status_code == 404
 
 
+def test_a_mistake_from_a_set_position_isnt_made_into_a_puzzle(client):
+    body = {"moves": ["a1a2"], "fen": "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"}  # missing mate in one
+    assert client.post("/api/puzzles", json=body).json() == {"saved": False, "id": None}
+    assert client.app.state.puzzles.all() == []
+
+
 def test_a_game_from_a_set_position_isnt_it(client, pid):
     # The same moves, but White starts without a queen's knight.
     fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/R1BQKBNR w KQkq - 0 1"

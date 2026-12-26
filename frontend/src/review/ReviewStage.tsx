@@ -267,7 +267,7 @@ export function ReviewStage({
       onNext={next === null ? null : () => startPractice(next)}
     />
   )
-  const opening = openingOf(review.plies)
+  const opening = review.fen ? 'From a set position' : openingOf(review.plies)?.name
   const moves = useMemo(() => review.plies.map((p) => p.uci), [review])
   return (
     <BoardStage
@@ -276,7 +276,7 @@ export function ReviewStage({
       meta={
         <>
           {subtitle && <span>{subtitle}</span>}
-          {opening && <span className="opening-name">{opening.name}</span>}
+          {opening && <span className="opening-name">{opening}</span>}
         </>
       }
       actions={
@@ -287,6 +287,8 @@ export function ReviewStage({
       }
       board={{ ...board, animate: !instant }}
       evaluation={evaluation}
+      // What's missing from a position that was set up was never taken.
+      taken={!review.fen}
       under={
         // On a phone the panel is below the board, so what goes with the board comes straight under it.
         <div className="rev-narrow">
@@ -321,7 +323,7 @@ export function ReviewStage({
           setInstant(true)
           setPreview(move)
         }}
-        analyseLink={analyseAddress({ moves, at: here, side: review.userColor })}
+        analyseLink={analyseAddress({ fen: review.fen ?? undefined, moves, at: here, side: review.userColor })}
         playBack={address?.(view.ply) ?? '/play'}
         headers={headers}
         link={link}

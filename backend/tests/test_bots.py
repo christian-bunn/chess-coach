@@ -246,6 +246,16 @@ class TestPlayRating:
         # All three are on the student's record against the bot.
         assert mine.against("wren") == {"wins": 3, "losses": 0, "draws": 0}
 
+    def test_a_set_up_position_isnt_on_the_record(self, tmp_path):
+        mine = self.rating(tmp_path)
+        assert not self.play(mine, "wren", "win", set_position=True, counted=False).rated
+        assert mine.against("wren")["wins"] == 0 and mine.rating == bots.START_RATING
+        # It stays that way, and games kept before there were any still count.
+        stored = json.loads((tmp_path / "play.json").read_text())
+        old = {k: v for k, v in stored["games"][0].items() if k != "counted"}
+        (tmp_path / "play.json").write_text(json.dumps(stored | {"games": [*stored["games"], old | {"id": "older"}]}))
+        assert self.rating(tmp_path).against("wren")["wins"] == 1
+
     def test_the_same_game_is_only_recorded_once(self, tmp_path):
         mine = self.rating(tmp_path)
         first = mine.record("abc", WREN, "win", "white", "graded")
@@ -379,7 +389,8 @@ class TestWithStockfish:
     def test_no_opening_leaves_a_bot_badly_off(self, stockfish, loop):
         for key, (_, sans) in OPENINGS.items():
             board = after(sans)
-            best = loop.run_until_complete(stockfish.look(board, 6))[0]
+            # Given all the time it needs: with the usual cap, a busy machine stops it short and the score wobbles.
+            best = loop.run_until_complete(stockfish.look(board, 6, time=20))[0]
             white = chess.engine.PovScore(best.score, board.turn).white().score(mate_score=10000)
             if any(key in bot.white for bot in BOTS):
                 assert white >= -120, key

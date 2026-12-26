@@ -91,8 +91,11 @@ export const playApi = {
   /** The bot to play now, for a page that starts a game without asking. */
   suggested: (): Promise<Bot> =>
     opponents().then(({ bots, suggested }) => bots.find((b) => b.id === suggested.id) ?? bots[0]),
-  /** `opening`: a line being practised, which the bot plays its side of. */
-  botMove: (moves: string[], level: string, opening: string[] | undefined, signal?: AbortSignal) =>
-    request<MoveGrade>('/bot-move', { moves, level, opening }, signal),
+  /** `opening`: a line being practised, which the bot plays its side of. `fen`: where the moves start from, if not the
+   * normal starting position. */
+  botMove: (moves: string[], level: string, opening: string[] | undefined, signal?: AbortSignal, fen?: string | null) =>
+    request<MoveGrade>('/bot-move', { moves, level, opening, fen }, signal).then(
+      (grade): MoveGrade => ({ ...grade, ply: moves.length + 1 }),
+    ),
   finished: (game: FinishedGame) => request<RecordedGame>('/bots/games', game),
 }

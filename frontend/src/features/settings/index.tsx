@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { request } from '../../api'
+import { PIECE_SETS, piecesOf } from '../../board/pieces'
 import { setSoundsOn, setVolume, soundsOn, volume } from '../../board/sounds'
-import { BOARD_THEMES, setPrefs, usePrefs, type Speed } from '../../prefs'
+import { BOARD_THEMES, boardColours, setPrefs, usePrefs, type Speed } from '../../prefs'
 import { useApp } from '../../state'
 import { Button, Page, Section, Tabs } from '../../ui'
 import { showShortcuts } from '../../ui/Shortcuts'
@@ -28,6 +29,7 @@ export default function SettingsPage() {
   const prefs = usePrefs()
   const { coach, voiceAvailable } = useApp()
   const [sounds, setSounds] = useState(soundsOn)
+  const colours = boardColours(prefs.board)
   const [loud, setLoud] = useState(volume)
   return (
     <Page title="Settings">
@@ -52,6 +54,21 @@ export default function SettingsPage() {
             ))}
           </div>
         </Row>
+        <Row title="Pieces">
+          <div className="board-swatches piece-swatches">
+            {PIECE_SETS.map((set) => (
+              <button
+                key={set.id} type="button" className={prefs.pieces === set.id ? 'active' : ''} aria-pressed={prefs.pieces === set.id}
+                onClick={() => setPrefs({ pieces: set.id })}
+              >
+                <span aria-hidden style={{ background: `linear-gradient(90deg, ${colours.light} 50%, ${colours.dark} 50%)` }}>
+                  {piecesOf(set.id).bN()}{piecesOf(set.id).wQ()}
+                </span>
+                {set.name}
+              </button>
+            ))}
+          </div>
+        </Row>
         <Row title="Coordinates" about="Letters and numbers along the edge of the board."><Switch label="Coordinates" on={prefs.coordinates} onChange={(coordinates) => setPrefs({ coordinates })} /></Row>
         <Row title="Show where a piece can go" about="Dots on the squares when you pick a piece up."><Switch label="Show where a piece can go" on={prefs.legalMoves} onChange={(legalMoves) => setPrefs({ legalMoves })} /></Row>
         <Row title="Piece movement" about="How fast a piece glides to its square.">
@@ -67,6 +84,9 @@ export default function SettingsPage() {
       <Section title="Puzzles and games">
         <Row title="Straight on to the next puzzle" about="After a puzzle you solve cleanly, the next one comes up by itself. After a miss it always waits, so you can see why.">
           <Switch label="Straight on to the next puzzle" on={prefs.autoNext} onChange={(autoNext) => setPrefs({ autoNext })} />
+        </Row>
+        <Row title="Moves ahead of time" about="In a game, a move you make while your opponent is thinking is played the moment it's your turn, if it's still possible. Click anywhere else to call it off.">
+          <Switch label="Moves ahead of time" on={prefs.premoves} onChange={(premoves) => setPrefs({ premoves })} />
         </Row>
         <Row title="Evaluation bar in games" about="The bar beside the board that shows who's ahead, in coached and graded games.">
           <Switch label="Evaluation bar in games" on={prefs.evalBar} onChange={(evalBar) => setPrefs({ evalBar })} />

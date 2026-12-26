@@ -51,6 +51,8 @@ export interface Overview {
   trend: { text: string }
   /** Games played with hints and take-backs: in the weaknesses, but not in the results or the averages. */
   coached: number
+  /** How many games began from a position that was set up: they're left out of the results too. */
+  set_positions?: number
   /** How many games there are before any filter, and what they can be narrowed down to. */
   all_games: number
   choices: { sources: string[]; speeds: string[] }
@@ -68,8 +70,18 @@ export function fetchOverview(only: OverviewFilter = {}, signal?: AbortSignal) {
   return request<Overview>(`/analyse/overview${query.size ? `?${query}` : ''}`, undefined, signal)
 }
 
-/** The first game in some pasted PGN: its moves (UCI), and where it starts from if that isn't the usual place. */
-export const readPgn = (text: string) => request<{ moves: string[]; fen: string | null }>('/analyse/pgn', { text })
+/** The first game in some pasted PGN. */
+export interface ReadPgn {
+  /** Its main line (UCI). */
+  moves: string[]
+  /** Where it starts from, if that isn't the usual place. */
+  fen: string | null
+  /** Its main line and its variations, in one text (tree.ts, readMoves). */
+  tree: string
+  /** How many variations stop early, at a move that can't be played. */
+  cut: number
+}
+export const readPgn = (text: string) => request<ReadPgn>('/analyse/pgn', { text })
 
 /** A longer look at a position than api.analyze takes. */
 export const lookDeeper = (moves: string[], fen?: string, signal?: AbortSignal) =>

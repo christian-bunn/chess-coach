@@ -12,7 +12,7 @@ const FINISHED_FOR = 30 * 60_000
 const FIELDS = [
   'id', 'userColor', 'level', 'plies', 'evals', 'phase', 'messages', 'pendingRetry', 'retryingPly', 'hints', 'failed',
   'assistance', 'resigned', 'clock', 'timedOut', 'outcome', 'recorded', 'setPlies', 'startedFrom', 'practising',
-  'timing', 'clocks', 'drawAgainAt', // an older version's games don't have these
+  'timing', 'clocks', 'drawAgainAt', 'fen', // an older version's games don't have these
 ] as const satisfies readonly (keyof GameState)[]
 type Kept = Pick<GameState, (typeof FIELDS)[number]>
 
@@ -51,12 +51,13 @@ export function keptGame(): { game: Kept; spent: number } | null {
     if (stored?.version !== VERSION) return null
     const { game, at, spent } = stored
     if (game.phase === 'over' && Date.now() - at > FINISHED_FOR) return null
-    buildGame(game.plies) // throws if the moves don't make a game
+    buildGame(game.plies, game.fen) // throws if the moves don't make a game
     const clock = game.clock
     return {
       spent,
       game: {
         ...game,
+        fen: game.fen ?? null, // a game kept by an older version began at the start
         // What was still being fetched is gone; a result that was on its way is sent again (it only counts once).
         messages: game.messages.filter((m) => !m.loading),
         recorded: typeof game.recorded === 'string' ? null : game.recorded,

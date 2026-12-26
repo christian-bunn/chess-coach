@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Classification, MoveGrade } from '../api'
-import { gameFrom, moveLabel, type ReviewSnapshot } from '../board/game'
+import { gameFrom, moveLabel, startOf, type ReviewSnapshot } from '../board/game'
 import { GRADE_META } from '../board/grades'
 import type { MoveRef } from '../board/moveRefs'
 import { MoveRefText } from '../board/MoveRefText'
@@ -103,14 +103,14 @@ export function GameReview({
                 >
                   <button type="button" className="rev-moment" onClick={() => onShow(grade.ply)} title="Show it on the board">
                     <Grade of={grade.classification} />
-                    <strong>{moveLabel(grade.ply - 1, grade.san)}</strong>
+                    <strong>{moveLabel(grade.ply - 1, grade.san, review.fen)}</strong>
                     <span className="muted">{GRADE_META[grade.classification].label}</span>
                   </button>
                   {grade.message && (
                     <p>
                       {/* While they're trying again, the comment mustn't give the answer away. */}
                       <MoveRefText
-                        text={withoutGrade(practising ? withoutAnswer(grade.message) : grade.message)} context={context}
+                        text={withoutGrade(practising ? withoutAnswer(grade.message) : grade.message)} context={context} fen={review.fen}
                         onPreview={onPreview}
                       />
                     </p>
@@ -139,7 +139,7 @@ export function GameReview({
 
       <section aria-label="All the moves">
         <h3>All the moves</h3>
-        <Moves plies={review.plies} current={at} onSelect={onSelect} />
+        <Moves plies={review.plies} current={at} onSelect={onSelect} start={startOf(review.fen)} />
         <details className="rev-counts">
           <summary>How the moves were graded</summary>
           <Counts review={review} />
@@ -187,7 +187,7 @@ function SelectedMove({ review, ply, here, withBest, onBest, onPreview, analyseL
   const another = grade !== null && notBest(grade)
   const context = useMemo(() => review.plies.slice(0, ply).map((p) => p.uci), [review, ply])
   const position = useMemo(() => review.plies.slice(0, here).map((p) => p.uci), [review, here])
-  const over = useMemo(() => gameFrom(position).isGameOver(), [position])
+  const over = useMemo(() => gameFrom(position, review.fen).isGameOver(), [position, review.fen])
   // Only a move that cost something had a better one; otherwise it's just what the engine would have played.
   const lines = grade
     ? [
@@ -195,12 +195,12 @@ function SelectedMove({ review, ply, here, withBest, onBest, onPreview, analyseL
         { label: hadBetter(grade) ? 'What it allowed' : 'The engine expects', moves: grade.refutation, from: ply },
       ].filter((line) => line.moves?.length)
     : []
-  let what: ReactNode = 'The starting position.'
+  let what: ReactNode = review.fen ? 'The position it began from.' : 'The starting position.'
   if (played) {
     what = (
       <>
         {grade && <Grade of={grade.classification} />}
-        <strong>{moveLabel(ply - 1, played.san)}</strong>
+        <strong>{moveLabel(ply - 1, played.san, review.fen)}</strong>
         {grade && (
           <span className="muted">
             {grade.color === review.userColor ? 'by you' : 'by your opponent'}
@@ -213,10 +213,10 @@ function SelectedMove({ review, ply, here, withBest, onBest, onPreview, analyseL
   return (
     <div className="rev-selected">
       <p className="rev-what">{what}</p>
-      {grade?.message && <p><MoveRefText text={withoutGrade(grade.message)} context={context} onPreview={onPreview} /></p>}
+      {grade?.message && <p><MoveRefText text={withoutGrade(grade.message)} context={context} fen={review.fen} onPreview={onPreview} /></p>}
       {lines.map(({ label, moves, from }) => (
         <p key={label} className="rev-line">
-          <span className="muted">{label}:</span> <MoveRefText text={numberedLine(moves, from)} context={context} onPreview={onPreview} />
+          <span className="muted">{label}:</span> <MoveRefText text={numberedLine(moves, from, review.fen)} context={context} fen={review.fen} onPreview={onPreview} />
         </p>
       ))}
       <div className="rev-buttons">
@@ -230,7 +230,7 @@ function SelectedMove({ review, ply, here, withBest, onBest, onPreview, analyseL
         {!over && (
           <Button
             size="small" variant="quiet" icon="pawn"
-            onClick={() => playFrom({ moves: position, side: review.userColor, name: 'position in your game', back: playBack })}
+            onClick={() => playFrom({ fen: review.fen, moves: position, side: review.userColor, name: 'position in your game', back: playBack })}
           >
             Play from here
           </Button>
@@ -270,7 +270,7 @@ export function PracticeBox({ practice, review, onPreview, onTryAgain, onShowBes
   const finished = status === 'right' || status === 'shown'
   return (
     <div className={`rev-practice ${status}`} role="status">
-      <p><MoveRefText text={text} context={tried} onPreview={onPreview} /></p>
+      <p><MoveRefText text={text} context={tried} fen={review.fen} onPreview={onPreview} /></p>
       <div className="rev-buttons">
         {finished && onNext && <Button size="small" variant="primary" icon="forward" onClick={onNext}>Next one</Button>}
         {(status === 'wrong' || status === 'error') && <Button size="small" variant="primary" icon="refresh" onClick={onTryAgain}>Try again</Button>}

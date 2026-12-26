@@ -242,7 +242,8 @@ def _tally(games: list[dict[str, Any]]) -> dict[str, int]:
 class OwnGames:
     """What the student's own games did in each position. Only a game's file has its moves, so each is read once and
     its positions kept in memory. A game's moves never change, so whenever something's asked, only the games that are
-    new to the library need reading, and ones that have been deleted are passed over."""
+    new to the library need reading, and ones that have been deleted are passed over. A game from a position that was
+    set up isn't one the student got into by their own opening, so those are left out."""
 
     def __init__(self) -> None:
         self._lock = Lock()
@@ -255,9 +256,10 @@ class OwnGames:
         self._seen: dict[str, list[tuple[str, int, str | None]]] = defaultdict(list)
 
     def _add(self, gid: str, game: dict[str, Any]) -> None:
-        fen = (game.get("snapshot") or {}).get("fen")
+        if (game.get("snapshot") or {}).get("fen"):
+            return
         try:
-            board = chess.Board(fen) if fen else chess.Board()
+            board = chess.Board()
             for ply, uci in enumerate([*game["moves"], None][: OWN_PLIES + 1]):
                 self._seen[_key(board)].append((gid, ply, uci))
                 if uci is not None:

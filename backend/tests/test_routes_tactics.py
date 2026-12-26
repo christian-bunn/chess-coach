@@ -181,6 +181,8 @@ def test_history(client):
         (ids[1], False, "survival", False), (ids[0], True, "rated", False),
     ]
     assert found["entries"][0]["puzzle"]["moves"] and found["entries"][0]["seconds"] == 12.3
+    # Found with a hint is told apart from a miss.
+    assert [e["hinted"] for e in found["entries"]] == [False, True, False, False]
 
     def listed(**params):
         return [e["puzzle"]["id"] for e in client.get("/api/tactics/history", params=params).json()["entries"]]

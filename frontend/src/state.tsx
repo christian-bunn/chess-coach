@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { UNREACHABLE, api, type CoachConfig, type Level } from './api'
 import type { Side } from './board/game'
 import { usePuzzles } from './features/mistakes/usePuzzles'
+import { isNormalStart, readPosition } from './features/play/position'
 import { useCoachGame, type Assistance } from './features/play/useCoachGame'
 import { canSpeak, setServerVoice } from './features/play/voice'
 import { navigate, useRoute } from './router'
@@ -9,6 +10,9 @@ import { navigate, useRoute } from './router'
 /** A game to start from a position: the end of a course line, an opening, a puzzle. */
 export interface PlayFromRequest {
   moves: string[]
+  /** The position the moves start from (FEN), if it isn't the normal starting one. There may then be no moves at all.
+   * Either side may be to move: if it's the bot's turn, the bot begins. */
+  fen?: string | null
   side: Side
   /** What it's from: "Italian Game". */
   name: string
@@ -96,14 +100,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
         mistakes,
         pending,
         playFrom: (request) => {
-          setPending(request)
+          // Tidied, as a pasted one is. One that can't be read is left for the setup page to say so.
+          const read = request.fen ? readPosition(request.fen) : null
+          const fen = read && 'fen' in read ? read.fen : request.fen
+          setPending({ ...request, fen: fen && !isNormalStart(fen) ? fen : null })
           navigate('/play/from')
         },
         startPending: (level, assistance) => {
           if (!pending) return
           coach.actions.playOnFrom(
             pending.moves, pending.side, level, assistance,
-            `Playing on from the ${pending.name} against ${level.name} (about ${level.elo}).`,
+            `Playing on from the ${pending.name} against ${level.name} (about ${level.elo}).`, pending.fen,
           )
           setPending(null)
           navigate('/play', { replace: true })

@@ -154,6 +154,32 @@ def test_only_the_students_own_moves_count_after_a_set_position(client):
     assert len(client.app.state.library.games) == 1
 
 
+def test_a_game_from_a_set_up_position_is_kept_and_nothing_more(client):
+    state = client.app.state
+    fen = "4k3/8/8/8/8/8/8/3QK3 b - - 0 23"
+    body = finished(["e8e7", "d1d5", "e7f6", "e1e2", "f6e7", "e2e3", "e7f6", "e3e4", "f6e7", "e4e5"])
+    body["snapshot"]["fen"] = fen
+    found = client.post("/api/bots/games", json=body | {"started_from": "position you set up"}).json()
+    assert found["recorded"] and not found["rated"] and found["game"] == "library-1"
+    assert state.library.games[0][0]["fen"] == fen
+    [record] = state.activity.records()
+    assert record["seconds"] == 61.5 and record["detail"]["set_position"] and record["detail"]["opening"] is None
+    assert client.get("/api/bots").json()["bots"][3]["record"]["wins"] == 0 and routes.rating_history(state) == []
+    # The moves have to be possible from there, and the position in a game.
+    assert client.post("/api/bots/games", json=finished(["e2e4"], snapshot=body["snapshot"] | {"fen": None})).status_code == 400
+    assert client.post("/api/bots/games", json=body | {"snapshot": body["snapshot"] | {"fen": "junk"}}).status_code == 400
+    # The normal position written out is a normal game.
+    body = finished(ucis(SIX_MOVES), id="game-0002")
+    body["snapshot"]["fen"] = chess.STARTING_FEN
+    assert client.post("/api/bots/games", json=body).json()["rated"] and state.library.games[1][0]["fen"] is None
+
+
+def test_a_bot_plays_from_a_set_up_position(client):
+    fen = "4k3/8/8/8/8/8/8/3QK3 b - - 0 23"
+    move = client.post("/api/bot-move", json={"moves": [], "level": "wren", "fen": fen}).json()
+    assert move["color"] == "black" and move["uci"].startswith("e8")
+
+
 def test_a_couple_of_moves_isnt_a_game_unless_its_checkmate(client):
     assert not client.post("/api/bots/games", json=finished(PONZIANI, result="loss")).json()["recorded"]
     assert client.app.state.activity.records() == [] and client.app.state.play_rating.games == []

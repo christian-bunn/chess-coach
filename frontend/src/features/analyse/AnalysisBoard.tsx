@@ -1,35 +1,36 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, type OpeningPosition } from '../../api'
 import { BEST_ARROW, THREAT_ARROW } from '../../board/arrows'
 import type { BoardProps } from '../../board/Board'
 import { BoardStage } from '../../board/BoardStage'
-import { gameFrom, pgnOf, sans, squaresOf, type Side } from '../../board/game'
+import { gameFrom, squaresOf, type Side } from '../../board/game'
 import { useMoveKeys } from '../../board/useMoveKeys'
-import { Moves, StepButtons } from '../../review/Moves'
+import { StepButtons } from '../../board/StepButtons'
 import '../../review/review.css'
 import { Link, navigate, useRoute } from '../../router'
 import { useApp } from '../../state'
-import { Button } from '../../ui'
+import { Button, Callout } from '../../ui'
 import { isTyping } from '../../ui/keys'
 import { copyText, downloadText } from '../../ui/share'
 import { AnalyseTabs } from './AnalyseTabs'
 import { EngineLines, isDone } from './EngineLines'
-import {
-  EMPTY, across, boardOf, cut, drop, fromQuery, loses, movesOf, otherLine, play, played, promote, rejoin, step, toQuery, withNumbers,
-  type Line,
-} from './line'
+import { fromQuery, toQuery } from './line'
+import { LineButtons, MoveTree, WaysOn } from './MoveTree'
 import { Saved } from './Saved'
 import { Palette, SetUp } from './SetUp'
+import {
+  EMPTY, FULL, back, boardOf, forward, goTo, last, lineOf, pgnOfTree, play, played, step, withNumbers, type Tree,
+} from './tree'
 import { useEditor } from './useEditor'
 import { useEngine, useThreat } from './useEngine'
 
 interface Shown {
-  line: Line
+  tree: Tree
   side: Side
 }
 
 /** What was on the board last, so a look at another page doesn't clear it. */
-let last: Shown | null = null
+let kept: Shown | null = null
 
 const ENGINE_KEY = 'chess-coach.analyse-engine'
 const engineWanted = () => {
@@ -42,22 +43,23 @@ const engineWanted = () => {
 
 const BOOK_MOVES = 5 // listed before "more"
 const IN_BOOK = 30 // moves; no named opening is longer
-const addressOf = ({ line, side }: Shown) => `/analyse${toQuery(line, side)}`
+const addressOf = ({ tree, side }: Shown) => `/analyse${toQuery(tree, side)}`
 
 /** The analysis board: move for both sides, go back and try something else, and see what the engine thinks. */
 export function AnalysisBoard() {
   const { query } = useRoute()
   const { playFrom } = useApp()
-  const asked = (): Shown => ({ line: fromQuery(query), side: query.get('side') === 'black' ? 'black' : 'white' })
-  const [{ line, side }, setBoard] = useState(() => (query.size === 0 && last ? last : asked()))
-  const setLine = (change: (l: Line) => Line) => setBoard((b) => ({ ...b, line: change(b.line) }))
+  const asked = (): Shown => ({ tree: fromQuery(query), side: query.get('side') === 'black' ? 'black' : 'white' })
+  const [{ tree, side }, setBoard] = useState(() => (query.size === 0 && kept ? kept : asked()))
   const [glide, setGlide] = useState(false)
   const [engineOn, setEngineOn] = useState(engineWanted)
   const [threatOn, setThreatOn] = useState(false)
   const [settingUp, setSettingUp] = useState<'pieces' | 'paste' | 'opening' | null>(null)
   const editor = useEditor()
   const [told, setTold] = useState<{ about: 'position' | 'game'; ok: boolean } | null>(null)
-  const address = addressOf({ line, side })
+  // Something to say about the moves on the board, until they change.
+  const [note, setNote] = useState<{ moves: Tree['moves']; text: string } | null>(null)
+  const address = addressOf({ tree, side })
 
   // The address follows the board, so a reload or a bookmark brings it back; and a new address changes the board.
   const written = useRef<string | null>(null)
@@ -66,10 +68,10 @@ export function AnalysisBoard() {
     navigate(to, { replace })
   }
   useEffect(() => {
-    last = { line, side }
+    kept = { tree, side }
     const timer = setTimeout(() => write(address, true), 250)
     return () => clearTimeout(timer)
-  }, [line, side])
+  }, [tree, side])
   useEffect(() => {
     // Analyse in the menu, with a board already here: it stays, and the address says what's on it again.
     if (query.size === 0) {
@@ -84,28 +86,27 @@ export function AnalysisBoard() {
     setSettingUp(null)
   }, [query])
 
-  const moves = movesOf(line)
-  const here = played(line)
-  const key = `${line.fen ?? ''}|${here.join()}`
-  const game = useMemo(() => boardOf(line), [line])
+  const line = useMemo(() => lineOf(tree), [tree])
+  const here = useMemo(() => played(tree), [tree])
+  const any = tree.moves.length > 1
+  const key = `${tree.fen ?? ''}|${here.join()}`
+  const game = useMemo(() => boardOf(tree), [tree])
   const done = isDone(game)
-  const engine = useEngine(here, line.fen, engineOn && !settingUp)
+  const engine = useEngine(here, tree.fen, engineOn && !settingUp)
   const best = engineOn && !settingUp ? engine.analysis?.lines[0] : undefined
-  const threat = useThreat(here, line.fen, threatOn && !settingUp && !done && !game.inCheck())
-  const list = useMemo(() => sans(moves, line.fen).map((san) => ({ san, grade: null })), [moves.join(), line.fen])
-  const start = line.fen ? { move: Number(line.fen.split(' ')[5]) || 1, black: line.fen.split(' ')[1] === 'b' } : { move: 1, black: false }
+  const threat = useThreat(here, tree.fen, threatOn && !settingUp && !done && !game.inCheck())
 
   // Moves of the engine's being looked at, not played. They belong to one position, so they go when it does.
   const [ahead, setAhead] = useState<{ key: string; moves: string[] } | null>(null)
   useEffect(() => setAhead(null), [key, engineOn])
   const preview = ahead?.key === key && best ? ahead.moves : null
-  const previewed = useMemo(() => (preview ? gameFrom([...here, ...preview], line.fen) : null), [preview])
+  const previewed = useMemo(() => (preview ? gameFrom([...here, ...preview], tree.fen) : null), [preview])
 
   // The opening it's in and the book's moves from here, if it started from the beginning.
   const [book, setBook] = useState<(OpeningPosition & { key: string }) | null>(null)
   const early = here.slice(0, IN_BOOK).join(',')
   useEffect(() => {
-    if (line.fen) {
+    if (tree.fen) {
       setBook(null)
       return
     }
@@ -115,27 +116,33 @@ export function AnalysisBoard() {
       () => !controller.signal.aborted && setBook(null),
     )
     return () => controller.abort()
-  }, [early, line.fen])
+  }, [early, tree.fen])
 
   /** Put this on the board as a step of its own, so the browser's Back brings back what was there. */
-  const show = (next: Line) => {
+  const show = (next: Tree, about?: string) => {
     write(address, true)
-    write(addressOf({ line: next, side }), false)
+    write(addressOf({ tree: next, side }), false)
     setGlide(false)
-    setBoard({ line: next, side })
+    setBoard({ tree: next, side })
+    setNote(about ? { moves: next.moves, text: about } : null)
     setSettingUp(null)
   }
-  const goTo = (to: (l: Line) => Line) => {
+  // The same functions from one step to the next, which the list of moves counts on.
+  const go = useCallback((to: (t: Tree) => Tree) => {
     setGlide(false)
-    setLine(to)
-  }
-  const stepTo = (at: number) => goTo((l) => step(l, at))
+    setBoard((b) => ({ ...b, tree: to(b.tree) }))
+  }, [])
+  const goToMove = useCallback((id: number) => go((t) => goTo(t, id)), [go])
+  const stepTo = (ply: number) => go((t) => step(t, ply))
   const playAll = (ucis: string[]) => {
-    const next = ucis.reduce(play, line)
-    if (loses(line, next)) show(next)
-    else setLine(() => next)
-    setGlide(true)
+    const next = play(tree, ucis)
     setAhead(null)
+    if (!next) {
+      setNote({ moves: tree.moves, text: FULL })
+      return
+    }
+    setBoard((b) => ({ ...b, tree: next }))
+    setGlide(true)
   }
   const move = (uci: string) => playAll([uci])
   const showEngine = (shown: boolean) => {
@@ -148,10 +155,10 @@ export function AnalysisBoard() {
   }
 
   useMoveKeys(settingUp ? null : {
-    back: () => goTo((l) => step(l, l.at - 1)),
-    forward: () => goTo((l) => step(l, l.at + 1)),
-    first: () => stepTo(0),
-    last: () => goTo((l) => step(l, movesOf(l).length)),
+    back: () => go(back),
+    forward: () => go(forward),
+    first: () => goToMove(0),
+    last: () => go(last),
   })
   const keys = useRef<Record<string, () => void>>({})
   keys.current = settingUp ? {} : {
@@ -187,8 +194,7 @@ export function AnalysisBoard() {
     editor.open(game.fen())
     setSettingUp(way)
   }
-  const pgn = () => pgnOf(moves, { fen: line.fen }).replace(/^\[\w+ "[?.]+"\]\n/gm, '').trim() + '\n'
-  const copy = async (about: 'position' | 'game') => setTold({ about, ok: await copyText(about === 'position' ? game.fen() : pgn()) })
+  const copy = async (about: 'position' | 'game') => setTold({ about, ok: await copyText(about === 'position' ? game.fen() : pgnOfTree(tree)) })
   useEffect(() => {
     if (!told) return
     const timer = setTimeout(() => setTold(null), 2000)
@@ -210,13 +216,19 @@ export function AnalysisBoard() {
           arrows: previewed ? [] : [...(best ? [arrow(best.uci, BEST_ARROW)] : []), ...(threat.threat ? [arrow(threat.threat.uci, THREAT_ARROW)] : [])],
           onMove: move, animate: glide && !previewed,
         }
-  const steps = <StepButtons at={line.at} of={moves.length} onStep={stepTo} />
-  const opening = line.fen ? null : book?.opening
+  const steps = (
+    <div className="analyse-steps">
+      <StepButtons at={here.length} of={line.length} onStep={stepTo} />
+      <WaysOn tree={tree} onGo={goToMove} />
+    </div>
+  )
+  const opening = tree.fen ? null : book?.opening
   return (
     <BoardStage
       title="Analysis board"
       meta={<AnalyseTabs at="board" />}
       board={board}
+      onFlip={(facing) => setBoard((b) => ({ ...b, side: facing }))}
       evaluation={settingUp ? null : engineOn ? (engine.analysis ?? engine.before)?.eval ?? null : null}
       under={
         settingUp === 'pieces' ? <div className="rev-narrow"><Palette editor={editor} /></div>
@@ -239,47 +251,40 @@ export function AnalysisBoard() {
           />
           <section className="analyse-moves" aria-label="Moves">
             {opening && <p className="opening-name">{opening.name}</p>}
-            {moves.length === 0 ? (
+            {any ? <MoveTree tree={tree} onGo={goToMove} /> : (
               <p className="muted">Move the pieces for both sides, or set up a position to look at.</p>
-            ) : (
-              <Moves plies={list} current={line.at} onSelect={stepTo} start={start} />
             )}
-            {line.side && (
-              <OtherLine
-                line={line} start={start} onGo={goTo} onPlay={move} onChange={(change) => show(change(line))}
-              />
-            )}
+            {note?.moves === tree.moves && <Callout tone="info">{note.text}</Callout>}
             <div className="rev-wide">{steps}</div>
-            {!line.fen && here.length <= IN_BOOK && book && book.moves.length > 0 && (
+            {any && <LineButtons tree={tree} onGo={go} onChange={(change) => show(change(tree))} />}
+            {!tree.fen && here.length <= IN_BOOK && book && book.moves.length > 0 && (
               <BookMoves
                 moves={book.moves} ready={book.key === key} start={{ move: game.moveNumber(), black: game.turn() === 'b' }} onPlay={move}
               />
             )}
-            {!line.fen && (
+            {!tree.fen && (
               <Link
                 className="analyse-explorer"
-                to={`/learn/explorer${moves.length ? `?moves=${moves.join(',')}&at=${line.at}` : ''}`}
+                to={`/learn/explorer${here.length ? `?moves=${here.join()}&at=${here.length}` : ''}`}
               >
                 Open in the explorer
               </Link>
             )}
           </section>
           <section className="analyse-tools" aria-label="What to do with this position">
-            {!game.isGameOver() && here.length > 0 && (line.fen ? (
-              <p className="muted">You can play on against a bot from a game that began at the usual start, not from a set-up position.</p>
-            ) : (
+            {!game.isGameOver() && (here.length > 0 || tree.fen) && (
               <div className="analyse-play">
                 <span>Play on from here as</span>
                 {(['white', 'black'] as const).map((as) => (
                   <Button
                     key={as} size="small" icon="pawn"
-                    onClick={() => playFrom({ moves: here, side: as, name: 'position on your analysis board', back: address })}
+                    onClick={() => playFrom({ fen: tree.fen, moves: here, side: as, name: 'position on your analysis board', back: address })}
                   >
                     {as === 'white' ? 'White' : 'Black'}
                   </Button>
                 ))}
               </div>
-            ))}
+            )}
             <div className="analyse-buttons">
               <Button size="small" icon="layers" onClick={() => setUp('pieces')}>Set up a position</Button>
               <Button size="small" icon="upload" onClick={() => setUp('paste')} title="Put a position (FEN) or a game (PGN) on the board">Paste</Button>
@@ -290,7 +295,7 @@ export function AnalysisBoard() {
               >
                 {copyLabel('position')}
               </Button>
-              {moves.length > 0 && (
+              {any && (
                 <>
                   <Button
                     size="small" variant="quiet" icon={told?.about === 'game' && told.ok ? 'check' : 'save'} onClick={() => void copy('game')}
@@ -300,68 +305,19 @@ export function AnalysisBoard() {
                   </Button>
                   <Button
                     size="small" variant="quiet" icon="download" title="The moves as a PGN file"
-                    onClick={() => downloadText('analysis.pgn', pgn(), 'application/x-chess-pgn')}
+                    onClick={() => downloadText('analysis.pgn', pgnOfTree(tree), 'application/x-chess-pgn')}
                   >
                     Download
                   </Button>
                 </>
               )}
-              {line.at > 0 && line.at < moves.length && (
-                <Button size="small" variant="quiet" icon="trash" onClick={() => show(cut(line))} title="Your browser’s Back button brings them back">
-                  Delete the moves after this one
-                </Button>
-              )}
-              {(moves.length > 0 || line.fen) && <Button size="small" variant="quiet" icon="refresh" onClick={() => show(EMPTY)}>Start again</Button>}
+              {(any || tree.fen) && <Button size="small" variant="quiet" icon="refresh" onClick={() => show(EMPTY)}>Start again</Button>}
             </div>
-            <Saved address={address} suggested={opening?.name ?? (line.fen ? 'Set-up position' : 'Analysis')} empty={moves.length === 0 && !line.fen} />
+            <Saved address={address} suggested={opening?.name ?? (tree.fen ? 'Set-up position' : 'Analysis')} empty={!any && !tree.fen} />
           </section>
         </>
       )}
     </BoardStage>
-  )
-}
-
-/** The line that isn't being looked at, its moves to click, and what to do about there being two. */
-function OtherLine({ line, start, onGo, onPlay, onChange }: {
-  line: Line
-  start: { move: number; black: boolean }
-  onGo: (to: (l: Line) => Line) => void
-  onPlay: (uci: string) => void
-  /** A change that takes moves away or swaps the lines. */
-  onChange: (change: (l: Line) => Line) => void
-}) {
-  const other = otherLine(line)
-  const from = line.side!.from
-  const numberAt = (ply: number) => {
-    const whole = ply + (start.black ? 1 : 0)
-    return { move: start.move + Math.floor(whole / 2), black: whole % 2 === 1 }
-  }
-  const named = (all: string[]) => withNumbers(sans(all, line.fen).slice(from), numberAt(from))
-  const labels = other ? named([...line.main.slice(0, from), ...other.moves]) : []
-  const next = movesOf(line)[from]
-  return (
-    <div className="analyse-aside">
-      <span>{line.aside ? 'You’re trying another line. The first one went:' : 'You tried another line here:'}</span>
-      {other && (
-        <div className="analyse-other">
-          {labels.map((label, i) => <button key={i} type="button" onClick={() => onGo((l) => across(l, i + 1))}>{label}</button>)}
-        </div>
-      )}
-      {other && next && line.at === from && (
-        <div className="analyse-buttons">
-          <span>From here</span>
-          <Button size="small" onClick={() => onPlay(next)}>{named(movesOf(line).slice(0, from + 1))[0]}</Button>
-          <Button size="small" onClick={() => onPlay(other.moves[0])}>{labels[0]}</Button>
-        </div>
-      )}
-      <div className="analyse-buttons">
-        {line.aside && <Button size="small" icon="back" onClick={() => onGo(rejoin)}>Back to the first line</Button>}
-        {line.aside && <Button size="small" variant="quiet" onClick={() => onChange(promote)}>Make this the first line</Button>}
-        <Button size="small" variant="quiet" icon="trash" title="Your browser’s Back button brings it back" onClick={() => onChange(drop)}>
-          {line.aside ? 'Delete this line' : 'Delete it'}
-        </Button>
-      </div>
-    </div>
   )
 }
 

@@ -836,6 +836,7 @@ class PlayedGame:
     rated: bool  # whether it counted towards the student's rating
     before: int  # that rating before the game, and after it
     after: int
+    counted: bool = True  # whether it goes in the record against the bot
 
 
 class PlayRating:
@@ -843,7 +844,8 @@ class PlayRating:
 
     Every finished game is kept, for the record against each bot. Only graded and unassisted ones from the normal
     starting position move the rating: in a coached game a mistake can be taken back, and a set position may start
-    out good for one side.
+    out good for one side. One that was set up on the board, rather than reached by moves, isn't in the record against
+    the bot either.
     """
 
     def __init__(self, path: Path, clock: Callable[[], datetime] = lambda: datetime.now(UTC)):
@@ -882,7 +884,7 @@ class PlayRating:
 
     def against(self, bot_id: str) -> dict[str, int]:
         """The student's wins, losses and draws against a bot, coached games included."""
-        results = [game.result for game in self.games if game.bot == bot_id]
+        results = [game.result for game in self.games if game.bot == bot_id and game.counted]
         return {"wins": results.count("win"), "losses": results.count("loss"), "draws": results.count("draw")}
 
     def start_at(self, rating: int) -> bool:
@@ -899,8 +901,9 @@ class PlayRating:
         return next((game for game in reversed(self.games) if game.id == game_id), None)
 
     def record(self, game_id: str, bot: Bot, result: Result, side: Literal["white", "black"], mode: str,
-               set_position: bool = False) -> PlayedGame:
-        """Add a finished game, and return its record. The same game (`game_id`) twice changes nothing."""
+               set_position: bool = False, counted: bool = True) -> PlayedGame:
+        """Add a finished game, and return its record. The same game (`game_id`) twice changes nothing. Without
+        `counted`, it's left out of the wins and losses against the bot."""
         if again := self.find(game_id):
             return again
         now = self.clock()
@@ -914,7 +917,8 @@ class PlayRating:
             score = {"win": 1.0, "draw": 0.5, "loss": 0.0}[result]
             self._rating, self._spread = _glicko(self._rating, spread, bot.rating, score)
             self._rating = max(100.0, self._rating)
-        game = PlayedGame(game_id, iso(now), bot.id, bot.rating, result, side, mode, rated, before, self.rating)
+        game = PlayedGame(game_id, iso(now), bot.id, bot.rating, result, side, mode, rated, before, self.rating,
+                          counted)
         self.games.append(game)
         self._save()
         return game

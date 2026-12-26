@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link } from '../../router'
+import { Link, useRoute } from '../../router'
 import { sans } from '../../board/game'
 import { analyseAddress } from '../../board/links'
 import type { Walk } from '../../board/walk'
 import { Walkthrough } from '../../board/Walkthrough'
+import { useApp } from '../../state'
 import { Button, Callout, Chip, Icon } from '../../ui'
 import { copyText } from '../../ui/share'
 import type { FullPuzzle, Recorded } from './api'
@@ -149,6 +150,9 @@ function Done({ puzzle, solver, recorded, walk, praise }: {
   praise: string
 }) {
   const { solved, hinted, seconds, retried, slipped } = solver
+  const { playFrom } = useApp()
+  const { path, query } = useRoute()
+  const position = solver.board.game
   const second = slipped ? 'One more go might do it' : solved && !hinted ? 'Got it again' : 'Got it this time'
   const title = retried ? second : !solved ? 'Now you know this one' : hinted ? 'Got there with a hint' : praise
   // They finished with a different move from the puzzle's, and it's on the board.
@@ -182,6 +186,18 @@ function Done({ puzzle, solver, recorded, walk, praise }: {
         >
           Analyse this
         </Button>
+        {!position.isGameOver() && (
+          <Button
+            size="small" icon="pawn" title="Play the position on the board against a bot"
+            onClick={() => playFrom({
+              // Whatever is on the board: the solution as far as it's been stepped through, or another line from it.
+              fen: puzzle.fen, moves: position.history({ verbose: true }).map((m) => m.lan), side: puzzle.side, name: 'puzzle',
+              back: `${path}${query.size ? `?${query}` : ''}`,
+            })}
+          >
+            Play on from here
+          </Button>
+        )}
         <CopyPosition fen={solver.board.game.fen()} />
       </div>
       {recorded?.back_in && <p className="muted tactics-counted">This one comes back tomorrow, so you can get it then.</p>}

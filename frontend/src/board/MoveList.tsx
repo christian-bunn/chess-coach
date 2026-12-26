@@ -10,9 +10,11 @@ interface MoveListProps {
   current?: number
   /** Show the position after move `index` (clicking a move). */
   onSelect?: (index: number) => void
+  /** The number the first move has, and whether it's Black's: for a game from a position that was set up. */
+  start?: { move: number; black: boolean }
 }
 
-export function MoveList({ plies, showGrades = true, current = plies.length - 1, onSelect }: MoveListProps) {
+export function MoveList({ plies, showGrades = true, current = plies.length - 1, onSelect, start = { move: 1, black: false } }: MoveListProps) {
   const list = useRef<HTMLOListElement>(null)
   // The move on the board is kept in view: the newest as the game goes on, an earlier one while looking back.
   useEffect(() => {
@@ -27,20 +29,21 @@ export function MoveList({ plies, showGrades = true, current = plies.length - 1,
     if (top < box.scrollTop + 8 || top > box.scrollTop + box.clientHeight - 40) box.scrollTo({ top: top - box.clientHeight / 2 })
   }, [current, plies.length])
 
-  const rows: [Ply, Ply | undefined][] = []
-  for (let i = 0; i < plies.length; i += 2) rows.push([plies[i], plies[i + 1]])
-
-  if (rows.length === 0) return <p className="muted move-list-empty">No moves yet.</p>
-  const cell = (ply: Ply, index: number) => (
-    <MoveCell ply={ply} current={index === current} showGrade={showGrades} onSelect={onSelect && (() => onSelect(index))} />
-  )
+  if (plies.length === 0) return <p className="muted move-list-empty">No moves yet.</p>
+  // With Black to move first, White's half of the first row is empty.
+  const offset = start.black ? 1 : 0
+  const cell = (index: number) => {
+    const ply = plies[index]
+    if (!ply) return index < 0 ? <span className="muted">…</span> : <span />
+    return <MoveCell ply={ply} current={index === current} showGrade={showGrades} onSelect={onSelect && (() => onSelect(index))} />
+  }
   return (
     <ol className="move-list" ref={list}>
-      {rows.map(([white, black], i) => (
+      {Array.from({ length: Math.ceil((plies.length + offset) / 2) }, (_, i) => (
         <li key={i}>
-          <span className="move-number">{i + 1}.</span>
-          {cell(white, i * 2)}
-          {black ? cell(black, i * 2 + 1) : <span />}
+          <span className="move-number">{start.move + i}.</span>
+          {cell(i * 2 - offset)}
+          {cell(i * 2 + 1 - offset)}
         </li>
       ))}
     </ol>

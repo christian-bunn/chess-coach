@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Eval } from '../api'
 import { BackLink, Button } from '../ui'
 import { isTyping } from '../ui/keys'
@@ -31,13 +31,17 @@ export interface StageProps {
   taken?: boolean
   /** Under the board: a caption, a row of answers. */
   under?: ReactNode
+  /** For a page that keeps which way the board faces itself (in its address, say): told the side to face when the
+   * student flips it, and expected to pass that back as `board.orientation`. Without it the flip lasts as long as
+   * the page does. */
+  onFlip?: (facing: Side) => void
   /** The panel beside the board. */
   children: ReactNode
 }
 
 /** Every page with a board: the board on one side, big, and a panel beside it (below it on a phone). */
 export function BoardStage({
-  title, meta, back, actions, board, evaluation, clock = null, names, toMove = null, taken = true, under, children,
+  title, meta, back, actions, board, evaluation, clock = null, names, toMove = null, taken = true, under, onFlip, children,
 }: StageProps) {
   useTitle(title)
   const [flipped, setFlipped] = useState(false)
@@ -47,12 +51,15 @@ export function BoardStage({
     const pressed = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'f' || isTyping(e) || e.repeat) return
       e.preventDefault()
-      setFlipped((f) => !f)
+      turn.current()
     }
     window.addEventListener('keydown', pressed)
     return () => window.removeEventListener('keydown', pressed)
   }, [])
-  const facing: Side = flipped ? other(board.orientation) : board.orientation
+  const facing: Side = !onFlip && flipped ? other(board.orientation) : board.orientation
+  // The latest of each, for the key.
+  const turn = useRef(() => {})
+  turn.current = () => (onFlip ? onFlip(other(facing)) : setFlipped((f) => !f))
   const material = taken ? captures(board.game) : null
   const edge = (side: Side) => (
     <div className="board-edge">
@@ -71,7 +78,7 @@ export function BoardStage({
         <div className="stage-tools">
           {actions}
           <Button
-            variant="quiet" icon="flip" title="Flip the board (F)" aria-label="Flip the board" onClick={() => setFlipped((f) => !f)}
+            variant="quiet" icon="flip" title="Flip the board (F)" aria-label="Flip the board" onClick={() => turn.current()}
           />
           <Button
             variant="quiet" icon={sounds ? 'sound' : 'mute'} aria-pressed={sounds} aria-label="Board sounds"

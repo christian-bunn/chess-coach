@@ -168,9 +168,12 @@ class KindTotal:
 
 def _score(record: Mapping[str, Any]) -> float | None:
     """1 for a success, 0 for a miss, and half for a drawn game, as in a tournament. None if it doesn't count either
-    way: runs and vision drills have a score instead, a lesson can only be finished, a line's first run-through has the
-    moves shown, and a tactic they've answered before isn't a first try."""
+    way: a game from a position that was set up may have been won before it began, runs and vision drills have a score
+    instead, a lesson can only be finished, a line's first run-through has the moves shown, and a tactic they've answered
+    before isn't a first try."""
     if record["kind"] == "game":
+        if record["detail"].get("set_position"):
+            return None
         return 0.5 if record["ok"] is None else float(record["ok"])
     detail = record["detail"]
     if record["ok"] is None or record["kind"] in ("run", "lesson", "vision") or detail.get("mode") == "learn":
@@ -270,11 +273,13 @@ def charts(records: Records, playing: RatingHistory = (), tactics: RatingHistory
     tactics rating comes from the log unless its history is given.
 
     Ratings have a point per day (the last of the day), survival and sprint too (the best of the day). "accuracy" has
-    a point per game, so a day can have several, and "accuracy_average" runs over the last ten games."""
+    a point per game, so a day can have several (but none for one from a position that was set up), and
+    "accuracy_average" runs over the last ten games."""
     records = list(records)
     days = dated(records, tz)
     accuracy = [(day, r["detail"]["accuracy"]) for day, r in days
-                if r["kind"] == "game" and r["detail"].get("accuracy") is not None]
+                if r["kind"] == "game" and r["detail"].get("accuracy") is not None
+                and not r["detail"].get("set_position")]
     return {
         "tactics": _last_each_day(tactics_history(records) if tactics is None else tactics, tz),
         "playing": _last_each_day(playing, tz),
@@ -389,7 +394,8 @@ def milestones(records: Records, today: date, facts: Facts = Facts(), playing: R
         return f"Best so far: {value:g}"
 
     # Playing
-    games = [(day, r["detail"]) for day, r in days if r["kind"] == "game"]
+    # One from a position that was set up can be easy to win, and to play accurately, so it earns none of these.
+    games = [(day, r["detail"]) for day, r in days if r["kind"] == "game" and not r["detail"].get("set_position")]
     own = [(day, g) for day, g in games if g.get("mode") in ON_YOUR_OWN]
     # A game played on from an opening or a position may have started out won, so beating the bot in it doesn't count.
     won = [(day, g) for day, g in games if g.get("result") == "win" and not g.get("started_from")]

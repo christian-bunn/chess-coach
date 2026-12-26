@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from '../../router'
 import { Button } from '../../ui'
+import { rewritten } from './line'
 
 const KEY = 'chess-coach.analyses'
 
@@ -29,6 +30,7 @@ export function Saved({ address, suggested, empty }: {
   empty: boolean
 }) {
   const [kept, setKept] = useState(read)
+  const here = useMemo(() => new Set(kept.filter((k) => rewritten(k.to) === address)), [kept, address])
   const [name, setName] = useState('')
   const [failed, setFailed] = useState(false)
   const change = (make: (all: Kept[]) => Kept[]) => {
@@ -50,7 +52,7 @@ export function Saved({ address, suggested, empty }: {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            change((all) => [{ name: name.trim() || suggested, to: address }, ...all.filter((k) => k.to !== address)])
+            change((all) => [{ name: name.trim() || suggested, to: address }, ...all.filter((k) => rewritten(k.to) !== address)])
             setName('')
           }}
         >
@@ -65,7 +67,7 @@ export function Saved({ address, suggested, empty }: {
         <ul>
           {kept.map((k) => (
             <li key={k.to}>
-              <Link to={k.to} aria-current={k.to === address || undefined}>{k.name}</Link>
+              <Link to={k.to} aria-current={here.has(k) || undefined}>{k.name}</Link>
               <Button
                 size="small" variant="quiet" icon="trash" aria-label={`Delete ${k.name}`} title="Delete"
                 onClick={() => change((all) => all.filter((other) => other.to !== k.to))}

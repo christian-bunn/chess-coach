@@ -20,7 +20,7 @@ export function Export({ review, at, headers, link }: ExportProps) {
   const [said, setSaid] = useState('')
   const moves = review.plies.map((p) => p.uci)
   const all = { ...headersOf(review), ...headers }
-  const pgn = () => pgnOf(moves, { headers: all })
+  const pgn = () => pgnOf(moves, { fen: review.fen, headers: all })
   const copy = async (text: string, what: string) => setSaid((await copyText(text)) ? `${what} copied.` : "The browser wouldn't copy it.")
   const filename = `${[all.Date?.replaceAll('.', '-'), all.White, 'v', all.Black].filter(Boolean).join(' ').replace(/[^\p{L}\p{N} _-]/gu, '')}.pgn`
   return (
@@ -31,7 +31,7 @@ export function Export({ review, at, headers, link }: ExportProps) {
         <Button size="small" icon="download" onClick={() => downloadText(filename, pgn(), 'application/x-chess-pgn')}>Download PGN</Button>
         <Button
           size="small" icon="copy" title="The position on the board, as FEN"
-          onClick={() => void copy(gameFrom(moves.slice(0, at)).fen(), 'The position')}
+          onClick={() => void copy(gameFrom(moves.slice(0, at), review.fen).fen(), 'The position')}
         >
           Copy position
         </Button>

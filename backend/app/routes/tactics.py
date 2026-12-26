@@ -182,7 +182,9 @@ async def history(
     limit: int = Query(60, ge=1, le=200), offset: int = Query(0, ge=0),
 ) -> dict:
     """The puzzles that have been answered, the last one first: one entry for each time. `missed` is anything but
-    solved at the first try, as in the log. `total` is how many there are of the kind asked for."""
+    solved at the first try, as in the log; `hinted` picks out the ones found with a hint (the log has said so only
+    since late December 2026, so an older one with a hint reads as missed). `total` is how many there are of the
+    kind asked for."""
     store = _store(request)
     entries = [
         (r, puzzle) for r in reversed(activity(request).records(["tactic"]))
@@ -193,7 +195,8 @@ async def history(
         "entries": [
             {
                 "at": r["at"], "ok": bool(r["ok"]), "seconds": r.get("seconds"), "mode": r["detail"].get("mode"),
-                "again": bool(r["detail"].get("again")), "puzzle": _brief(puzzle),
+                "again": bool(r["detail"].get("again")), "hinted": bool(r["detail"].get("hinted")),
+                "puzzle": _brief(puzzle),
             }
             for r, puzzle in entries[offset:offset + limit]
         ],
@@ -261,9 +264,10 @@ async def result(pid: str, body: ResultIn, request: Request) -> dict:
     again = {"again": True} if store.answered(pid) else {}  # asked before this answer is recorded
     recorded = store.record(pid, body.mode, body.solved, body.hinted)
     rating = {"rating": recorded.rating} if body.mode == "rated" else {}
+    hinted = {"hinted": True} if body.solved and body.hinted else {}  # found, with help: not a miss, not a clean solve
     activity(request).add(
         "tactic", ok=body.solved and not body.hinted, seconds=body.seconds,
-        puzzle=pid, puzzle_rating=puzzle.rating, themes=list(puzzle.themes), mode=body.mode, **rating, **again,
+        puzzle=pid, puzzle_rating=puzzle.rating, themes=list(puzzle.themes), mode=body.mode, **rating, **again, **hinted,
     )
     return {**asdict(recorded), "next": _next(request, tags, body.level) if body.more else None}
 

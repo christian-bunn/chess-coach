@@ -184,6 +184,7 @@ class TestWithTheEngine:
         report = game_report({"color": "white", "snapshot": engine_review(stockfish, "h3 g6", "white", fen)})
         [missed] = report["mistakes"]
         assert (missed["kind"], missed["theme"]) == ("missed_tactic", "fork")
+        assert report["set_position"] and report["phases"]["opening"]["moves"] == 0
         assert missed["text"].startswith("You missed 1.Ne7+, which forks the king on g8 and the queen on c6.")
         assert report["focus"]["practice"] == "/tactics/theme/fork" and report["focus"]["id"] == "fork"
         # The same fork from the other side, when Black had a move to stop it.
@@ -426,11 +427,19 @@ class TestResults:
         said = overview([report(n, [HANG], helped=n < 3) for n in range(4)])
         assert said["coached"] == 3 and said["results"]["white"]["games"] == 1 and said["weaknesses"][0]["times"] == 4
 
+    def test_games_from_a_set_position_say_nothing_about_results(self):
+        games = [report(n, [HANG], set_position=n < 3) for n in range(4)]
+        said = overview(games)
+        assert (said["set_positions"], said["coached"]) == (3, 0)
+        assert said["results"]["white"]["games"] == said["openings"][0]["games"] == 1
+        assert said["phases"]["phases"]["endgame"]["games"] == len(said["trend"]["games"]) == 1
+        assert said["weaknesses"][0]["times"] == 4  # a mistake is a mistake wherever it's made
+
     def test_overview_is_ready_to_send(self):
         for games in ([], [report(1, [HANG])], [report(n, [HANG, FORK]) for n in range(30)]):
             sent = json.loads(json.dumps(overview(games)))
             assert set(sent) == {"games", "enough", "note", "quiet", "weaknesses", "results", "openings", "phases", "trend",
-                                 "coached"}
+                                 "coached", "set_positions"}
 
 
 def test_every_topic_has_somewhere_to_practise():
