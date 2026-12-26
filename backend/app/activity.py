@@ -8,7 +8,10 @@ Kinds, and what goes in `detail`:
 
     game     a finished game against a bot. ok: won (None for a draw).
              result "win"|"loss"|"draw", side "white"|"black", opponent, opponent_rating, accuracy (0-100 or None),
-             mode "coached"|"graded"|"unassisted", opening, eco, moves (number of full moves)
+             mode "coached"|"graded"|"unassisted", opening, eco, moves (number of full moves),
+             blunders (the student's own, when the game was graded), started_from (the opening or position it was
+             played on from; absent for a game from the beginning. Those don't count towards the playing rating or
+             the milestones for beating a bot)
     tactic   one tactics puzzle. ok: solved at the first try.
              puzzle, puzzle_rating, themes [..], mode "rated"|"theme"|"survival"|"sprint", rating (after; rated only)
     run      a finished Survival or Sprint. mode, score
@@ -41,6 +44,16 @@ def local_day(at: str) -> date:
     return datetime.fromisoformat(at).astimezone().date()
 
 
+def _read(line: str) -> dict[str, Any] | None:
+    """The record on a line of the file, or None if it isn't one (cut short by a crash, or edited by hand)."""
+    try:
+        record = json.loads(line)
+        local_day(record["at"])
+        return record if record["kind"] in KINDS and isinstance(record["detail"], dict) else None
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
 class ActivityLog:
     def __init__(self, path: Path, clock: Callable[[], datetime] = lambda: datetime.now(UTC)):
         self.path = path
@@ -48,11 +61,7 @@ class ActivityLog:
         self._records: list[dict[str, Any]] = []
         if path.is_file():
             for line in path.read_text(encoding="utf-8").splitlines():
-                try:
-                    record = json.loads(line)
-                except ValueError:
-                    continue  # a line cut short by a crash; the rest are fine
-                if isinstance(record, dict) and "at" in record and "kind" in record:
+                if (record := _read(line)) is not None:
                     self._records.append(record)
 
     def add(self, kind: str, ok: bool | None = None, seconds: float | None = None, **detail: Any) -> dict[str, Any]:

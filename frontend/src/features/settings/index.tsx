@@ -3,6 +3,7 @@ import { setSoundsOn, soundsOn } from '../../board/sounds'
 import { BOARD_THEMES, setPrefs, usePrefs } from '../../prefs'
 import { useApp } from '../../state'
 import { Page, Section, Tabs } from '../../ui'
+import { ProfileSettings } from '../home/ProfileSettings'
 import type { CoachMode, RetryMode } from '../play/useCoachGame'
 
 function Row({ title, about, children }: { title: string; about?: string; children: ReactNode }) {
@@ -27,6 +28,7 @@ export default function SettingsPage() {
   const [sounds, setSounds] = useState(soundsOn)
   return (
     <Page title="Settings">
+      <ProfileSettings />
       <Section title="Look">
         <Row title="Theme">
           <Tabs

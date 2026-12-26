@@ -60,6 +60,12 @@ export interface Analysis {
   lines: { uci: string; san: string; eval: Eval; pv: string[] }[]
 }
 
+/** Sent to the window when something of the student's may have been saved: a puzzle solved, a line learned. The day's
+ * plan and the counts beside the sections listen for it. */
+export const SAVED = 'coach:saved'
+// Questions for the engine are POSTs too, but save nothing.
+const ONLY_ASKING = /^\/(analyze|grade|hint|bot-move|speech|openings)\b/
+
 /** Ask the backend for something. A `body` makes it a POST; what went wrong comes back as an Error to show. */
 export async function request<T>(path: string, body?: unknown, signal?: AbortSignal, method?: string): Promise<T> {
   const response = await fetch(`/api${path}`, {
@@ -72,6 +78,7 @@ export async function request<T>(path: string, body?: unknown, signal?: AbortSig
     const detail = await response.json().then((j) => j.detail, () => null)
     throw new Error(typeof detail === 'string' ? detail : `Server error (${response.status})`)
   }
+  if ((method ?? (body === undefined ? 'GET' : 'POST')) !== 'GET' && !ONLY_ASKING.test(path)) window.dispatchEvent(new Event(SAVED))
   return response.json() as Promise<T>
 }
 

@@ -1,7 +1,8 @@
 import { Suspense, lazy, useEffect, useState, type ComponentType, type LazyExoticComponent } from 'react'
-import { api } from './api'
+import { SAVED, api } from './api'
 import { Link, useRoute } from './router'
 import { useApp } from './state'
+import { JustDone, TodayCount, useToday } from './today'
 import { Button, Failed, Icon, Loading, type IconName } from './ui'
 
 type PageComponent = LazyExoticComponent<ComponentType>
@@ -59,10 +60,15 @@ export default function App() {
   const { address, Page } = pageFor(parts)
   const section = `/${parts[0] ?? ''}`
 
-  // How many course lines are due, for the number on Learn. (Asked again whenever the page changes.)
+  const today = useToday()
+
+  // How many course lines are due, for the number on Learn.
   const [linesDue, setLinesDue] = useState(0)
   useEffect(() => {
-    api.courses.list().then((all) => setLinesDue(all.reduce((n, c) => n + c.due, 0)), () => {})
+    const count = () => api.courses.list().then((all) => setLinesDue(all.reduce((n, c) => n + c.due, 0)), () => {})
+    void count()
+    window.addEventListener(SAVED, count)
+    return () => window.removeEventListener(SAVED, count)
   }, [address])
   useEffect(() => {
     document.querySelector('.content')?.scrollTo({ top: 0 })
@@ -83,7 +89,9 @@ export default function App() {
       <nav className="sidebar" aria-label="Main">
         <Link to="/" className="brand"><Logo /><span>Chess Coach</span></Link>
         {links}
-        <Link to="/settings" className={`nav-link nav-end ${section === '/settings' ? 'active' : ''}`}>
+        <div className="nav-gap" />
+        {section !== '/' && <TodayCount plan={today.plan} />}
+        <Link to="/settings" className={`nav-link ${section === '/settings' ? 'active' : ''}`}>
           <Icon name="gear" size={22} />
           <span>Settings</span>
         </Link>
@@ -103,6 +111,7 @@ export default function App() {
           <Page key={address} />
         </Suspense>
       </main>
+      {today.justDone && section !== '/' && <JustDone done={today.justDone} onClose={today.dismiss} />}
       <nav className="tabbar" aria-label="Main">{links}</nav>
     </div>
   )

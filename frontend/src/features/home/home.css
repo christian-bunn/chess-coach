@@ -1,0 +1,466 @@
+/* Home: today's plan as a path down the page, with the quiet things beside it. */
+
+.home-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 312px;
+  gap: 22px;
+  align-items: start;
+}
+.home-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.home-side .card {
+  padding: 18px;
+}
+
+.home-plan {
+  padding: 26px 28px 20px;
+}
+.home-plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.home-plan-head h2 {
+  font-size: 1.5rem;
+}
+.home-plan .ring > span {
+  font-size: 0.95rem;
+}
+.home-nothing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding-bottom: 28px;
+}
+
+.home-tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.home-tasks li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 14px;
+  padding-bottom: 8px;
+}
+/* The line from one task to the next. */
+.home-tasks li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 38px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--line);
+}
+.home-tasks li.done:not(:last-child)::before {
+  background: var(--good);
+}
+.home-node {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-top: 6px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+}
+.done > .home-node {
+  background: var(--good);
+  border-color: var(--good);
+  color: var(--surface);
+}
+.next > .home-node {
+  margin-top: 18px;
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.home-tasks li.next:not(:last-child)::before {
+  top: 52px;
+}
+
+.home-task {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 46px;
+  padding: 6px 12px;
+  margin: 0 -12px;
+  border-radius: var(--radius-small);
+  text-decoration: none;
+  transition: background 0.12s;
+}
+.home-task:hover {
+  background: var(--raised);
+}
+.home-task-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.home-task-text strong {
+  font-weight: 620;
+}
+.home-task-text span {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.home-task-time {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+.done > .home-task strong {
+  color: var(--muted);
+  font-weight: 550;
+}
+
+.home-next {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 2px 0 12px;
+  padding: 18px 20px 20px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+.home-next h3 {
+  font-size: 1.32rem;
+}
+.home-next-go {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 10px;
+}
+.home-next .muted {
+  /* The muted grey is a little weak on the brass tint. */
+  color: var(--text);
+  opacity: 0.78;
+}
+.home-part {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 0.92rem;
+}
+.home-part .progress-bar {
+  flex: 1;
+  max-width: 260px;
+}
+
+.home-plan-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 0 36px;
+}
+
+.home-finished {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+.home-finished h2 {
+  font-size: 1.6rem;
+}
+.home-trophy {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--good-soft);
+  color: var(--good);
+}
+.home-extra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+}
+.home-extra .home-task-text {
+  flex: 1 1 240px;
+}
+
+.home-milestones {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 18px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  text-decoration: none;
+}
+.home-milestones .icon {
+  color: var(--accent-text);
+}
+.home-milestones > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-game {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.home-game .btn {
+  margin-top: 4px;
+}
+
+.home-streak {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.home-streak-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.home-streak-count .icon.lit {
+  color: var(--accent-text);
+}
+.home-streak-count strong {
+  color: var(--text);
+  font-family: var(--display);
+  font-size: 1.9rem;
+  line-height: 1.1;
+}
+.home-streak h3 {
+  color: var(--text);
+}
+.home-streak p,
+.home-game p {
+  font-size: 0.94rem;
+}
+.home-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin: 6px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+.home-week li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.home-week i {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--raised);
+  font-style: normal;
+}
+.home-week .today {
+  color: var(--text);
+  font-weight: 700;
+}
+.home-week .today i {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.home-week .done i {
+  background: var(--good);
+  color: var(--surface);
+}
+.home-streak .home-week-goal {
+  font-size: 0.86rem;
+}
+
+.home-ratings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.home-rating {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 0 10px;
+  font-size: 0.9rem;
+}
+.home-rating-name {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+.home-rating > .muted:nth-child(2) {
+  grid-column: 1 / -1;
+}
+.home-rating strong {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  line-height: 1.15;
+}
+.home-rating .up {
+  color: var(--good);
+}
+.home-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-text);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+/* The first few questions */
+
+.home-setup {
+  max-width: 660px;
+  min-height: 100%;
+  justify-content: center;
+  gap: 24px;
+}
+.home-setup-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.home-setup-head h1:focus {
+  outline: none;
+}
+.home-setup-steps {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.home-setup-steps span {
+  width: 34px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--raised);
+  transition: background 0.2s;
+}
+:root[data-theme='light'] .home-setup-steps span:not(.done, .now) {
+  background: var(--line);
+}
+.home-setup-steps .done,
+.home-setup-steps .now {
+  background: var(--accent);
+}
+.home-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.home-choices button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 14px 18px;
+  text-align: left;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.home-choices button:hover:not(:disabled) {
+  background: var(--surface);
+  border-color: var(--accent);
+}
+.home-choices button.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.home-choices strong {
+  font-size: 1.08rem;
+  font-weight: 640;
+}
+.home-choices span {
+  color: var(--muted);
+}
+.home-choices.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.home-choices.days button {
+  align-items: center;
+  padding: 18px 0;
+}
+.home-setup-foot {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+}
+.home-setup-foot > :last-child {
+  margin-left: auto;
+}
+.home-setup-foot p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.home-setup-note {
+  font-size: 0.92rem;
+}
+
+@media (max-width: 1000px) {
+  .home-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-side {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+    align-items: start;
+  }
+}
+@media (max-width: 760px) {
+  .home-plan {
+    padding: 18px 16px 12px;
+  }
+  .home-plan-head h2 {
+    font-size: 1.3rem;
+  }
+  .home-tasks li {
+    gap: 10px;
+  }
+  .home-next {
+    padding: 15px 16px 16px;
+  }
+  .home-next h3 {
+    font-size: 1.16rem;
+  }
+  .home-next-go .btn {
+    flex: 1 0 auto;
+  }
+  .home-task {
+    padding: 6px 8px;
+    margin: 0 -8px;
+    gap: 10px;
+  }
+  .home-choices.days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .home-setup {
+    justify-content: flex-start;
+  }
+}

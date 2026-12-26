@@ -32,6 +32,14 @@ def test_a_line_cut_short_loses_only_itself(tmp_path):
     assert [r["detail"]["lesson"] for r in ActivityLog(path).records()] == ["one", "two"]
 
 
+def test_a_line_that_makes_no_sense_is_skipped(tmp_path):
+    path = tmp_path / "activity.jsonl"
+    good = '{"at": "2026-12-01T09:00:00+00:00", "kind": "lesson", "ok": true, "seconds": null, "detail": {}}'
+    path.write_text("\n".join([good, '{"at": "yesterday", "kind": "lesson", "detail": {}}', '{"at": 5, "kind": "lesson", "detail": {}}',
+                               '{"kind": "lesson"}', "[]", "7", '{"at": "2026-12-01T09:00:00+00:00", "kind": "?", "detail": {}}', good]))
+    assert len(ActivityLog(path).records()) == 2
+
+
 def test_unknown_kinds_are_refused(tmp_path):
     with pytest.raises(ValueError):
         ActivityLog(tmp_path / "a.jsonl").add("nonsense")
