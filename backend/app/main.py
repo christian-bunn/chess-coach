@@ -2,7 +2,8 @@
 once it's been built, the page itself.
 
 It's for one person on one computer. Only this machine can reach it: it listens on 127.0.0.1, and requests that
-name any other host are refused, so a web page elsewhere can't get at it through the browser either.
+name any other host, or that come from another website's page, are refused, so nothing elsewhere can get at it
+through the browser either.
 """
 
 from __future__ import annotations
@@ -10,9 +11,11 @@ from __future__ import annotations
 import asyncio
 import logging
 from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from .activity import ActivityLog
@@ -48,7 +51,21 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Chess Coach", lifespan=lifespan)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+
+LOCAL = ("127.0.0.1", "localhost", "testserver")
+
+
+@app.middleware("http")
+async def only_this_page(request: Request, call_next):
+    """Refuse a request that another website's page is making. A browser says where a request comes from (Origin)
+    on anything that could change something; the coach's own page is on this computer, and tools like curl send none."""
+    origin = request.headers.get("origin")
+    if origin and urlsplit(origin).hostname not in LOCAL:
+        return PlainTextResponse("Only the coach's own page can use it.", status_code=403)
+    return await call_next(request)
+
+
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(LOCAL))
 for feature in FEATURES:
     app.include_router(feature.router)
 

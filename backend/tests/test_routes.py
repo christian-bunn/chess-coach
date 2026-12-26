@@ -44,6 +44,13 @@ def test_other_hosts_are_refused(client):
     assert client.get("/api/health", headers={"host": "evil.example"}).status_code == 400
 
 
+def test_other_websites_are_refused(client):
+    # A page on another site can make the browser send a request here; the browser says where it's from.
+    assert client.post("/api/home/plan", headers={"origin": "https://evil.example"}).status_code == 403
+    assert client.get("/api/health", headers={"origin": "http://localhost:5173"}).status_code == 200
+    assert client.get("/api/health", headers={"origin": "http://127.0.0.1:8000"}).status_code == 200
+
+
 def test_positions_can_start_anywhere(client):
     fen = "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"
     found = client.post("/api/analyze", json={"moves": ["e1d2"], "fen": fen}).json()

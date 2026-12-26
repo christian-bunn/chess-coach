@@ -69,13 +69,15 @@ function unreachable(): Error {
   window.dispatchEvent(new Event(UNREACHABLE))
   return new Error("The coach isn't answering just now.")
 }
-// Questions for the engine are POSTs too, but save nothing.
-const ONLY_ASKING = /^\/(analyze|grade|hint|bot-move|speech|openings)\b/
+// Requests that ask something and save nothing, though they're POSTs: the engine's opinion of a position or a move,
+// a hint, checking an answer.
+const ONLY_ASKING = /^\/(analyze|grade|hint|bot-move|speech|openings)\b|\/(check|move|hint|attempt|report|questions)$/
 
 /** Ask the backend for something. A `body` makes it a POST; what went wrong comes back as an Error to show. */
 export async function request<T>(path: string, body?: unknown, signal?: AbortSignal, method?: string): Promise<T> {
+  const how = method ?? (body === undefined ? 'GET' : 'POST')
   const response = await fetch(`/api${path}`, {
-    method: method ?? (body === undefined ? 'GET' : 'POST'),
+    method: how,
     headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
@@ -85,12 +87,22 @@ export async function request<T>(path: string, body?: unknown, signal?: AbortSig
     throw unreachable()
   })
   if (!response.ok) {
-    const detail = await response.json().then((j) => j.detail, () => null)
+    const text = await response.text().catch(() => '')
+    let detail: unknown = null
+    try {
+      detail = JSON.parse(text).detail
+    } catch {
+      // not JSON: the status will have to do
+    }
     if (typeof detail === 'string') throw new Error(detail)
-    if (response.status >= 500) throw unreachable()
-    throw new Error(`That didn't go through (${response.status}).`)
+    // Nothing behind the address: a gateway says so, and while working on the code Vite's proxy answers 500 with
+    // nothing in it. A 500 that says something is the coach itself going wrong, which waiting won't fix.
+    if ([502, 503, 504].includes(response.status) || (response.status === 500 && !text.trim())) throw unreachable()
+    throw new Error(
+      response.status >= 500 ? 'Something went wrong in the coach. Try that again.' : `That didn't go through (${response.status}).`,
+    )
   }
-  if ((method ?? (body === undefined ? 'GET' : 'POST')) !== 'GET' && !ONLY_ASKING.test(path)) window.dispatchEvent(new Event(SAVED))
+  if (how !== 'GET' && !ONLY_ASKING.test(path.split('?')[0])) window.dispatchEvent(new Event(SAVED))
   return response.json() as Promise<T>
 }
 
@@ -200,57 +212,12 @@ export interface RepertoireEntry {
   last_mistakes: number | null
 }
 
-/** How far the student has got in a course (mirrors backend/app/courses.py CourseProgress.summary). */
-export interface CourseSummary {
+/** A course, as far as the shell needs it: how many of its lines are due. (The courses pages have their own types.) */
+export interface CourseInfo {
+  id: string
   total: number
   learned: number
-  new: number
   due: number
-  mastered: number
-}
-
-export interface CourseInfo extends CourseSummary {
-  id: string
-  name: string
-  side: 'white' | 'black'
-  chapters: number
-}
-
-export interface LineProgress {
-  learned: string
-  due: string
-  /** Reviews in a row without a mistake. */
-  streak: number
-  reviews: number
-  lapses: number
-  last_mistakes: number | null
-}
-
-export interface CourseLine {
-  id: string
-  /** Index into the course's chapters. */
-  chapter: number
-  moves: string[]
-  sans: string[]
-  /** Indexes of the opponent's moves that are mistakes: the line shows how to punish them. */
-  traps: number[]
-  /** Why each move is played, from the board and the engine's threat searches ("" where there's nothing). */
-  notes: string[]
-  /** A written note on the plan behind each move ("" for most moves). */
-  ideas: string[]
-  /** Null while the line is new. */
-  progress: LineProgress | null
-}
-
-export interface Course {
-  id: string
-  name: string
-  side: 'white' | 'black'
-  chapters: string[]
-  /** Each chapter's introduction ("" if it has none). */
-  intros: string[]
-  lines: CourseLine[]
-  summary: CourseSummary
 }
 
 export interface Repertoire {
@@ -281,8 +248,8 @@ export const api = {
     list: () => request<Repertoire>('/repertoire'),
     add: (body: Pick<RepertoireEntry, 'name' | 'eco' | 'moves' | 'side'>) => request<RepertoireEntry>('/repertoire', body),
     /** Record a completed practice run; it only counts as a review if the opening was due. */
-    review: (id: string, mistakes: number) =>
-      request<{ entry: RepertoireEntry; counted: boolean }>(`/repertoire/${id}/review`, { mistakes }),
+    review: (id: string, mistakes: number, seconds?: number) =>
+      request<{ entry: RepertoireEntry; counted: boolean }>(`/repertoire/${id}/review`, { mistakes, seconds }),
     remove: (id: string) => request<{ removed: boolean }>(`/repertoire/${id}`, undefined, undefined, 'DELETE'),
   },
   puzzles: {
@@ -295,21 +262,11 @@ export const api = {
     save: (moves: string[]) => request<{ saved: boolean; id: string | null }>('/puzzles', { moves }),
     attempt: (id: string, uci: string, signal?: AbortSignal) =>
       request<{ grade: MoveGrade; correct: boolean }>(`/puzzles/${id}/attempt`, { uci }, signal),
-    result: (id: string, solved: boolean) => request<Puzzle>(`/puzzles/${id}/result`, { solved }),
+    /** `seconds`: how long it took, for the time on the Progress page. */
+    result: (id: string, solved: boolean, seconds?: number) => request<Puzzle>(`/puzzles/${id}/result`, { solved, seconds }),
     remove: (id: string) => request<{ removed: boolean }>(`/puzzles/${id}`, undefined, undefined, 'DELETE'),
   },
   courses: {
     list: () => request<CourseInfo[]>('/courses'),
-    get: (id: string) => request<Course>(`/courses/${id}`),
-    /** Mark a line learned: it's due straight away, to play from memory. */
-    learn: (id: string, line: string) =>
-      request<{ line: LineProgress; summary: CourseSummary }>(`/courses/${id}/lines/${line}/learn`, {}),
-    /** Record a run from memory; it only counts as a review if the line was due. */
-    review: (id: string, line: string, mistakes: number) =>
-      request<{ line: LineProgress; counted: boolean; summary: CourseSummary }>(`/courses/${id}/lines/${line}/review`, {
-        mistakes,
-      }),
-    forget: (id: string, line: string) =>
-      request<{ summary: CourseSummary }>(`/courses/${id}/lines/${line}`, undefined, undefined, 'DELETE'),
   },
 }

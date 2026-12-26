@@ -34,7 +34,7 @@ import chess
 import chess.pgn
 
 from .puzzles import INTERVALS, MASTERED_STREAK
-from .storage import iso, read_json, write_json
+from .storage import fill, iso, opened, read_json, write_json
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "courses"
 TRAP_NAGS = frozenset({chess.pgn.NAG_MISTAKE, chess.pgn.NAG_BLUNDER})
@@ -251,10 +251,10 @@ class CourseProgress:
 
     @classmethod
     def load(cls, path: Path, clock=lambda: datetime.now(UTC)) -> CourseProgress:
-        data = read_json(path, {})
-        lines, moved = (
-            {lid: LineProgress(**p) for lid, p in data.get(key, {}).items()} for key in ("lines", "moved")
-        )
+        # A file that can't be used is set aside, and the course starts as new (see storage.opened).
+        lines, moved = opened(path, {}, lambda data: tuple(
+            {lid: fill(LineProgress, p) for lid, p in data.get(key, {}).items()} for key in ("lines", "moved")
+        ))
         progress = cls(path, clock, lines, moved)
         progress._carry_over(moved_lines(path.stem))
         return progress

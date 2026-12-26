@@ -20,7 +20,7 @@ interface AppState {
   levels: Level[]
   /** Nothing is answering: the coach isn't running, or is still starting. It's asked again until it does. */
   offline: boolean
-  /** Goes up each time the coach comes back, so pages that failed to load start again. */
+  /** Goes up each time the coach comes back: something to ask again on. */
   connection: number
   voiceAvailable: boolean
   /** The game in Play. It's kept here so it's still there after a look at another page. */

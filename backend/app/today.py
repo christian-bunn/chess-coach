@@ -57,6 +57,7 @@ class NewLine:
     name: str  # the course's name
     left: int  # how many are still new, this one included
     title: str = ""  # what the line is called (its chapter, say), if anything
+    line: str = ""  # its id, so the plan can open it ready to learn (a course with reviews due opens on those)
 
 
 @dataclass(frozen=True)
@@ -121,6 +122,7 @@ class Opponent:
     name: str
     rating: int
     why: str = ""  # why this one
+    mode: str = ""  # the help to play with, if it matters: "graded" while there's no rating yet, so the game counts
 
 
 @dataclass(frozen=True)
@@ -306,7 +308,8 @@ class _Planner:
         each, _, extra = clock.partition("+")
         title = f"Play {bot.name}, {each} min each" + (f" + {extra} sec a move" if extra else "")
         why = f"Rated about {bot.rating}. {bot.why or 'A real game is where all the practice comes together.'}"
-        return _Idea("game", "", f"/play/new?{urlencode({'bot': bot.id, 'time': clock})}", minutes, 1,
+        ask = {"bot": bot.id, "time": clock, **({"mode": bot.mode} if bot.mode else {})}
+        return _Idea("game", "", f"/play/new?{urlencode(ask)}", minutes, 1,
                      lambda n: (title, why))
 
     def rest_from_games(self) -> bool:
@@ -386,7 +389,8 @@ class _Planner:
         if (new := s.new_line) is not None and new.left > 0 and sum(c.due for c in s.lines_due) <= BACKLOG:
             what = f"Next up: {new.title}." if new.title else "One new line at a time is how it sticks."
             weight = 2 * (2 if focus == "openings" else 1) * (1.5 if "openings" in weak else 1)
-            ideas.append(_Idea("new-line", new.course, f"/learn/courses/{new.course}", 5, 1,
+            page = f"/learn/courses/{new.course}" + (f"?{urlencode({'line': new.line, 'mode': 'learn'})}" if new.line else "")
+            ideas.append(_Idea("new-line", new.course, page, 5, 1,
                                lambda n: (f"Learn a new {new.name} line", f"{what} {new.left} still to learn."),
                                weight * self._gap("new-line")))
         finished = {r["detail"].get("lesson") for _, r in self.days if r["kind"] == "lesson"}

@@ -216,9 +216,10 @@ async def set_profile(body: ProfileIn, request: Request) -> dict:
         after = state.profile.update(**body.model_dump(exclude_none=True))
     except ValueError as e:
         raise HTTPException(400, str(e))
-    if after.finished and not before.finished and body.level is not None:
-        # The first opponent suited to what they've just said. (The tactics rating asks the profile itself.) It changes
-        # nothing for someone who has already played.
+    if after.finished and not before.finished:
+        # The first opponent suited to what they've just said, or to the usual guess if they skipped the questions, so
+        # that both ratings start from the same place. (The tactics rating asks the profile itself.) It changes nothing
+        # for someone who has already played.
         _attempt("a starting rating", lambda: state.play_rating.start_at(after.rating), False)
     if before.finished and (before.level, before.minutes, before.focus) != (after.level, after.minutes, after.focus):
         state.today.remake(gather(state), after, state.activity.records(), different=False)

@@ -79,6 +79,7 @@ export function useOpenings() {
   const [repertoire, setRepertoire] = useState<Repertoire | null>(null)
   // Bumped when a practice run starts or stops, so a stopped run's late replies are dropped.
   const run = useRef(0)
+  const startedAt = useRef(0)
 
   const refreshRepertoire = () => {
     api.repertoire.list().then(setRepertoire, () => {})
@@ -180,7 +181,8 @@ export function useOpenings() {
       setPractice({ ...base, status: 'done', options: [] })
       if (of.entryId) {
         // A completed run reviews the opening (if it was due), which sets when it comes back.
-        const review = await api.repertoire.review(of.entryId, mistakes).catch(() => null)
+        const seconds = Math.min(3600, Math.round((Date.now() - startedAt.current) / 1000))
+        const review = await api.repertoire.review(of.entryId, mistakes, seconds).catch(() => null)
         if (review && id === run.current) setPractice((p) => p && { ...p, review })
         refreshRepertoire()
       }
@@ -201,6 +203,7 @@ export function useOpenings() {
   const startPractice = (side: OpeningSide, target: string[] | undefined = line?.moves) => {
     if (!target) return
     const id = ++run.current
+    startedAt.current = Date.now()
     const of: Run = { target, side, entryId: entryFor(target, side)?.id ?? null }
     setHover(null)
     setPractice({ ...of, review: null, moves: [], status: 'checking', options: [], shown: false, mistakes: 0, wrong: null })

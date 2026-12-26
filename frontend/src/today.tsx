@@ -5,7 +5,7 @@ import { Link, useRoute } from './router'
 import { Button, Icon, Ring } from './ui'
 
 /** Today's plan, kept up to date wherever the student is: asked for again when something has been finished. */
-export function useToday(): { plan: Plan | null; justDone: { title: string; next: { title: string; page: string } | null } | null; dismiss: () => void } {
+export function useToday(connection: number): { plan: Plan | null; justDone: { title: string; next: { title: string; page: string } | null } | null; dismiss: () => void } {
   const { path } = useRoute()
   const [plan, setPlan] = useState<Plan | null>(null)
   const [justDone, setJustDone] = useState<ReturnType<typeof useToday>['justDone']>(null)
@@ -31,12 +31,17 @@ export function useToday(): { plan: Plan | null; justDone: { title: string; next
       timer = window.setTimeout(refresh, 700)
     }
     soon()
+    // Asked again when something is saved, when the coach comes back, and when the window is looked at again (it may
+    // have been open since yesterday).
+    const seen = () => document.visibilityState === 'visible' && soon()
     window.addEventListener(SAVED, soon)
+    document.addEventListener('visibilitychange', seen)
     return () => {
       window.clearTimeout(timer)
       window.removeEventListener(SAVED, soon)
+      document.removeEventListener('visibilitychange', seen)
     }
-  }, [])
+  }, [connection])
 
   // The note goes away by itself, and when the student moves on.
   useEffect(() => setJustDone(null), [path])

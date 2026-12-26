@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState, type ComponentType, type LazyExoticComponent } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState, type ComponentType, type LazyExoticComponent } from 'react'
 import { SAVED, api } from './api'
 import { Link, useRoute } from './router'
 import { useApp } from './state'
@@ -60,7 +60,7 @@ export default function App() {
   const { address, Page } = pageFor(parts)
   const section = `/${parts[0] ?? ''}`
 
-  const today = useToday()
+  const today = useToday(connection)
 
   // How many course lines are due, for the number on Learn.
   const [linesDue, setLinesDue] = useState(0)
@@ -69,10 +69,32 @@ export default function App() {
     void count()
     window.addEventListener(SAVED, count)
     return () => window.removeEventListener(SAVED, count)
+  }, [address, connection])
+
+  // A page that opened while the coach wasn't answering has nothing on it, so it starts again when the coach is back.
+  // One that was already in use is left alone: it has its own "try again", and what's on it (an answer not yet
+  // saved, a score) mustn't be thrown away.
+  const shownAt = useRef(0)
+  const startAgain = useRef(false)
+  const [fresh, setFresh] = useState(0)
+  useEffect(() => {
+    shownAt.current = Date.now()
   }, [address])
+  useEffect(() => {
+    if (offline) startAgain.current = Date.now() - shownAt.current < 5000
+    else if (startAgain.current) {
+      startAgain.current = false
+      setFresh((n) => n + 1)
+    }
+  }, [offline])
   useEffect(() => {
     document.querySelector('.content')?.scrollTo({ top: 0 })
   }, [address])
+  // The browser's tab and history say where you are.
+  useEffect(() => {
+    const here = section === '/settings' ? 'Settings' : NAV.find((n) => n.to === section && n.to !== '/')?.label
+    document.title = here ? `${here} · Chess Coach` : 'Chess Coach'
+  }, [section])
 
   const count: Record<string, number> = { '/tactics': mistakes.summary?.due ?? 0, '/learn': linesDue }
   const playing = coach.phase !== 'setup' && coach.phase !== 'over'
@@ -108,7 +130,7 @@ export default function App() {
           </div>
         )}
         <Suspense fallback={<Loading />}>
-          <Page key={`${address} ${connection}`} />
+          <Page key={`${address} ${fresh}`} />
         </Suspense>
       </main>
       {today.justDone && section !== '/' && <JustDone done={today.justDone} onClose={today.dismiss} />}

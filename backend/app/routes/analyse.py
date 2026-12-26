@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from ..background import PUZZLES_PER_GAME, UNTRIED_PUZZLES, Analyser, LowPriorityStockfish
 from ..config import Settings
-from ..insights import game_report, outcome_of, overview, top_weaknesses
+from ..insights import by_phase, game_report, outcome_of, overview, top_weaknesses
 from ..today import Weakness
 from .common import replay
 from .games import SnapshotIn
@@ -43,7 +43,13 @@ async def shutdown(state) -> None:
 
 def signals(state) -> dict:
     """What the daily plan should know (fields of app.today.Signals)."""
-    return {"weaknesses": tuple(Weakness.from_report(w) for w in top_weaknesses(state.library.reports()))}
+    reports = state.library.reports()
+    found = [Weakness.from_report(w) for w in top_weaknesses(reports)]
+    # The part of the game that costs the most, so that the plan leans towards openings or endgames.
+    area = {"opening": "openings", "endgame": "endgames"}.get(by_phase(reports)["weakest"])
+    if area:
+        found.append(Weakness(area=area))
+    return {"weaknesses": tuple(found)}
 
 
 def _analyser(request: Request) -> Analyser:

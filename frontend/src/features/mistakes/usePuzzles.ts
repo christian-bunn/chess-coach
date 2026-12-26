@@ -46,6 +46,8 @@ export function usePuzzles() {
   const [playOn, setPlayOn] = useState<string[] | null>(null)
   const [loading, setLoading] = useState(false)
   const recorded = useRef(false)
+  // When the puzzle came up, for how long it took.
+  const shownAt = useRef(0)
   const pending = useRef<AbortController | null>(null)
 
   const refresh = useCallback(() => {
@@ -57,6 +59,7 @@ export function usePuzzles() {
   const show = (next: Puzzle | null) => {
     pending.current?.abort()
     recorded.current = false
+    shownAt.current = Date.now()
     setPuzzle(next)
     setStatus('thinking')
     setTried(null)
@@ -90,10 +93,20 @@ export function usePuzzles() {
   const record = (solved: boolean) => {
     if (!puzzle || recorded.current) return
     recorded.current = true
-    api.puzzles.result(puzzle.id, solved).then((p) => {
-      setScheduled(p)
-      refresh()
-    }, () => {})
+    const { id } = puzzle
+    const seconds = Math.min(3600, Math.round((Date.now() - shownAt.current) / 1000))
+    // Sent again a few times if it doesn't get through: a result that's lost puts the puzzle's schedule out.
+    const send = (triesLeft: number) =>
+      api.puzzles.result(id, solved, seconds).then(
+        (p) => {
+          setScheduled((was) => was ?? p)
+          refresh()
+        },
+        () => {
+          if (triesLeft > 0) window.setTimeout(() => send(triesLeft - 1), 3000)
+        },
+      )
+    void send(3)
   }
 
   const play = async (uci: string) => {
