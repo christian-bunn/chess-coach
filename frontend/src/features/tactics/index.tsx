@@ -1,9 +1,28 @@
-import { Empty, Page } from '../../ui'
+import { useRoute } from '../../router'
+import { Hub } from './Hub'
+import { Rated } from './Rated'
+import { Run } from './Run'
+import { Missed, PuzzleSet } from './Sets'
+import { Theme } from './Theme'
+import './tactics.css'
 
+/** Everything under /tactics but the student's own mistakes, which are a feature of their own. */
 export default function TacticsPage() {
-  return (
-    <Page title="Tactics">
-      <Empty icon="target" title="On its way">Rated puzzles, themes, Survival and Sprint are being built.</Empty>
-    </Page>
-  )
+  const { parts, query } = useRoute()
+  const [, page, tag, step] = parts
+  switch (page) {
+    case 'rated':
+      return <Rated />
+    case 'theme':
+      return tag ? <Theme tag={tag} playing={step === 'play'} /> : <Hub />
+    case 'survival':
+    case 'sprint':
+      return <Run key={page} mode={page} />
+    case 'missed':
+      return <Missed />
+    case 'set':
+      return <PuzzleSet ids={(query.get('ids') ?? '').split(',').filter(Boolean)} />
+    default:
+      return <Hub />
+  }
 }

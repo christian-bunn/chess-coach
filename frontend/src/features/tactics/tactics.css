@@ -1,0 +1,496 @@
+/* Tactics: the hub, the panel beside a puzzle, and the results. */
+
+.tactics-link {
+  color: var(--accent-text);
+}
+
+/* The hub */
+
+.tactics-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.tactics-own {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tactics-own > .btn {
+  margin-top: auto;
+  align-self: flex-start;
+}
+.tactics-own-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.tactics-own-head > div {
+  display: flex;
+  flex-direction: column;
+}
+.tactics-big {
+  font-family: var(--display);
+  font-size: 2.9rem;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.tactics-ways {
+  display: grid;
+  gap: 12px;
+}
+.tactics-way {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 16px 18px;
+}
+.tactics-way > .icon {
+  color: var(--accent-text);
+}
+.tactics-way p {
+  font-size: 0.94rem;
+}
+.tactics-theme {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+}
+.tactics-theme > p {
+  font-size: 0.94rem;
+}
+.tactics-theme > .tactics-strength {
+  margin-top: auto;
+}
+.tactics-theme > .btn {
+  align-self: flex-start;
+}
+.tactics-strength {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+.tactics-credit {
+  font-size: 0.88rem;
+}
+
+.tactics-path {
+  position: relative;
+  touch-action: pan-y;
+}
+.tactics-path svg {
+  display: block;
+}
+.tactics-path text {
+  fill: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tactics-path .grid {
+  stroke: var(--line);
+}
+.tactics-path .cross {
+  stroke: var(--muted);
+}
+.tactics-path .line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.tactics-path .dot {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.tactics-tip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 10px));
+  padding: 3px 10px;
+  border-radius: var(--radius-small);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  font-size: 0.84rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Beside the board */
+
+.tactics-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tactics-rating {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.tactics-rating strong {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.tactics-rating em {
+  font-style: normal;
+  font-weight: 680;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  animation: tactics-rise 0.35s ease-out;
+}
+.tactics-rating em.up {
+  color: var(--good);
+}
+.tactics-rating em.down {
+  color: var(--bad);
+}
+.tactics-settling {
+  font-size: 0.86rem;
+}
+@keyframes tactics-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.tactics-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  /* There before the first answer too, so nothing moves down when it comes. */
+  min-height: 12px;
+}
+.tactics-dots i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+}
+.tactics-dots .good {
+  background: var(--good);
+  border-color: transparent;
+}
+.tactics-dots .half {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--good) 50%, var(--raised) 50%);
+}
+/* Not by colour alone: a miss is hollow. */
+.tactics-dots .bad {
+  background: none;
+  border: 3px solid var(--bad);
+}
+
+.tactics-task {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.tactics-task > div {
+  display: flex;
+  flex-direction: column;
+}
+.tactics-task strong {
+  font-family: var(--display);
+  font-size: 1.24rem;
+  line-height: 1.25;
+}
+.tactics-side {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid var(--muted);
+}
+.tactics-side.white {
+  background: #f3ede6;
+}
+.tactics-side.black {
+  background: #1d1623;
+}
+.tactics-say {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 92px;
+}
+.tactics-say .callout > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tactics-carry-on {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--good);
+  font-weight: 600;
+}
+.tactics-hint {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+  animation: tactics-rise 0.25s ease-out;
+}
+.tactics-hint .icon {
+  color: var(--accent-text);
+  margin-top: 2px;
+}
+.tactics-counted,
+.tactics-rule {
+  font-size: 0.92rem;
+}
+.tactics-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.tactics-line > span {
+  display: inline-flex;
+  align-items: center;
+}
+.tactics-line .move {
+  padding: 2px 7px;
+}
+.tactics-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tactics-chips a {
+  text-decoration: none;
+  border-radius: 99px;
+}
+.tactics-chips a:hover .chip {
+  background: var(--hover);
+  color: var(--text);
+}
+.tactics-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* A theme, before its puzzles */
+
+.tactics-what {
+  font-size: 1.12rem;
+}
+.tactics-spot {
+  margin: 8px 0 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tactics-spot li::marker {
+  color: var(--accent-text);
+}
+.tactics-caption {
+  display: flex;
+  gap: 9px;
+  padding: 12px 14px;
+  border-radius: var(--radius-small);
+  background: var(--info-soft);
+}
+.tactics-caption .icon {
+  color: var(--info);
+  margin-top: 2px;
+}
+
+/* Survival and Sprint */
+
+.tactics-run {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.tactics-count {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.tactics-count strong {
+  font-family: var(--display);
+  font-size: 3.4rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  animation: tactics-pop 0.25s ease-out;
+}
+@keyframes tactics-pop {
+  from {
+    transform: scale(1.25);
+    color: var(--good);
+  }
+}
+.tactics-lives {
+  display: flex;
+  gap: 6px;
+  color: var(--bad);
+}
+.tactics-lives .icon {
+  fill: currentColor;
+  transition: color 0.3s;
+}
+.tactics-lives .icon.lost {
+  fill: none;
+  color: var(--muted);
+}
+.tactics-clock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--display);
+  font-size: 2rem;
+  font-weight: 680;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.tactics-clock .icon {
+  color: var(--muted);
+}
+.tactics-clock.low,
+.tactics-clock.low .icon {
+  color: var(--bad);
+}
+.tactics-best {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.tactics-best strong {
+  color: var(--text);
+}
+.tactics-best .icon {
+  color: var(--accent-text);
+}
+
+/* How it went */
+
+.tactics-finished {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 26px 28px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.tactics-finished.record {
+  border-color: var(--accent);
+}
+.tactics-finished .tactics-buttons {
+  margin-top: 8px;
+}
+.tactics-score {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+.tactics-score strong {
+  font-size: 4.2rem;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+.tactics-new-best {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent-text);
+  font-weight: 680;
+  animation: tactics-rise 0.4s ease-out;
+}
+.tactics-missed {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 14px;
+}
+.tactics-missed-one {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  font-size: 0.9rem;
+}
+.tactics-missed-one > span {
+  display: flex;
+  flex-direction: column;
+}
+.tactics-mini {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  aspect-ratio: 1;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.tactics-mini span {
+  display: block;
+  aspect-ratio: 1;
+  min-width: 0;
+}
+.tactics-mini svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 1100px) {
+  .tactics-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* The panel is under the board here, so the way on comes before what there is to read. */
+@media (max-width: 1000px) {
+  .tactics-panel > * {
+    order: 1;
+  }
+  .tactics-panel > :is(.tactics-rating, .tactics-dots, .tactics-task, .tactics-buttons.after) {
+    order: 0;
+  }
+}
+@media (max-width: 760px) {
+  .tactics-panel {
+    gap: 12px;
+  }
+  .tactics-say {
+    min-height: 0;
+  }
+  .tactics-way {
+    padding: 13px 14px;
+    gap: 4px 12px;
+  }
+  .tactics-count strong {
+    font-size: 2.6rem;
+  }
+  .tactics-clock {
+    font-size: 1.6rem;
+  }
+  .tactics-line .move {
+    min-height: 36px;
+  }
+  .tactics-chips a {
+    padding: 6px 0;
+  }
+  .tactics-finished {
+    padding: 20px 18px;
+  }
+  .tactics-missed {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  }
+}

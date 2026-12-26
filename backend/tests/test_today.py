@@ -138,8 +138,8 @@ def test_the_games_clock_is_in_the_link():
         game = next(t for t in plan(NOTHING_DUE, minutes=minutes).tasks if t.kind == "game")
         query = parse_qs(urlsplit(game.page).query)
         each, extra = controls[query["time"][0]]
-        assert query["bot"] == ["rosie"] and f"{each} minutes each" in game.title
-        assert (f"plus {extra} seconds a move" in game.title) == (extra > 0)
+        assert query["bot"] == ["rosie"] and f"{each} min each" in game.title
+        assert (f"+ {extra} sec a move" in game.title) == (extra > 0)
         # Forty moves at most use up the clock, and the bot hardly any of its own.
         assert each * 0.7 <= game.minutes <= each + extra * 40 / 60 + 1.5
 
@@ -194,7 +194,8 @@ def test_no_features_no_plan():
 def test_only_tactics_gives_two_different_sets():
     p = plan(Signals(tactics=Tactics(1000, (Theme("fork", 0.3),))), minutes=30, focus="games")
     assert [t.id for t in p.tasks] == ["tactics:fork", "tactics"]
-    assert [t.page for t in p.tasks] == ["/tactics/theme/fork", "/tactics/rated"]
+    # The theme is a set with an end.
+    assert [t.page for t in p.tasks] == [f"/tactics/theme/fork?count={p.tasks[0].amount}", "/tactics/rated"]
 
 
 def test_a_backlog_is_spread_out_and_kindly_put():

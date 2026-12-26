@@ -304,7 +304,7 @@ class _Planner:
             return None
         clock, minutes = GAME[self.profile.minutes]
         each, _, extra = clock.partition("+")
-        title = f"Play {bot.name}, {each} minutes each" + (f" plus {extra} seconds a move" if extra else "")
+        title = f"Play {bot.name}, {each} min each" + (f" + {extra} sec a move" if extra else "")
         why = f"Rated about {bot.rating}. {bot.why or 'A real game is where all the practice comes together.'}"
         return _Idea("game", "", f"/play/new?{urlencode({'bot': bot.id, 'time': clock})}", minutes, 1,
                      lambda n: (title, why))
@@ -506,7 +506,9 @@ class _Planner:
         title, why = idea.words(n)
         # What's due now leaves out what has been reviewed already today. Anything else done today counts.
         skip = _count(idea.kind, idea.of, self.done_today, made) if idea.kind in REVIEWS else 0
-        return Task(idea.id, idea.kind, title, why, math.ceil(idea.each * n), n, idea.page, idea.of, skip)
+        # A theme's puzzles come as a set of that many, so the task has an end.
+        page = f"{idea.page}?count={n}" if idea.page.startswith("/tactics/theme/") else idea.page
+        return Task(idea.id, idea.kind, title, why, math.ceil(idea.each * n), n, page, idea.of, skip)
 
     def extra(self, planned: Collection[str], made: str) -> Task | None:
         """One more thing for after the plan, if the student feels like it: light, and not one of today's tasks."""

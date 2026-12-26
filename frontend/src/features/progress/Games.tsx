@@ -53,7 +53,7 @@ export function Games() {
               )
             })}
           </dl>
-          <p className="muted progress-note">{text}</p>
+          {!say.note && <p className="muted progress-note">{text}</p>}
         </div>
         {say.note && <p className="muted progress-note">{say.note}</p>}
       </Card>

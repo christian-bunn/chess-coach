@@ -50,7 +50,7 @@ function ticksFor(values: number[], span: number, limits: [number, number]): num
 /** Which days to name along the bottom: evenly spaced, and no more than fit. */
 function dayTicks(from: number, to: number, width: number): number[] {
   const most = Math.max(2, Math.floor(width / 92))
-  const step = [1, 2, 7, 14, 28, 56, 91, 182, 364].find((s) => (to - from) / s <= most) ?? 728
+  const step = [1, 2, 3, 4, 7, 10, 14, 21, 28, 42, 56, 91, 182, 364].find((s) => (to - from) / s <= most) ?? 728
   const ticks = []
   for (let day = to; day >= from; day -= step) ticks.unshift(day)
   return ticks

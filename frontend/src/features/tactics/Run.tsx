@@ -1,0 +1,298 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Chess } from 'chess.js'
+import type { BoardProps } from '../../board/Board'
+import { BoardStage } from '../../board/BoardStage'
+import { Button, Callout, Failed, Icon, Loading, Page } from '../../ui'
+import { tactics, type RunMode, type TacticsPuzzle } from './api'
+import { MissedPuzzles, again } from './MissedPuzzles'
+import { useKeys } from './useKeys'
+import { usePuzzle } from './usePuzzle'
+
+const LIVES = 3
+const SPRINT_MS = 3 * 60 * 1000
+/** A solved puzzle stays up this long before the next one. */
+const PAUSE = 320
+const BACK = { to: '/tactics', label: 'Tactics' }
+
+const ABOUT = {
+  survival: {
+    name: 'Survival', icon: 'heart',
+    what: 'The puzzles start easy and keep getting harder. Three misses and it’s over.',
+    how: ['No clock, so take your time.', 'A wrong move is a miss, and you’re shown the right one.', 'It climbs the same way every time, so your best score is a fair measure of how far you’ve come.'],
+  },
+  sprint: {
+    name: 'Sprint', icon: 'bolt',
+    what: 'Three minutes. Solve as many as you can.',
+    how: ['Short puzzles, getting harder as you go.', 'A miss doesn’t end it, but it costs you time.', 'Look at checks and captures first, and trust what you see.'],
+  },
+} as const
+
+/** A run in progress. It's kept in this tab, so a reload picks it up where it was. */
+interface Going {
+  puzzles: TacticsPuzzle[]
+  /** Solved or not, for each puzzle answered. */
+  results: boolean[]
+  started: number
+  best: number | null
+}
+
+interface Over {
+  score: number
+  seconds: number
+  puzzles: TacticsPuzzle[]
+  results: boolean[]
+}
+
+export function Run({ mode }: { mode: RunMode }) {
+  const [going, setGoing] = useState<Going | null>(() => recall(mode))
+  const [over, setOver] = useState<Over | null>(null)
+  const [starting, setStarting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => remember(mode, going), [mode, going])
+
+  const start = () => {
+    if (starting) return
+    setStarting(true)
+    setError(null)
+    tactics.startRun(mode).then(
+      ({ puzzles, best }) => {
+        setStarting(false)
+        setOver(null)
+        setGoing({ puzzles, best, results: [], started: Date.now() })
+      },
+      (e: Error) => {
+        setStarting(false)
+        setError(e.message)
+      },
+    )
+  }
+  const finish = (run: Going) => {
+    const now = Math.min(Date.now(), mode === 'sprint' ? run.started + SPRINT_MS : Infinity)
+    setGoing(null)
+    setOver({
+      score: run.results.filter(Boolean).length, seconds: Math.round((now - run.started) / 1000),
+      puzzles: run.puzzles, results: run.results,
+    })
+  }
+
+  if (going) {
+    return (
+      <Running
+        key={going.started} mode={mode} going={going} onFinish={finish}
+        onResult={(solved) => setGoing((run) => run && { ...run, results: [...run.results, solved] })}
+      />
+    )
+  }
+  if (over) return <Results mode={mode} over={over} onAgain={start} starting={starting} error={error} />
+  return <Ready mode={mode} onStart={start} starting={starting} error={error} />
+}
+
+function Ready({ mode, onStart, starting, error }: { mode: RunMode; onStart: () => void; starting: boolean; error: string | null }) {
+  const about = ABOUT[mode]
+  const [best, setBest] = useState<number | null>(null)
+  useEffect(() => {
+    tactics.overview().then((o) => setBest(o.runs[mode].best), () => {})
+  }, [mode])
+  useKeys(!starting, onStart)
+  const board = useMemo((): BoardProps => ({
+    game: new Chess(), orientation: 'white', interactive: false, userColor: 'w', lastMove: null, badge: null, arrows: [], onMove: () => {},
+  }), [])
+  return (
+    <BoardStage title={about.name} back={BACK} board={board} taken={false}>
+      <div className="tactics-panel">
+        <p className="tactics-what">{about.what}</p>
+        <ul className="tactics-spot">{about.how.map((line) => <li key={line}>{line}</li>)}</ul>
+        {best !== null && <p className="tactics-best"><Icon name="trophy" /> Your best is <strong>{best}</strong></p>}
+        <div className="tactics-buttons">
+          <Button variant="primary" size="large" icon={about.icon} onClick={onStart} disabled={starting}>
+            {starting ? 'Getting the puzzles…' : 'Start'}
+          </Button>
+        </div>
+        {error && <Failed error={error} onRetry={onStart} />}
+      </div>
+    </BoardStage>
+  )
+}
+
+function Running({ mode, going, onResult, onFinish }: {
+  mode: RunMode
+  going: Going
+  onResult: (solved: boolean) => void
+  onFinish: (run: Going) => void
+}) {
+  // The puzzle on the board. A solved one stays for a moment after its result is in.
+  const [at, setAt] = useState(going.results.length)
+  const latest = useRef(going)
+  latest.current = going
+  const finished = useRef(false)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const finish = () => {
+    if (finished.current) return
+    finished.current = true
+    onFinish(latest.current)
+  }
+
+  const misses = going.results.filter((solved) => !solved).length
+  const score = going.results.length - misses
+  const puzzle = going.puzzles[Math.min(at, going.puzzles.length - 1)]
+  const solver = usePuzzle(puzzle, {
+    pace: 'run',
+    onAnswer: (answered, answer) => {
+      onResult(answer.solved)
+      // The run goes on whether or not this arrives.
+      tactics.result(answered.id, mode, answer).catch(() => {})
+    },
+    onDone: (_, solved) => {
+      timer.current = setTimeout(() => {
+        const { results, puzzles } = latest.current
+        const lost = mode === 'survival' && results.filter((r) => !r).length >= LIVES
+        if (lost || results.length >= puzzles.length) finish()
+        else setAt(results.length)
+      }, solved ? PAUSE : 0)
+    },
+  })
+  // Reloaded between the last miss and the results.
+  useEffect(() => {
+    if ((mode === 'survival' && misses >= LIVES) || at >= going.puzzles.length) finish()
+  }, [])
+
+  const about = ABOUT[mode]
+  const missed = solver.status === 'showing'
+  return (
+    <BoardStage
+      title={about.name} back={BACK} board={solver.board} taken={false}
+      actions={<Button size="small" variant="quiet" icon="flag" onClick={finish}>Stop here</Button>}
+    >
+      <div className="tactics-panel tactics-hud">
+        <div className="tactics-run">
+          <p className="tactics-count"><strong key={score}>{score}</strong><span className="muted">solved</span></p>
+          {mode === 'survival'
+            ? <Lives left={LIVES - misses} />
+            : <Countdown ends={going.started + SPRINT_MS} onEnd={finish} />}
+        </div>
+        <div className="tactics-task">
+          <span className={`tactics-side ${puzzle.side}`} aria-hidden />
+          <div>
+            <strong>{missed ? 'It was this one' : `${puzzle.side === 'white' ? 'White' : 'Black'} to play`}</strong>
+            <span className="muted">Puzzle rating {puzzle.rating}{solver.answer > 0 && !missed && `, move ${solver.answer + 1}`}</span>
+          </div>
+        </div>
+        {(solver.verdict?.result === 'close' || solver.verdict?.result === 'unchecked') && solver.status !== 'checking' && <Callout tone="info">{solver.verdict.text}</Callout>}
+        <div className="tactics-dots" role="img" aria-label={`${score} solved, ${misses} missed`}>
+          {going.results.slice(-40).map((solved, i) => <i key={i} className={solved ? 'good' : 'bad'} />)}
+        </div>
+        {going.best !== null && (
+          <p className="tactics-best">
+            <Icon name="trophy" />
+            {score > going.best ? <strong>That’s a new best</strong> : <>Your best is <strong>{going.best}</strong></>}
+          </p>
+        )}
+      </div>
+    </BoardStage>
+  )
+}
+
+function Lives({ left }: { left: number }) {
+  return (
+    <div className="tactics-lives" role="img" aria-label={`${left} ${left === 1 ? 'miss' : 'misses'} left`}>
+      {Array.from({ length: LIVES }, (_, i) => <Icon key={i} name="heart" size={30} className={`icon ${i < left ? '' : 'lost'}`} />)}
+    </div>
+  )
+}
+
+function Countdown({ ends, onEnd }: { ends: number; onEnd: () => void }) {
+  const [now, setNow] = useState(Date.now)
+  const end = useRef(onEnd)
+  end.current = onEnd
+  useEffect(() => {
+    const tick = () => {
+      setNow(Date.now())
+      if (Date.now() >= ends) end.current()
+    }
+    tick()
+    const timer = setInterval(tick, 200)
+    return () => clearInterval(timer)
+  }, [ends])
+  const left = Math.max(0, Math.ceil((ends - now) / 1000))
+  return (
+    <p className={`tactics-clock ${left <= 10 ? 'low' : ''}`} role="timer">
+      <Icon name="clock" /> {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
+    </p>
+  )
+}
+
+function Results({ mode, over, onAgain, starting, error }: {
+  mode: RunMode
+  over: Over
+  onAgain: () => void
+  starting: boolean
+  error: string | null
+}) {
+  const [saved, setSaved] = useState<{ best: number | null; record: boolean; recent: number[] } | null>(null)
+  const [failed, setFailed] = useState<string | null>(null)
+  const sent = useRef(false)
+  const save = () => {
+    if (sent.current) return
+    sent.current = true
+    setFailed(null)
+    tactics.finishRun(mode, over.score, over.seconds).then(setSaved, (e: Error) => {
+      sent.current = false
+      setFailed(e.message)
+    })
+  }
+  useEffect(save, [])
+  useKeys(!starting, onAgain, { scrolls: true })
+
+  const answered = over.puzzles.slice(0, over.results.length)
+  const missed = answered.filter((_, i) => !over.results[i])
+  const solved = answered.filter((_, i) => over.results[i])
+  const hardest = Math.max(0, ...solved.map((p) => p.rating))
+  const minutes = Math.floor(over.seconds / 60)
+  return (
+    <Page title={ABOUT[mode].name} back={BACK}>
+      <div className={`tactics-finished ${saved?.record ? 'record' : ''}`}>
+        {saved?.record && <p className="tactics-new-best"><Icon name="trophy" /> {saved.best === null ? 'Your first score' : 'New best'}</p>}
+        <p className="tactics-score"><strong>{over.score}</strong> solved</p>
+        <p className="muted">
+          {hardest > 0 && <>The hardest was rated {hardest}. </>}
+          {mode === 'survival' && over.score > 0 && <>It took {minutes ? `${minutes} min ${over.seconds % 60} s` : `${over.seconds} seconds`}. </>}
+          {saved && !saved.record && saved.best !== null && (over.score === saved.best ? 'That equals your best.' : `Your best is ${saved.best}.`)}
+        </p>
+        {saved && saved.recent.length > 1 && <p className="muted">Lately: {saved.recent.join(', ')}</p>}
+        <div className="tactics-buttons">
+          <Button variant="primary" size="large" icon="refresh" onClick={onAgain} disabled={starting}>{starting ? 'Getting the puzzles…' : 'Go again'}</Button>
+          {missed.length > 0 && <Button size="large" to={again(missed)}>{missed.length === 1 ? 'Try the missed one' : 'Try the missed ones'}</Button>}
+        </div>
+        {failed && <Failed error={`Your score isn’t saved yet. ${failed}`} onRetry={save} />}
+        {error && <Failed error={error} onRetry={onAgain} />}
+      </div>
+      {missed.length > 0 && (
+        <>
+          <h2>The ones that got away</h2>
+          <MissedPuzzles puzzles={missed} />
+        </>
+      )}
+      {!saved && !failed && <Loading what="Saving your score…" />}
+    </Page>
+  )
+}
+
+const storage = (mode: RunMode) => `chess-coach.tactics.run.${mode}`
+
+function recall(mode: RunMode): Going | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(storage(mode)) ?? 'null') as Going | null
+  } catch {
+    return null
+  }
+}
+
+function remember(mode: RunMode, going: Going | null) {
+  try {
+    if (going) sessionStorage.setItem(storage(mode), JSON.stringify(going))
+    else sessionStorage.removeItem(storage(mode))
+  } catch {
+    // It only means a reload starts over.
+  }
+}

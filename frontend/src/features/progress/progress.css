@@ -328,7 +328,7 @@
 }
 .progress-games dd {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 46px;
+  grid-template-columns: minmax(0, 1fr) 58px;
   align-items: center;
   margin: 0;
   text-align: right;

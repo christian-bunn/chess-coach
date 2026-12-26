@@ -54,6 +54,8 @@ export default function HomePage() {
 
   const { plan } = home
   const playing = coach.phase !== 'setup' && coach.phase !== 'over'
+  // Then the plan's own button goes back to it.
+  const gameIsNext = plan.tasks.find((t) => t.id === plan.next)?.kind === 'game'
   return (
     <Page title={title} intro={date}>
       {error && !offline && <Failed error={error} onRetry={load} />}
@@ -77,7 +79,7 @@ export default function HomePage() {
           </section>
         )}
         <aside className="home-side">
-          {playing && (
+          {playing && !gameIsNext && (
             <div className="card home-game">
               <h3>Your game is waiting</h3>
               <p className="muted">

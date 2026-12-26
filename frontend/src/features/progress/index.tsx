@@ -41,7 +41,7 @@ export default function ProgressPage() {
   }
 
   const { charts, streak, week, today } = progress
-  const minutes = progress.totals.month.reduce((n, k) => n + k.minutes, 0)
+  const minutes = progress.calendar.slice(-30).reduce((n, d) => n + d.minutes, 0)
   const started = progress.totals.all.length > 0
   const shared = { range, today: dayNumber(today) }
   return (
