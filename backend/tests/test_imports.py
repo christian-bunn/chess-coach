@@ -137,9 +137,20 @@ class TestPgn:
         with pytest.raises(ImportProblem, match="too much"):
             import_pgn("1. e4 e5 " + " " * imports.MAX_PGN_CHARS)
         found = import_pgn(PGN, me=["Pat Learner"], limit=1)
-        assert len(found.games) == 1 and "first 1 games" in found.note
+        assert len(found.games) == 1 and "1 new game at a time" in found.note and "again" in found.note
         monkeypatch.setattr(imports, "MAX_PLIES", 6)
         assert import_pgn(PGN, me=["Pat Learner"]).skipped["unreadable"] == 2  # the 7-ply game too
+
+    def test_sending_a_long_file_again_brings_the_rest(self):
+        # The same moves on five days, with one that can't be used at the front, and one that's in there twice.
+        game = '[White "Me"]\n[Black "Rival"]\n[UTCDate "2026.11.{:02d}"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 1-0\n\n'
+        text = '[Variant "Atomic"]\n\n1. e4 e5 1-0\n\n' + "".join(game.format(day) for day in (1, 1, 2, 3, 4, 5))
+        known, brought = set(), []
+        for _ in range(3):
+            found = import_pgn(text, me=["me"], known=known, limit=2)
+            brought.append((len(found.games), found.note is not None))
+            known |= {g.id for g in found.games}
+        assert brought == [(2, True), (2, True), (1, False)] and len(known) == 5
 
     def test_names_and_addresses_are_only_text(self):
         hostile = (

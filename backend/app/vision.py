@@ -25,7 +25,7 @@ import chess
 
 from .activity import local_day
 from .facts import PIECE_NAMES
-from .storage import iso, read_json, write_json
+from .storage import fill, iso, opened, write_json
 
 POOL = Path(__file__).resolve().parents[1] / "data" / "lessons" / "positions.json"
 LEVELS = 5
@@ -494,8 +494,15 @@ class VisionStore:
     def __init__(self, path: Path, clock: Callable[[], datetime] = lambda: datetime.now(UTC)):
         self.path = path
         self.clock = clock
-        data = read_json(path, {})
-        self.drills = {i: DrillProgress(**d) for i, d in data.get("drills", {}).items() if i in DRILLS_BY_ID}
+        # Drills this version doesn't have (a newer one wrote them) stay in the file as they are.
+        self._others: dict[str, Any] = {}
+        self.drills: dict[str, DrillProgress] = opened(path, {}, self._read)
+
+    def _read(self, data: dict[str, Any]) -> dict[str, DrillProgress]:
+        drills = data.get("drills", {})
+        known = {i: fill(DrillProgress, d) for i, d in drills.items() if i in DRILLS_BY_ID}
+        self._others = {i: d for i, d in drills.items() if i not in DRILLS_BY_ID}
+        return known
 
     def progress(self, drill: str) -> DrillProgress:
         return self.drills.get(drill) or DrillProgress()
@@ -512,7 +519,8 @@ class VisionStore:
         current, p.level = p.level, next_level(d, p.level, level, right, wrong)
         p.runs += 1
         p.last = iso(self.clock())
-        write_json(self.path, {"version": 1, "drills": {i: asdict(x) for i, x in self.drills.items()}})
+        drills = self._others | {i: asdict(x) for i, x in self.drills.items()}
+        write_json(self.path, {"version": 1, "drills": drills})
         if p.level > current:
             message = f"You reached the goal, so you're ready for level {p.level}."
         elif p.level < current:

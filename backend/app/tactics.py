@@ -21,7 +21,7 @@ from bisect import bisect_left
 from collections import Counter, deque
 from collections.abc import Awaitable, Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 from typing import Any, Literal
@@ -33,7 +33,8 @@ from .engine import Line
 from .facts import PIECE_NAMES
 from .grading import EXCELLENT_MAX_LOSS, GOOD_MAX_LOSS, PIECE_VALUES, material_balance, numbered_san, win_percent
 from .insights import Motif, exchange_gain, motif
-from .storage import iso, read_json, write_json
+from .puzzles import due_after
+from .storage import iso, opened, write_json
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "tactics"
 
@@ -617,7 +618,7 @@ class TacticsStore:
     ):
         self.path, self.puzzles, self.start, self.clock = path, puzzles, start, clock
         self.rng = rng or random.Random()
-        self.data: dict[str, Any] = {
+        empty: dict[str, Any] = {
             "version": 1,
             "rating": None,  # {"value", "deviation", "at", "done"} once there is one
             "history": [],  # [[ISO time, rating], ...] after each rated puzzle, oldest first
@@ -628,8 +629,15 @@ class TacticsStore:
             "runs": [],  # {"at", "mode", "score", "seconds"}
             "current": {},  # what's being solved, so that a reload shows the same puzzle: "rated" or tags: puzzle
             "since_repeat": 0,
-            **read_json(path, {}),
         }
+
+        def whole(stored: dict[str, Any]) -> dict[str, Any]:
+            for key, value in empty.items():
+                if value is not None and not isinstance(stored.get(key, value), type(value)):
+                    raise ValueError(f"{key!r} isn't what it should be")
+            return {**empty, **stored}
+
+        self.data = opened(path, {}, whole)
         self._lately: deque[str] = deque(maxlen=5)  # what the last puzzles were about, for variety
 
     def _save(self) -> None:
@@ -686,7 +694,7 @@ class TacticsStore:
             self._lately.append(current.about)
             self.data["current"][key] = current.id
             self._save()
-        return Shown(current, current.id in self.data["seen"])
+        return Shown(current, self.answered(current.id))
 
     def _choose(self, tags: Sequence[str]) -> Puzzle | None:
         themes = [t for t in tags if t in THEMES]
@@ -736,10 +744,14 @@ class TacticsStore:
 
     # Recording
 
+    def answered(self, pid: str) -> bool:
+        """Whether the student has answered this puzzle before, so that another go isn't a first try."""
+        return pid in self.data["seen"]
+
     def record(self, pid: str, mode: Mode, solved: bool, hinted: bool = False) -> Recorded:
         """The first answer to a puzzle, which is the one that counts. `solved`: every move right at the first try."""
         puzzle, now = self.puzzles.by_id[pid], iso(self.clock())
-        first_time, clean = pid not in self.data["seen"], solved and not hinted
+        first_time, clean = not self.answered(pid), solved and not hinted
         score = 0.0 if not solved else 0.5 if hinted else 1.0
         change = None
         if first_time and mode in ("rated", "theme"):
@@ -756,13 +768,13 @@ class TacticsStore:
 
         again = self.data["again"].get(pid)
         if not clean:
-            self.data["again"][pid] = {"due": self._in_days(COMES_BACK[0]), "solved": 0}
+            self.data["again"][pid] = {"due": due_after(self.clock(), COMES_BACK[0]), "solved": 0}
         elif again is not None and again["due"] <= now:
             again["solved"] += 1
             if again["solved"] == len(COMES_BACK):
                 del self.data["again"][pid]
             else:
-                again["due"] = self._in_days(COMES_BACK[again["solved"]])
+                again["due"] = due_after(self.clock(), COMES_BACK[again["solved"]])
         if mode in ("rated", "theme"):
             self.data["since_repeat"] = self.data["since_repeat"] + 1 if first_time else 0
 
@@ -773,10 +785,6 @@ class TacticsStore:
         self.data["current"] = {key: p for key, p in self.data["current"].items() if p != pid}
         self._save()
         return Recorded(self.rating, change, self.settled, None if clean else COMES_BACK[0])
-
-    def _in_days(self, days: int) -> str:
-        # A little early, so that practising at the same hour every day finds them due.
-        return iso(self.clock() + timedelta(days=days, hours=-6))
 
     def _record_theme(self, tag: str, puzzle: Puzzle, score: float, now: str) -> None:
         after = after_puzzle(self._theme_strength(tag), puzzle.rating, score)

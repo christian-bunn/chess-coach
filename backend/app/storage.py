@@ -41,7 +41,7 @@ def read_json(path: Path, default: Any) -> Any:
         return default
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except (ValueError, OSError) as problem:  # not JSON, or not text
+    except ValueError as problem:  # not JSON, or not text. (A file that can't be opened just now is left where it is.)
         set_aside(path, problem)
         return default
 

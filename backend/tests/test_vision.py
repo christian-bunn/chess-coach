@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 import chess
 import pytest
 
-from app.storage import read_json
+from app.storage import read_json, write_json
 from app.vision import (
     DRILLS, LEVELS, Question, VisionStore, capturable, check, knight_distance, pool, question, questions,
     suggested_drill, undefended,
@@ -169,3 +169,22 @@ def test_the_suggested_drill(tmp_path):
         clock.now += timedelta(days=1)
     suggestion = suggested_drill(store)
     assert suggestion["id"] == DRILL_IDS[0] and set(suggestion) == {"id", "title", "why", "minutes", "level"}
+
+
+@pytest.mark.parametrize("damaged", ["", "[]", '{"drills": {"knight": 3}}'])
+def test_a_damaged_file_is_set_aside(tmp_path, damaged):
+    path = tmp_path / "vision.json"
+    path.write_text(damaged)
+    assert VisionStore(path).progress("knight").runs == 0
+    assert [p.read_text() for p in tmp_path.glob("vision.json.damaged-*")] == [damaged]
+
+
+def test_what_a_newer_version_wrote_is_left_alone(tmp_path):
+    path = tmp_path / "vision.json"
+    newer = {"level": 3, "medals": 2}
+    write_json(path, {"version": 2, "drills": {"telepathy": newer, "knight": {"level": 2, "medals": 1}}})
+    store = VisionStore(path)
+    assert store.progress("knight").level == 2
+    assert [d["id"] for d in store.summary()] == DRILL_IDS
+    store.record("knight", 2, right=1, wrong=0)
+    assert read_json(path, None)["drills"]["telepathy"] == newer

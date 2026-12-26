@@ -1,0 +1,172 @@
+"""The bots' endpoints: choosing one, its moves, and what happens when a game ends."""
+
+import chess
+import pytest
+from fastapi.testclient import TestClient
+
+from app.activity import ActivityLog
+from app.bots import BOTS, PlayRating
+from app.config import find_stockfish
+from app.main import app
+from app.routes import bots as routes
+from app.today import Signals
+
+try:
+    find_stockfish()
+except RuntimeError:
+    pytest.skip("Stockfish is not installed", allow_module_level=True)
+
+PONZIANI = ["e2e4", "e7e5", "g1f3", "b8c6", "c2c3"]
+SCHOLARS_MATE = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"]
+SIX_MOVES = "e4 e5 Nf3 Nc6 c3 Nf6 d4 Nxe4 d5 Ne7 Nxe5 Ng6"
+
+
+class Library:
+    def __init__(self):
+        self.games = []
+
+    def add_played(self, snapshot, *, opponent, opponent_rating, mode, seconds=None):
+        self.games.append((snapshot, opponent, opponent_rating, mode, seconds))
+        return f"library-{len(self.games)}"
+
+
+class Analyser:
+    def __init__(self):
+        self.woken = 0
+
+    def wake(self):
+        self.woken += 1
+
+
+@pytest.fixture(scope="module")
+def running():
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture
+def client(running, tmp_path):
+    state = running.app.state
+    before = state.play_rating, state.activity, state.library, state.analyser
+    state.play_rating = PlayRating(tmp_path / "play.json")
+    state.activity = ActivityLog(tmp_path / "activity.jsonl")
+    state.library, state.analyser = Library(), Analyser()
+    yield running
+    state.play_rating, state.activity, state.library, state.analyser = before
+
+
+def grade(color, classification, win_loss):
+    return {"color": color, "classification": classification, "win_loss": win_loss}
+
+
+def finished(moves, **changes):
+    sides = ("white", "black")
+    plies = [{"uci": uci, "san": "?", "grade": grade(sides[i % 2], "best", 0.0)} for i, uci in enumerate(moves)]
+    return {
+        "id": "game-0001", "bot": "wren", "side": "white", "mode": "graded", "result": "win", "seconds": 61.5,
+        "snapshot": {"plies": plies, "evals": [None] * (len(plies) + 1), "userColor": "white", "result": "You win!"},
+    } | changes
+
+
+def ucis(sans):
+    board = chess.Board()
+    return [board.push_san(san).uci() for san in sans.split()]
+
+
+def test_choosing_an_opponent(client):
+    found = client.get("/api/bots").json()
+    assert [bot["id"] for bot in found["bots"]] == [bot.id for bot in BOTS]
+    assert found["bots"][0]["record"] == {"wins": 0, "losses": 0, "draws": 0}
+    assert found["suggested"]["id"] in {bot.id for bot in BOTS} and found["suggested"]["reason"]
+    assert found["rating"]["games"] == 0
+    assert any(o["name"].startswith("Ponziani") for o in found["openings"])
+    levels = client.get("/api/levels").json()
+    assert all(level["elo"] and level["description"] and level["greeting"] for level in levels)
+
+
+def test_a_bot_plays_the_opening_being_practised(client):
+    line = PONZIANI[:3] + ["b8c6"]
+    move = client.post("/api/bot-move", json={"moves": line[:3], "level": "bramble", "opening": line}).json()
+    assert move["uci"] == "b8c6"
+    assert client.post("/api/bot-move", json={"moves": [], "level": "nobody"}).status_code == 400
+
+
+def test_a_bot_plays_on_until_a_position_has_really_come_up_three_times(client):
+    shuffle = ["g1f3", "g8f6", "f3g1", "f6g8"] * 2
+    assert client.post("/api/bot-move", json={"moves": shuffle[:-1], "level": "pebble"}).status_code == 200
+    assert client.post("/api/bot-move", json={"moves": shuffle, "level": "pebble"}).status_code == 409
+
+
+def test_a_finished_game_is_recorded_once(client):
+    state = client.app.state
+    moves = ucis(SIX_MOVES)
+    body = finished(moves)
+    body["snapshot"]["plies"][2]["grade"] = grade("white", "blunder", 30.0)
+    body["snapshot"]["plies"][3]["grade"] = grade("black", "blunder", 30.0)
+    first = client.post("/api/bots/games", json=body).json()
+    assert first["recorded"] and first["rated"] and first["after"] > first["before"] == 800
+    assert state.analyser.woken == 1
+    assert first["game"] == "library-1" and 50 < first["accuracy"] < 100
+
+    [record] = state.activity.records()
+    assert (record["kind"], record["ok"], record["seconds"]) == ("game", True, 61.5)
+    assert record["detail"] == {
+        "result": "win", "side": "white", "opponent": "Wren", "opponent_rating": 850, "accuracy": first["accuracy"],
+        "mode": "graded", "opening": record["detail"]["opening"], "eco": "C44", "moves": 6, "blunders": 1,
+    }  # and no "started_from": it's from the beginning
+    assert record["detail"]["opening"].startswith("Ponziani")
+
+    again = client.post("/api/bots/games", json=body).json()
+    assert (again["before"], again["after"]) == (first["before"], first["after"])
+    assert len(state.activity.records()) == len(state.library.games) == len(state.play_rating.games) == 1
+    assert client.get("/api/bots").json()["bots"][3]["record"]["wins"] == 1
+
+
+def test_coached_games_are_kept_but_dont_move_the_rating(client):
+    found = client.post("/api/bots/games", json=finished(ucis(SIX_MOVES), mode="coached", result="draw")).json()
+    assert found["recorded"] and not found["rated"] and found["after"] == found["before"]
+    assert client.app.state.activity.records()[0]["ok"] is None
+    assert routes.rating_history(client.app.state) == []
+
+
+def test_only_the_students_own_moves_count_after_a_set_position(client):
+    moves = ucis(SIX_MOVES) + ["d1d4", "d8e7"]
+    body = finished(moves, set_plies=4, started_from="Scotch Game")
+    body["snapshot"]["plies"][0]["grade"] = grade("white", "blunder", 60.0)
+    found = client.post("/api/bots/games", json=body).json()
+    assert found["recorded"] and not found["rated"] and found["accuracy"] == 100
+    detail = client.app.state.activity.records()[0]["detail"]
+    assert detail["blunders"] == 0 and detail["started_from"] == "Scotch Game"
+    assert len(client.app.state.library.games) == 1
+
+
+def test_a_couple_of_moves_isnt_a_game_unless_its_checkmate(client):
+    assert not client.post("/api/bots/games", json=finished(PONZIANI, result="loss")).json()["recorded"]
+    assert client.app.state.activity.records() == [] and client.app.state.play_rating.games == []
+    assert client.post("/api/bots/games", json=finished(SCHOLARS_MATE)).json()["recorded"]
+
+
+def test_a_library_that_fails_doesnt_lose_the_result(client):
+    client.app.state.library.add_played = None
+    found = client.post("/api/bots/games", json=finished(ucis(SIX_MOVES))).json()
+    assert found["recorded"] and found["game"] is None
+
+
+def test_bad_games_are_refused(client):
+    assert client.post("/api/bots/games", json=finished(["e2e5"])).status_code == 400
+    assert client.post("/api/bots/games", json=finished(PONZIANI, bot="nobody")).status_code == 400
+
+
+def test_what_home_and_progress_read(client):
+    state = client.app.state
+    opponent = Signals(**routes.signals(state)).opponent
+    assert opponent.name and opponent.rating and opponent.why
+    assert opponent.mode == "graded"  # so that the first games set a rating
+    client.post("/api/bots/games", json=finished(ucis(SIX_MOVES)))
+    [point] = routes.rating_history(state)
+    assert point["rating"] == state.play_rating.rating and point["at"]
+
+
+def test_starting_level(client):
+    assert client.post("/api/bots/start", json={"rating": 1100}).json()["changed"]
+    assert client.get("/api/bots").json()["suggested"]["id"] == "ember"

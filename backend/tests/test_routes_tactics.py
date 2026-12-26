@@ -99,6 +99,15 @@ def test_checking_a_move_with_the_engine(client):
     assert client.post("/api/tactics/puzzles/nope/check", json={"answer": 0, "uci": "e2e4"}).status_code == 404
 
 
+def test_trying_a_missed_puzzle_again_is_marked_in_the_log(client):
+    puzzle = client.get("/api/tactics/next").json()
+    answer(client, puzzle, solved=False)
+    answer(client, puzzle, mode="theme")
+    first, second = client.app.state.activity.records()
+    assert not first["ok"] and "again" not in first["detail"]
+    assert second["ok"] and second["detail"]["again"] is True
+
+
 def test_a_run(client):
     run = client.post("/api/tactics/runs/survival/start").json()
     assert run["best"] is None and run["puzzles"][0]["rating"] < run["puzzles"][-1]["rating"]

@@ -223,3 +223,17 @@ def test_random_answers_never_break_it():
                 for move in rng.sample(list(board.legal_moves), min(5, board.legal_moves.count())):
                     result = check(x, i, [move.uci()])
                     assert result.message and result.correct == (move.uci() in step.turns[0].accept)
+
+
+@pytest.mark.parametrize("damaged", ["", "[]", '{"lessons": {"forks": 3}}'])
+def test_a_damaged_file_is_set_aside(tmp_path, damaged):
+    path = tmp_path / "lessons.json"
+    path.write_text(damaged)
+    assert next_lesson(LessonStore(path))["id"] == IDS[0]
+    assert [p.read_text() for p in tmp_path.glob("lessons.json.damaged-*")] == [damaged]
+
+
+def test_a_field_from_a_newer_version_is_ignored(tmp_path):
+    path = tmp_path / "lessons.json"
+    path.write_text('{"version": 2, "lessons": {"forks": {"step": 2, "stars": 3}}}')
+    assert LessonStore(path).progress("forks").step == 2

@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from .puzzles import MASTERED_STREAK
-from .storage import read_json, write_json
+from .storage import opened, write_json
 
 Records = Iterable[Mapping[str, Any]]
 RatingHistory = Iterable[tuple[str, float]]  # (ISO time, the rating from then on), oldest first
@@ -168,11 +168,14 @@ class KindTotal:
 
 def _score(record: Mapping[str, Any]) -> float | None:
     """1 for a success, 0 for a miss, and half for a drawn game, as in a tournament. None if it doesn't count either
-    way: runs and vision drills have a score instead, a lesson can only be finished, and a line's first run-through
-    has the moves shown."""
+    way: runs and vision drills have a score instead, a lesson can only be finished, a line's first run-through has the
+    moves shown, and a tactic they've answered before isn't a first try."""
     if record["kind"] == "game":
         return 0.5 if record["ok"] is None else float(record["ok"])
-    if record["ok"] is None or record["kind"] in ("run", "lesson", "vision") or record["detail"].get("mode") == "learn":
+    detail = record["detail"]
+    if record["ok"] is None or record["kind"] in ("run", "lesson", "vision") or detail.get("mode") == "learn":
+        return None
+    if record["kind"] == "tactic" and detail.get("again"):
         return None
     return float(record["ok"])
 
@@ -340,13 +343,19 @@ def _distinct(days: list[tuple[date, Mapping[str, Any]]], kind: str, key: str, w
 
 def _fixed(days: list[tuple[date, Mapping[str, Any]]]) -> list[Point]:
     """How many mistakes are fixed for good after each review: solved at the first try enough times in a row that
-    they won't be back for a month (the same rule as the puzzles')."""
+    they won't be back for a month (the same rule as the puzzles'). A puzzle solved again on a day it's already been
+    tried is practice, so it adds nothing; a miss always starts it over."""
     in_a_row: Counter[str] = Counter()
+    tried: dict[str, date] = {}  # the last day each was tried
     out = []
     for day, r in days:
         if r["kind"] == "mistake":
             puzzle = r["detail"].get("puzzle")
-            in_a_row[puzzle] = in_a_row[puzzle] + 1 if r["ok"] else 0
+            if not r["ok"]:
+                in_a_row[puzzle] = 0
+            elif tried.get(puzzle) != day:
+                in_a_row[puzzle] += 1
+            tried[puzzle] = day
             out.append(Point(day, sum(n >= MASTERED_STREAK for n in in_a_row.values())))
     return out
 
@@ -471,9 +480,9 @@ class MilestoneBook:
 
     def __init__(self, path: Path):
         self.path = path
-        self.reached: dict[str, date] = {
-            mid: date.fromisoformat(day) for mid, day in read_json(path, {}).get("reached", {}).items()
-        }
+        self.reached: dict[str, date] = opened(path, {}, lambda data: {
+            mid: date.fromisoformat(day) for mid, day in data.get("reached", {}).items()
+        })
 
     def record(self, found: list[Milestone]) -> list[str]:
         """Write down any that have just been reached, and return their ids (to celebrate)."""

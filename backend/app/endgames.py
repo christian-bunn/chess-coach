@@ -20,7 +20,7 @@ import json
 import random
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 from typing import Literal
@@ -30,8 +30,8 @@ import chess.engine
 
 from .engine import Analysis
 from .grading import MATERIAL_HORIZON, PIECE_VALUES, material_change, numbered_san, san_line
-from .puzzles import INTERVALS, MASTERED_STREAK
-from .storage import iso, read_json, write_json
+from .puzzles import INTERVALS, MASTERED_STREAK, due_after
+from .storage import fill, iso, opened, write_json
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "endgames"
 
@@ -540,10 +540,9 @@ class EndgameStore:
     def __init__(self, path: Path, clock=lambda: datetime.now(UTC)):
         self.path = path
         self.clock = clock
-        data = read_json(path, {})
-        self._results: dict[str, dict[str, Result]] = {
-            kind: {i: Result(**r) for i, r in data.get(kind, {}).items()} for kind in ("endgame", "mate")
-        }
+        self._results: dict[str, dict[str, Result]] = opened(path, {}, lambda data: {
+            kind: {i: fill(Result, r) for i, r in data.get(kind, {}).items()} for kind in ("endgame", "mate")
+        })
 
     def get(self, kind: str, item_id: str) -> Result:
         return self._results[kind].get(item_id) or Result()
@@ -562,10 +561,10 @@ class EndgameStore:
             r.recent = [*r.recent, start][-RECENT:]
         if not clean:
             r.streak = 0
-            r.due = iso(now + timedelta(days=INTERVALS[0]))
+            r.due = due_after(now, INTERVALS[0])
         elif was_due:
             r.streak += 1
-            r.due = iso(now + timedelta(days=INTERVALS[min(r.streak, len(INTERVALS) - 1)]))
+            r.due = due_after(now, INTERVALS[min(r.streak, len(INTERVALS) - 1)])
         write_json(self.path, {
             "version": 1, **{k: {i: asdict(x) for i, x in rs.items()} for k, rs in self._results.items()}
         })

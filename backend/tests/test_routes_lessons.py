@@ -1,5 +1,7 @@
 """Fundamentals and board vision over HTTP (see test_lessons.py and test_vision.py for the logic)."""
 
+from inspect import iscoroutinefunction
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -7,7 +9,7 @@ from app.activity import ActivityLog
 from app.config import find_stockfish
 from app.lessons import LessonStore, lessons
 from app.main import app
-from app.routes.lessons import signals
+from app.routes.lessons import router, signals
 from app.today import Signals
 from app.vision import DRILLS, VisionStore
 
@@ -86,6 +88,12 @@ def test_a_vision_run(client):
     [record] = client.app.state.activity.records()
     assert (record["kind"], record["seconds"], record["detail"]) == ("vision", 118, {"drill": "loose", "score": 8})
     assert client.get("/api/lessons/vision").json()["drills"][0]["level"] == 2
+
+
+def test_saves_happen_one_at_a_time():
+    """Everything that writes runs on the event loop. A plain `def` would run in a thread, beside another one."""
+    saves = [r for r in router.routes if "POST" in r.methods]
+    assert len(saves) == 3 and all(iscoroutinefunction(r.endpoint) for r in saves)
 
 
 def test_what_the_daily_plan_hears(client):

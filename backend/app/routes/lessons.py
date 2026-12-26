@@ -1,7 +1,10 @@
 """Fundamentals lessons and board-vision drills (/api/lessons/...).
 
 The server keeps no place in a lesson beyond the step to pick it up from: checking an answer sends the whole answer.
-A vision run's questions come all at once with their answers, because a timed drill can't wait for the network."""
+A vision run's questions come all at once with their answers, because a timed drill can't wait for the network.
+
+Whatever saves is `async`, so it runs on the event loop and two saves can't happen at once (a plain `def` runs in a
+thread)."""
 
 from __future__ import annotations
 
@@ -96,7 +99,7 @@ def vision_questions(drill: str, level: int = Query(ge=1, le=vision.LEVELS), n: 
 
 
 @router.post("/vision/{drill}/runs")
-def vision_run(drill: str, body: RunIn, request: Request) -> vision.RunResult:
+async def vision_run(drill: str, body: RunIn, request: Request) -> vision.RunResult:
     """Record a finished run. Says how it compares with the best, and the level for next time."""
     result = _vision(request).record(_drill(drill).id, body.level, body.right, body.wrong)
     activity(request).add("vision", seconds=body.seconds, drill=drill, score=result.score)
@@ -146,7 +149,7 @@ async def step_solution(lid: str, step: int, turn: int = Query(0, ge=0)) -> list
 
 
 @router.post("/{lid}/place")
-def save_place(lid: str, body: PlaceIn, request: Request) -> LessonProgress:
+async def save_place(lid: str, body: PlaceIn, request: Request) -> LessonProgress:
     """Remember the step the student has got to."""
     _lesson(lid)
     try:
@@ -156,7 +159,7 @@ def save_place(lid: str, body: PlaceIn, request: Request) -> LessonProgress:
 
 
 @router.post("/{lid}/finish")
-def finish_lesson(lid: str, body: FinishIn, request: Request) -> LessonProgress:
+async def finish_lesson(lid: str, body: FinishIn, request: Request) -> LessonProgress:
     _lesson(lid)
     activity(request).add("lesson", ok=True, seconds=body.seconds, lesson=lid)
     return _lessons(request).finish(lid, body.first_try)

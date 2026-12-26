@@ -26,14 +26,14 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 
 import chess
 import chess.pgn
 
-from .puzzles import INTERVALS, MASTERED_STREAK
+from .puzzles import INTERVALS, MASTERED_STREAK, due_after
 from .storage import fill, iso, opened, read_json, write_json
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "courses"
@@ -307,7 +307,7 @@ class CourseProgress:
             line.streak = 0
             line.lapses += 1
             days = INTERVALS[0]
-        line.due = iso(self.clock() + timedelta(days=days))
+        line.due = due_after(self.clock(), days)  # a little early, so the same hour tomorrow finds it due
         self._save()
         return line, True
 

@@ -29,7 +29,7 @@ import chess
 
 from .facts import PIECE_NAMES
 from .grading import PIECE_VALUES
-from .storage import iso, read_json, write_json
+from .storage import fill, iso, opened, read_json, write_json
 from .vision import capturable, checking_moves, guarded_by, names, undefended
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "lessons"
@@ -465,7 +465,9 @@ class LessonStore:
     def __init__(self, path: Path, clock: Callable[[], datetime] = lambda: datetime.now(UTC)):
         self.path = path
         self.clock = clock
-        self.lessons = {i: LessonProgress(**p) for i, p in read_json(path, {}).get("lessons", {}).items()}
+        self.lessons: dict[str, LessonProgress] = opened(
+            path, {}, lambda data: {i: fill(LessonProgress, p) for i, p in data.get("lessons", {}).items()}
+        )
 
     def _save(self) -> None:
         write_json(self.path, {"version": 1, "lessons": {i: asdict(p) for i, p in self.lessons.items()}})

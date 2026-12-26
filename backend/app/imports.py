@@ -369,17 +369,21 @@ def import_pgn(
 
     `me` are names the student plays under, to tell which side was theirs; `color` says it outright instead. With
     neither, a name that's in every one of several games is taken to be the student's. Games where it still isn't
-    clear come back in `unclear`, for the page to ask. `known` are ids already imported (they're skipped).
+    clear come back in `unclear`, for the page to ask. `known` are ids already imported (they're skipped, and don't
+    count towards `limit`, so sending a long file again brings in the next ones).
     """
     if not text.strip():
         raise ImportProblem("There's nothing here yet. Paste a game's PGN: the moves, like 1. e4 e5 2. Nf3.")
     if len(text) > MAX_PGN_CHARS:
         raise ImportProblem("That's too much to read at once. Try a file with fewer games in it.")
     result, seen, usable, players = ImportResult(), set(), [], []
-    for i, raw in enumerate(_read_pgn(text)):
-        if i >= min(limit, MAX_GAMES):
-            result.note = f"Only the first {min(limit, MAX_GAMES)} games were read."
-            break
+    new, limit = set(), min(limit, MAX_GAMES)
+    for raw in _read_pgn(text):
+        if not raw.problem and (gid := _fingerprint(raw)) not in known:
+            if len(new) == limit and gid not in new:
+                result.note = f"We bring in {_count(limit, 'new game')} at a time. Send this again for the rest."
+                break
+            new.add(gid)
         players.append({raw.headers.get(tag, "").lower() for tag in ("White", "Black")} - {"", "?"})
         if raw.problem:
             result.skipped[raw.problem] += 1

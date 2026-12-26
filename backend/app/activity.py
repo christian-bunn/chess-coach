@@ -13,7 +13,9 @@ Kinds, and what goes in `detail`:
              played on from; absent for a game from the beginning. Those don't count towards the playing rating or
              the milestones for beating a bot)
     tactic   one tactics puzzle. ok: solved at the first try.
-             puzzle, puzzle_rating, themes [..], mode "rated"|"theme"|"survival"|"sprint", rating (after; rated only)
+             puzzle, puzzle_rating, themes [..], mode "rated"|"theme"|"survival"|"sprint", rating (after; rated only),
+             again (True when they'd answered this puzzle before, absent otherwise. It's work done, but it isn't a
+             first try, so it doesn't count towards the success rate)
     run      a finished Survival or Sprint. mode, score
     mistake  a review of a puzzle from the student's own games. ok: solved at the first try. puzzle, grade
     line     a run through a course line. ok: no mistakes. course, line, mode "learn"|"review", mistakes
@@ -60,7 +62,8 @@ class ActivityLog:
         self.clock = clock
         self._records: list[dict[str, Any]] = []
         if path.is_file():
-            for line in path.read_text(encoding="utf-8").splitlines():
+            # A line cut short in the middle of a letter isn't text any more. Only that line should be lost.
+            for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
                 if (record := _read(line)) is not None:
                     self._records.append(record)
 

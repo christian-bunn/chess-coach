@@ -323,15 +323,15 @@ class Clock:
 def test_clean_runs_spread_out_and_a_failure_comes_back_the_next_day(tmp_path):
     clock = Clock()
     store = EndgameStore(tmp_path / "endgames.json", clock)
-    gaps = []
+    gaps, early = [], timedelta(hours=6)  # they come back this much before the full day is up
     for _ in range(MASTERED_STREAK):
         r = store.record("endgame", "rook", passed=True, clean=True, start="1:h")
-        gaps.append((datetime.fromisoformat(r.due) - clock.now).days)
+        gaps.append(datetime.fromisoformat(r.due) - clock.now + early)
         clock.now = datetime.fromisoformat(r.due)
-    assert gaps == [3, 7, 14, 30] and store.summary()["endgame"]["mastered"] == 1
+    assert gaps == [timedelta(days=n) for n in (3, 7, 14, 30)] and store.summary()["endgame"]["mastered"] == 1
     r = store.record("endgame", "rook", passed=True, clean=False)
     assert (r.streak, r.attempts, r.wins, r.clean) == (0, 5, 5, 4)
-    assert datetime.fromisoformat(r.due) - clock.now == timedelta(days=1)
+    assert datetime.fromisoformat(r.due) - clock.now == timedelta(days=1) - early
 
 
 def test_extra_practice_doesnt_move_the_schedule_on(tmp_path):
@@ -351,6 +351,20 @@ def test_results_are_kept_on_disk(tmp_path):
     again = EndgameStore(path, clock)
     assert again.get("endgame", "queen").recent == ["2:v"] and again.get("mate", "ladder").wins == 1
     assert again.get("mate", "hook") == Result() and set(again.results("mate")) == {"ladder"}
+
+
+@pytest.mark.parametrize("damaged", ["", "[]", '{"mate": {"hook": 3}}'])
+def test_a_damaged_file_is_set_aside(tmp_path, damaged):
+    path = tmp_path / "endgames.json"
+    path.write_text(damaged)
+    assert EndgameStore(path).results("mate") == {}
+    assert [p.read_text() for p in tmp_path.glob("endgames.json.damaged-*")] == [damaged]
+
+
+def test_a_field_from_a_newer_version_is_ignored(tmp_path):
+    path = tmp_path / "endgames.json"
+    path.write_text('{"version": 2, "endgame": {"queen": {"attempts": 2, "stars": 3}}}')
+    assert EndgameStore(path).get("endgame", "queen").attempts == 2
 
 
 def test_what_to_do_next(tmp_path):

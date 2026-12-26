@@ -2,18 +2,19 @@
 
 Every mistake, missed win and blunder in a game (and every missed mate) is saved with the position just
 before it. A puzzle comes back the next day; each time it's solved at the first try the gap grows (3 days,
-a week, two weeks, a month, ...), and a miss sends it back to the next day. Puzzles are kept as JSON in the
-progress folder (git-ignored), so they last across games and browsers.
+a week, two weeks, a month, ...), and a miss sends it back to the next day. Solving one before it's due doesn't
+change its schedule. Puzzles are kept as JSON in the progress folder (git-ignored), so they last across games and
+browsers.
 """
 
 from __future__ import annotations
 
 import hashlib
-import json
-import os
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+from .storage import fill, iso, opened, write_json
 
 # Days until a puzzle comes back, by how many times in a row it has been solved at the first try.
 INTERVALS = (1, 3, 7, 14, 30, 60, 120)
@@ -21,8 +22,10 @@ INTERVALS = (1, 3, 7, 14, 30, 60, 120)
 MASTERED_STREAK = 4
 
 
-def _iso(t: datetime) -> str:
-    return t.astimezone(UTC).isoformat(timespec="seconds")
+def due_after(now: datetime, days: int) -> str:
+    """When something put off for `days` is due again (ISO, UTC): six hours early, so that someone who practises a
+    little earlier each day still finds it due."""
+    return iso(now + timedelta(days=days, hours=-6))
 
 
 @dataclass
@@ -53,19 +56,15 @@ class PuzzleStore:
     def __init__(self, path: Path, clock=lambda: datetime.now(UTC)):
         self.path = path
         self.clock = clock
-        self._puzzles: dict[str, Puzzle] = {}
-        if path.is_file():
-            data = json.loads(path.read_text(encoding="utf-8"))
-            self._puzzles = {p["id"]: Puzzle(**p) for p in data.get("puzzles", [])}
+        self._puzzles: dict[str, Puzzle] = opened(
+            path, {}, lambda data: {p["id"]: fill(Puzzle, p) for p in data.get("puzzles", [])}
+        )
 
     def _save(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"version": 1, "puzzles": [asdict(p) for p in self._puzzles.values()]}, indent=1))
-        os.replace(tmp, self.path)  # all or nothing, so a crash can't leave half a file
+        write_json(self.path, {"version": 1, "puzzles": [asdict(p) for p in self._puzzles.values()]})
 
     def _due_in(self, streak: int) -> str:
-        return _iso(self.clock() + timedelta(days=INTERVALS[min(streak, len(INTERVALS) - 1)]))
+        return due_after(self.clock(), INTERVALS[min(streak, len(INTERVALS) - 1)])
 
     def add(self, key: str, **fields) -> Puzzle:
         """Save a mistake as a puzzle, due the next day. The same position again (the same mistake in another
@@ -79,7 +78,7 @@ class PuzzleStore:
             existing.grade, existing.comment = fields["grade"], fields["comment"]
             self._save()
             return existing
-        now = _iso(self.clock())
+        now = iso(self.clock())
         puzzle = Puzzle(id=pid, created=now, due=self._due_in(0), **fields)
         self._puzzles[pid] = puzzle
         self._save()
@@ -94,7 +93,7 @@ class PuzzleStore:
 
     def next(self, early: bool = False) -> Puzzle | None:
         """The puzzle due longest ago. With `early`, the one due soonest when none is due yet."""
-        now = _iso(self.clock())
+        now = iso(self.clock())
         ordered = sorted(self._puzzles.values(), key=lambda p: p.due)
         due = [p for p in ordered if p.due <= now]
         if due:
@@ -103,17 +102,19 @@ class PuzzleStore:
 
     def record(self, pid: str, solved: bool) -> Puzzle | None:
         """The result of a review: solved at the first try moves it further out, anything else brings it back
-        tomorrow."""
+        tomorrow. Solving one that isn't due yet is only practice, and leaves its schedule alone: remembering it a
+        minute later says nothing about next month."""
         puzzle = self._puzzles.get(pid)
         if puzzle is None:
             return None
         puzzle.reviews += 1
-        if solved:
-            puzzle.streak += 1
-        else:
+        if not solved:
             puzzle.streak = 0
             puzzle.lapses += 1
-        puzzle.due = self._due_in(puzzle.streak)
+            puzzle.due = self._due_in(0)
+        elif puzzle.due <= iso(self.clock()):
+            puzzle.streak += 1
+            puzzle.due = self._due_in(puzzle.streak)
         self._save()
         return puzzle
 
@@ -124,7 +125,7 @@ class PuzzleStore:
         return True
 
     def summary(self) -> dict:
-        now = _iso(self.clock())
+        now = iso(self.clock())
         waiting = [p.due for p in self._puzzles.values() if p.due > now]
         return {
             "total": len(self._puzzles),

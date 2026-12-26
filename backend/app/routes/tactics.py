@@ -179,11 +179,12 @@ class ResultIn(BaseModel):
 async def result(pid: str, body: ResultIn, request: Request) -> dict:
     """Record the first answer to a puzzle, the only one that counts, and send the next puzzle."""
     puzzle, store, tags = _puzzle(request, pid), _store(request), _tags(body.theme)
+    again = {"again": True} if store.answered(pid) else {}  # asked before this answer is recorded
     recorded = store.record(pid, body.mode, body.solved, body.hinted)
     rating = {"rating": recorded.rating} if body.mode == "rated" else {}
     activity(request).add(
         "tactic", ok=body.solved and not body.hinted, seconds=body.seconds,
-        puzzle=pid, puzzle_rating=puzzle.rating, themes=list(puzzle.themes), mode=body.mode, **rating,
+        puzzle=pid, puzzle_rating=puzzle.rating, themes=list(puzzle.themes), mode=body.mode, **rating, **again,
     )
     return {**asdict(recorded), "next": _next(store, tags) if body.more else None}
 

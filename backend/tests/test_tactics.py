@@ -367,6 +367,15 @@ def test_best_scores(store):
     assert (found.best_survival, found.best_sprint) == (15, 3)
 
 
+@pytest.mark.parametrize("damaged", ["", "[]", '{"seen": null}', '{"runs": {}}'])
+def test_a_damaged_file_is_set_aside(tmp_path, puzzles, damaged):
+    path = tmp_path / "tactics.json"
+    path.write_text(damaged)
+    store = TacticsStore(path, puzzles, clock=Clock())
+    assert store.next() is not None and store.best("sprint") is None and not store.rated
+    assert [p.read_text() for p in tmp_path.glob("tactics.json.damaged-*")] == [damaged]
+
+
 def test_the_record_survives_a_restart(store, puzzles):
     solve(store, 5)
     store.finish_run("sprint", 7)

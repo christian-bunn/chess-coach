@@ -145,6 +145,41 @@ class TestLibrary:
         (tmp_path / f"{library.list()[0]['id']}.json").write_text("nonsense")
         assert [g["opponent"] for g in GameLibrary(tmp_path).list()] == ["Rival 1"]
 
+    def test_a_bad_entry_in_the_index_is_rebuilt_and_the_settings_are_kept(self, tmp_path):
+        library = GameLibrary(tmp_path)
+        library.add(imported(pgn(HANGS_QUEEN, 1), pgn(SCHOLARS, 2, "1-0")))
+        run_all(library)
+        library.set(paused=True)
+        listed, path = library.list(), tmp_path / "index.json"
+        index = json.loads(path.read_text())
+        del index["games"][0]["id"], index["games"][1]["status"]
+        path.write_text(json.dumps({**index, "games": [*index["games"], 7]}))
+        again = GameLibrary(tmp_path)
+        assert again.list() == listed and again.settings["paused"] is True
+
+    @pytest.mark.parametrize("damaged", ["", "[]", '{"games": 5, "reports": 5, "settings": 5}', '{"games": {}, "reports": {}}'])
+    def test_an_index_or_reports_that_make_no_sense_are_rebuilt(self, tmp_path, damaged):
+        library = GameLibrary(tmp_path)
+        library.add(imported(pgn(HANGS_QUEEN)))
+        run_all(library)
+        (tmp_path / "index.json").write_text(damaged)
+        (tmp_path / "reports.json").write_text(damaged)
+        again = GameLibrary(tmp_path)
+        assert again.list() == library.list() and again.reports() == library.reports()
+
+    @pytest.mark.parametrize("damaged", ["{half a fi", "[]", "{}", None])
+    def test_a_damaged_game_isnt_there(self, tmp_path, damaged):
+        library = GameLibrary(tmp_path)
+        games = imported(pgn(HANGS_QUEEN))
+        library.add(games)
+        gid = games[0].id
+        path = tmp_path / f"{gid}.json"
+        path.unlink() if damaged is None else path.write_text(damaged)
+        assert library.get(gid) is None
+        library.mark_puzzled(gid, [3])
+        assert library.set_status([gid], "stopped") == 0 and library.list() == []
+        assert library.add(games) == 1 and library.get(gid)["moves"]  # so it can be brought in again
+
     def test_ids_from_outside_cant_be_paths(self, tmp_path):
         library = GameLibrary(tmp_path / "games")
         (tmp_path / "secret.json").write_text("{}")
@@ -222,6 +257,30 @@ class TestPlayedGames:
         assert game["played_at"] == saved["saved"] and game["status"] == "done"
         assert not old.exists() and json.loads((tmp_path / "games-before-library.json").read_text())["games"][0] == saved
         assert library.adopt(old) == 0
+
+    def test_a_damaged_old_file_is_set_aside(self, tmp_path):
+        old, library = tmp_path / "games.json", GameLibrary(tmp_path / "games")
+        for damaged in ("{half a fi", "[]", '{"games": 5}'):
+            old.write_text(damaged)
+            assert library.adopt(old) == 0 and not old.exists()
+            assert damaged in [p.read_text() for p in tmp_path.glob("games.json.damaged-*")]
+
+    def test_bad_games_in_the_old_file_are_passed_over(self, tmp_path):
+        old, snapshot = tmp_path / "games.json", self.reviewed(tmp_path)
+        good = {"id": "0123456789ab", "saved": "2026-10-24T09:00:00+00:00", "snapshot": snapshot}
+        bad = [7, {}, {**good, "id": "../../secret"}, {**good, "id": ["a"]}, {**good, "id": "1" * 12, "saved": "one day"},
+               {**good, "id": "2" * 12, "snapshot": {**snapshot, "plies": ["e2e4"]}}, {**good, "id": "3" * 12, "opponent": 9}]
+        old.write_text(json.dumps({"games": [*bad, good]}))
+        library = GameLibrary(tmp_path / "games")
+        assert library.adopt(old) == 1
+        assert [g["id"] for g in library.list()] == ["0123456789ab"] and len(library.reports()) == 1
+
+    def test_a_damaged_game_doesnt_stop_the_next_one_being_kept(self, tmp_path):
+        library, snapshot = GameLibrary(tmp_path / "games"), self.reviewed(tmp_path)
+        play = dict(opponent="Biscuit", opponent_rating=700, mode="graded")
+        first = library.add_played(snapshot, **play)
+        (tmp_path / "games" / f"{first}.json").write_text("")
+        assert library.add_played(snapshot, **play) != first
 
 
 class TestQueue:
@@ -339,6 +398,15 @@ class TestQueue:
         assert [g["status"] for g in library.list()] == ["failed", "done"]
         assert progress["stopped"] == 1
 
+    @pytest.mark.parametrize("damaged", ["{half a fi", None])
+    def test_a_damaged_game_doesnt_hold_up_the_rest(self, tmp_path, damaged):
+        library = GameLibrary(tmp_path)
+        library.add(self.games())
+        path = tmp_path / f"{library.list()[0]['id']}.json"  # the one it starts on
+        path.unlink() if damaged is None else path.write_text(damaged)
+        run_all(library)
+        assert [(g["opponent"], g["status"]) for g in library.list()] == [("Rival 2", "done"), ("Rival 1", "done")]
+
     def test_a_restart_half_way_through_a_game(self, tmp_path):
         library = GameLibrary(tmp_path)
         library.add(self.games(1))
@@ -390,6 +458,7 @@ class TestPuzzles:
         library.add(imported(pgn(HANGS_QUEEN, 1)))
         run_all(library, puzzles=lambda: store)
         pid = store.all()[0].id
+        self.NOW += timedelta(days=1)
         store.record(pid, solved=True)
         library.add(imported(pgn(HANGS_QUEEN, 2)))  # the same mistake, played before the puzzle was made
         run_all(library, puzzles=lambda: store)

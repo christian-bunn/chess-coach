@@ -247,6 +247,13 @@ def test_totals_by_kind():
     assert everything["line"].count == 2 and everything["line"].success == 0  # the shown run-through isn't a test
 
 
+def test_trying_a_tactic_again_is_work_done_but_not_a_first_try():
+    first, again = on(D, kind="tactic", ok=False), on(D, kind="tactic", ok=True, again=True)
+    [week_] = totals([first, again], D, UTC)["week"]
+    assert (week_.count, week_.minutes, week_.success) == (2, 2, 0)
+    assert totals([again], D, UTC)["week"][0].success is None
+
+
 # --- charts ----------------------------------------------------------------------------------------------------
 
 
@@ -378,6 +385,21 @@ def test_mistakes_fixed_for_good():
     assert ms["mistakes-10"].reached == back(2) and ms["mistakes-50"].reached == D
 
 
+def test_solving_a_mistake_over_and_over_in_a_day_fixes_nothing():
+    def solve(day, *results):
+        return [on(day, hour=9 + n, kind="mistake", ok=ok, puzzle="p") for n, ok in enumerate(results)]
+
+    def fixed(log):
+        return found(log)["mistakes-10"].value
+
+    assert fixed(solve(D, *[True] * 6)) == 0
+    three = [r for n in (4, 3, 2) for r in solve(back(n), True, True)]
+    assert fixed(three) == 0 and fixed([*three, *solve(back(1), True)]) == 1
+    # Solving it again right after a miss is practice too: it comes back the next day.
+    assert fixed([*three, *solve(back(1), False, True)]) == 0
+    assert fixed([*solve(back(4), False, True), *three[2:], *solve(back(1), True)]) == 0
+
+
 def test_courses_and_drills():
     log = [on(back(5), kind="mate", drill="a1", pattern="a"), on(back(4), kind="mate", drill="a2", pattern="a"),
            on(back(4), kind="mate", ok=False, drill="b1", pattern="b"), on(back(3), kind="mate", drill="x", pattern="x"),
@@ -436,3 +458,11 @@ def test_records_with_details_missing_dont_break_anything():
                                    charts(bare, tz=UTC), milestones(bare, D, EVERYTHING, tz=UTC)])
     assert json_ready[1][-1]["day"] == "2026-12-26"
     assert tactics_history(bare) == []
+
+
+@pytest.mark.parametrize("damaged", ["", "[]", '{"reached": {"first-win": "one day"}}'])
+def test_a_damaged_book_is_set_aside(tmp_path, damaged):
+    path = tmp_path / "milestones.json"
+    path.write_text(damaged)
+    assert MilestoneBook(path).reached == {}
+    assert [p.read_text() for p in tmp_path.glob("milestones.json.damaged-*")] == [damaged]

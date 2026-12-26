@@ -201,7 +201,8 @@ def test_puzzles_from_mistakes(client, tmp_path):
     assert client.post(f"/api/puzzles/{pid}/attempt", json={"uci": "e2e5"}).status_code == 400
 
     after = client.post(f"/api/puzzles/{pid}/result", json={"solved": True}).json()
-    assert after["streak"] == 1 and after["reviews"] == 1
+    # It isn't due until tomorrow, so this was practice: it counts as tried, and comes back when it would have.
+    assert after["streak"] == 0 and after["reviews"] == 1 and after["due"] == summary["next_due"]
     assert client.delete(f"/api/puzzles/{pid}").json() == {"removed": True}
     assert client.post(f"/api/puzzles/{pid}/result", json={"solved": True}).status_code == 404
 

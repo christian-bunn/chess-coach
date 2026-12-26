@@ -2,8 +2,12 @@
 
 from datetime import UTC, datetime, timedelta
 
-from app.repertoire import RepertoireStore
+import pytest
 
+from app.repertoire import RepertoireStore
+from app.storage import read_json, write_json
+
+EARLY = timedelta(hours=6)  # reviews come back this much before the full day is up
 ITALIAN = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4"]
 
 
@@ -32,12 +36,12 @@ def test_clean_runs_spread_reviews_out_and_mistakes_bring_it_back(tmp_path):
         before = clock.now
         entry, counted = store.review(eid, mistakes=0)
         assert counted
-        gaps.append((datetime.fromisoformat(entry.due) - before).days)
+        gaps.append(datetime.fromisoformat(entry.due) - before + EARLY)
         clock.now = datetime.fromisoformat(entry.due)
-    assert gaps == [1, 3, 7, 14]
+    assert gaps == [timedelta(days=n) for n in (1, 3, 7, 14)]
     entry, counted = store.review(eid, mistakes=2)
     assert counted and entry.streak == 0 and entry.lapses == 1 and entry.last_mistakes == 2
-    assert datetime.fromisoformat(entry.due) - clock.now == timedelta(days=1)
+    assert datetime.fromisoformat(entry.due) - clock.now == timedelta(days=1) - EARLY
 
 
 def test_practising_before_its_due_doesnt_count(tmp_path):
@@ -55,3 +59,20 @@ def test_kept_on_disk(tmp_path):
     again = RepertoireStore(tmp_path / "repertoire.json", Clock())
     assert again.get(eid).side == "black"
     assert again.remove(eid) and RepertoireStore(tmp_path / "repertoire.json").list() == []
+
+
+@pytest.mark.parametrize("damaged", ["", "[]", '{"entries": [{"id": "a"}]}'])
+def test_a_damaged_file_is_set_aside(tmp_path, damaged):
+    path = tmp_path / "repertoire.json"
+    path.write_text(damaged)
+    assert RepertoireStore(path).list() == []
+    assert [p.read_text() for p in tmp_path.glob("repertoire.json.damaged-*")] == [damaged]
+
+
+def test_a_field_from_a_newer_version_is_ignored(tmp_path):
+    path = tmp_path / "repertoire.json"
+    eid = RepertoireStore(path).add("Italian Game", "C50", ITALIAN, "white").id
+    data = read_json(path, None)
+    data["entries"][0]["colour"] = "red"
+    write_json(path, data)
+    assert RepertoireStore(path).get(eid).name == "Italian Game"

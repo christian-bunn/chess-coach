@@ -8,18 +8,13 @@ that isn't due doesn't change its schedule. Kept as JSON in the progress folder 
 
 from __future__ import annotations
 
-import json
-import os
 import secrets
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
-from .puzzles import INTERVALS, MASTERED_STREAK
-
-
-def _iso(t: datetime) -> str:
-    return t.astimezone(UTC).isoformat(timespec="seconds")
+from .puzzles import INTERVALS, MASTERED_STREAK, due_after
+from .storage import fill, iso, opened, write_json
 
 
 @dataclass
@@ -41,23 +36,19 @@ class RepertoireStore:
     def __init__(self, path: Path, clock=lambda: datetime.now(UTC)):
         self.path = path
         self.clock = clock
-        self._entries: dict[str, Entry] = {}
-        if path.is_file():
-            data = json.loads(path.read_text(encoding="utf-8"))
-            self._entries = {e["id"]: Entry(**e) for e in data.get("entries", [])}
+        self._entries: dict[str, Entry] = opened(
+            path, {}, lambda data: {e["id"]: fill(Entry, e) for e in data.get("entries", [])}
+        )
 
     def _save(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"version": 1, "entries": [asdict(e) for e in self._entries.values()]}, indent=1))
-        os.replace(tmp, self.path)  # all or nothing, so a crash can't leave half a file
+        write_json(self.path, {"version": 1, "entries": [asdict(e) for e in self._entries.values()]})
 
     def add(self, name: str, eco: str, moves: list[str], side: str) -> Entry:
         """Add an opening, due now. Adding the same line for the same side again returns the one already there."""
         for entry in self._entries.values():
             if entry.moves == moves and entry.side == side:
                 return entry
-        now = _iso(self.clock())
+        now = iso(self.clock())
         entry = Entry(secrets.token_hex(6), name, eco, moves, side, added=now, due=now)
         self._entries[entry.id] = entry
         self._save()
@@ -76,7 +67,7 @@ class RepertoireStore:
         entry = self._entries.get(eid)
         if entry is None:
             return None
-        if entry.due > _iso(self.clock()):
+        if entry.due > iso(self.clock()):
             return entry, False
         entry.reviews += 1
         entry.last_mistakes = mistakes
@@ -87,7 +78,7 @@ class RepertoireStore:
             entry.streak = 0
             entry.lapses += 1
             days = INTERVALS[0]
-        entry.due = _iso(self.clock() + timedelta(days=days))
+        entry.due = due_after(self.clock(), days)
         self._save()
         return entry, True
 
@@ -98,7 +89,7 @@ class RepertoireStore:
         return True
 
     def summary(self) -> dict:
-        now = _iso(self.clock())
+        now = iso(self.clock())
         return {
             "total": len(self._entries),
             "due": sum(e.due <= now for e in self._entries.values()),

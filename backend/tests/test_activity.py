@@ -52,3 +52,13 @@ def test_json_files_are_replaced_whole(tmp_path):
     write_json(path, {"a": 2})
     assert read_json(path, None) == {"a": 2}
     assert [p.name for p in path.parent.iterdir()] == ["x.json"]
+
+
+def test_a_line_cut_in_the_middle_of_a_letter_loses_only_itself(tmp_path):
+    path = tmp_path / "activity.jsonl"
+    ActivityLog(path).add("lesson", ok=True, lesson="one")
+    with path.open("ab") as file:
+        file.write('{"at": "2026-12-01T09:00:00+00:00", "kind": "game", "detail": {"opponent": "Zoé'.encode()[:-1])
+    log = ActivityLog(path)
+    log.add("lesson", ok=True, lesson="two")
+    assert [r["detail"]["lesson"] for r in ActivityLog(path).records()] == ["one", "two"]

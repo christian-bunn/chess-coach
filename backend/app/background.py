@@ -35,7 +35,7 @@ from .grading import Eval, grade_move
 from .imports import ImportedGame
 from .insights import REPORT_VERSION, game_report, outcome_of
 from .puzzles import PuzzleStore, puzzle_id
-from .storage import iso, read_json, write_json
+from .storage import iso, opened, read_json, write_json
 
 log = logging.getLogger(__name__)
 
@@ -84,16 +84,18 @@ class GameLibrary:
     def _load(self) -> None:
         on_disk = {path.stem for path in self.folder.glob("*.json") if _ID.fullmatch(path.stem)}
         index = self._read("index.json")
-        self.settings |= index.get("settings", {})
-        self._index = {g["id"]: g for g in index.get("games", []) if g["id"] in on_disk}
-        self._reports = {k: r for k, r in self._read("reports.json").get("reports", {}).items()
-                         if k in on_disk and r.get("version") == REPORT_VERSION}
-        # Whatever's missing is read from the games themselves (all of it, if those files are gone).
+        self.settings |= {k: v for k, v in _part(index, "settings", dict).items()
+                          if isinstance(v, type(self.settings.get(k, v)))}
+        self._index = {g["id"]: g for g in _part(index, "games", list)
+                       if isinstance(g, dict) and g.keys() >= set(SUMMARY_FIELDS) and g["id"] in on_disk}
+        self._reports = {k: r for k, r in _part(self._read("reports.json"), "reports", dict).items()
+                         if k in on_disk and isinstance(r, dict) and r.get("version") == REPORT_VERSION}
+        # Whatever's missing or makes no sense is read from the games themselves (all of it, if those files are gone).
         lost = on_disk - set(self._index)
         lost |= {gid for gid, g in self._index.items() if g["status"] == "done" and gid not in self._reports}
         for gid in lost:
             try:
-                game = read_json(self._path(gid), None)
+                game = self._game(gid)
                 self._index[gid] = _summary(game)
                 if game["status"] == "done":
                     self._reports[gid] = game_report(game)
@@ -105,11 +107,17 @@ class GameLibrary:
             self._save_reports()
 
     def _read(self, name: str) -> dict[str, Any]:
-        try:
-            data = read_json(self.folder / name, {})
-        except ValueError:  # damaged: it gets rebuilt
-            return {}
+        """The index or the reports. A damaged one counts as missing: it gets rebuilt."""
+        data = read_json(self.folder / name, {})
         return data if isinstance(data, dict) else {}
+
+    def _game(self, gid: str) -> dict[str, Any] | None:
+        """A game from its file, or None if the file is gone or damaged (then it's set aside)."""
+        def whole(game: dict[str, Any] | None) -> dict[str, Any] | None:
+            if game is not None and not (game["id"] == gid and game["status"] and isinstance(game["moves"], list)):
+                raise ValueError("That isn't a saved game")
+            return game
+        return opened(self._path(gid), None, whole)
 
     def _path(self, gid: str) -> Path:
         if not _ID.fullmatch(gid):
@@ -166,7 +174,7 @@ class GameLibrary:
         moves = [p["uci"] for p in snapshot["plies"]]
         for g in self.list()[:3]:
             recent = (now - datetime.fromisoformat(g["added"])).total_seconds() < SAME_GAME_SECONDS
-            if g["source"] == "app" and recent and self.get(g["id"])["moves"] == moves:
+            if g["source"] == "app" and recent and (self.get(g["id"]) or {}).get("moves") == moves:
                 return g["id"]
         gid = secrets.token_hex(6)
         self._keep_played(gid, iso(now), snapshot, opponent, opponent_rating, mode, seconds)
@@ -209,25 +217,27 @@ class GameLibrary:
     @_alone
     def adopt(self, old: Path) -> int:
         """Take in the games saved from the review before there was a library (progress/games.json). The file is kept,
-        under another name, so nothing is lost. Returns how many there were."""
+        under another name, so nothing is lost. Returns how many there were. Any that can't be read are passed over."""
         if not old.is_file():
             return 0
         taken = 0
-        for g in read_json(old, {}).get("games", []):
-            if g["id"] in self._index:
-                continue
-            against = re.fullmatch(r"(.*) \(~(\d+)\)", g.get("opponent") or "")  # "Casual (~1400)"
+        for n, g in enumerate(opened(old, {}, lambda data: list(data.get("games", [])))):
             try:
+                if g["id"] in self._index:
+                    continue
+                self._path(g["id"]), datetime.fromisoformat(g["saved"])  # raise if they aren't an id and a time
+                against = re.fullmatch(r"(.*) \(~(\d+)\)", g.get("opponent") or "")  # "Casual (~1400)"
                 self._keep_played(
                     g["id"], g["saved"], g["snapshot"], against[1] if against else g.get("opponent"),
                     int(against[2]) if against else None, g.get("assistance"),
                 )
                 taken += 1
-            except (KeyError, TypeError, ValueError):
-                log.warning("Can't take in the saved game %s; it's still in the old file", g.get("id"))
+            except (KeyError, TypeError, ValueError, AttributeError):
+                log.warning("Can't take in saved game number %d; it's still in the old file", n + 1)
         self._save_index()
         self._save_reports()
-        old.rename(old.with_name("games-before-library.json"))
+        if old.is_file():  # it isn't if it was damaged: then it's been set aside
+            old.rename(old.with_name("games-before-library.json"))
         return taken
 
     # ---- getting them out
@@ -242,8 +252,8 @@ class GameLibrary:
 
     @_alone
     def get(self, gid: str) -> dict[str, Any] | None:
-        """A game in full, or None."""
-        return read_json(self._path(gid), None) if gid in self._index else None
+        """A game in full, or None if it isn't here or its file can't be read."""
+        return self._game(gid) if gid in self._index else None
 
     def report(self, gid: str) -> dict[str, Any] | None:
         """insights.game_report for an analysed game."""
@@ -277,13 +287,18 @@ class GameLibrary:
 
     @_alone
     def set_status(self, gids: Iterable[str], status: str) -> int:
-        """Change what's to happen with games that aren't analysed yet. Returns how many changed."""
-        changed = 0
+        """Change what's to happen with games that aren't analysed yet. Returns how many changed. One whose file is
+        gone or damaged leaves the list, so that it isn't tried for ever and can be imported again."""
+        changed = lost = 0
         for gid in gids:
             if gid in self._index and self._index[gid]["status"] not in ("done", status):
-                self._save({**self.get(gid), "status": status})
-                changed += 1
-        if changed:
+                if (game := self.get(gid)) is None:
+                    del self._index[gid]
+                    lost += 1
+                else:
+                    self._save({**game, "status": status})
+                    changed += 1
+        if changed or lost:
             self._save_index()
         return changed
 
@@ -310,6 +325,11 @@ def _blank(now: datetime) -> dict[str, Any]:
     """A game with nothing known about it yet."""
     return {**dict.fromkeys(SUMMARY_FIELDS), "added": iso(now), "status": "waiting", "moves": [], "clocks": None,
             "helped": False, "snapshot": None, "puzzled": []}
+
+
+def _part(data: dict[str, Any], key: str, kind: type) -> Any:
+    """data[key], or an empty one if that isn't there or isn't a `kind`."""
+    return data[key] if isinstance(data.get(key), kind) else kind()
 
 
 def _summary(game: dict[str, Any]) -> dict[str, Any]:
@@ -606,6 +626,8 @@ class Analyser:
         self._current, self._ply = gid, 0
         try:
             game = self.library.get(gid)
+            if game is None:
+                raise ValueError("Its file is gone or damaged")
             fen = (game["snapshot"] or {}).get("fen")
             for attempt in (1, 2):
                 try:
