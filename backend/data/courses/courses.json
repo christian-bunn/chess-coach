@@ -1,0 +1,50 @@
+[
+ {
+  "id": "ponziani",
+  "level": "Beginner and up",
+  "position": "e4 e5 Nf3 Nc6 c3",
+  "description": "An old opening that most players have never studied. One small pawn move, 3.c3, sets up a big pawn centre, and if Black answers on instinct, the natural-looking moves often go wrong.",
+  "suits": "Anyone who likes open games, clear plans and catching people out in the first ten moves.",
+  "plan": "Play 3.c3, then 4.d4 to put two pawns side by side in the centre. If Black takes on e4, chase the knight on c6 with d5 and win a pawn back on e5. If Black hits back with 3...d5, pin that knight with Qa4."
+ },
+ {
+  "id": "other-replies",
+  "level": "Beginner and up",
+  "position": "e4 c5 c3",
+  "description": "You play 1.e4, but Black doesn't have to play 1...e5. Here's one simple, sound way to meet each of the other big defences, so you're never on your own by move two. It goes with the Ponziani or the Italian.",
+  "suits": "Anyone who opens with 1.e4. Learn it after the first few lines of the Ponziani or the Italian.",
+  "plan": "Build a centre with pawns on e4 and d4 whenever Black lets you. Against the Sicilian get there with c3, against the French push on with e5, and against the Caro-Kann and the Scandinavian trade on d5 and develop quickly."
+ },
+ {
+  "id": "black-e5",
+  "level": "Beginner and up",
+  "position": "e4 e5 Nf3 Nc6",
+  "description": "The classic answer to 1.e4, and the best teacher: a pawn in the centre, pieces out fast, king safe. You'll know what to do against every common opening White can throw at you, and how to punish the early queen attacks.",
+  "suits": "Anyone who wants one dependable answer to 1.e4.",
+  "plan": "Hold your pawn on e5 with ...Nc6, develop with threats, and castle early. When White rushes, stay calm and count the attackers. When White is slow, hit the centre with ...d5."
+ },
+ {
+  "id": "black-qgd",
+  "level": "Beginner and up",
+  "position": "d4 d5 c4 e6",
+  "description": "A rock-solid answer to 1.d4. Against the Queen's Gambit, the London or anything quieter, you set up in much the same way, so there's little to memorise and a plan you can always fall back on.",
+  "suits": "Anyone who wants a safe game against 1.d4 and doesn't mind waiting for the right moment.",
+  "plan": "Plant a pawn on d5 and back it up with ...e6. Then play ...Nf6, bring out the bishop, and castle. Once you're safe, free yourself: hit the centre with ...c5, or trade pieces with ...dxc4 and ...Nd5."
+ },
+ {
+  "id": "italian",
+  "level": "Beginner and up",
+  "position": "e4 e5 Nf3 Nc6 Bc4",
+  "description": "One of the oldest openings, and still one of the best to learn with. Every piece goes to a natural square, and Black's weak spot on f7 is in your sights from move three.",
+  "suits": "Anyone who likes quick development and attacking the king. It's an alternative to the Ponziani: both start 1.e4 e5 2.Nf3 Nc6.",
+  "plan": "Put the bishop on c4 and castle quickly. If Black copies you with 3...Bc5, build up slowly with c3 and d3. If Black plays 3...Nf6, go for f7 with Ng5. Against anything slower, open the centre with d4."
+ },
+ {
+  "id": "london",
+  "level": "Beginner and up",
+  "position": "d4 d5 Bf4 Nf6 e3",
+  "description": "One set-up against nearly everything. You put your pawns and pieces on the same squares each time, so you can spend your thinking on the middlegame instead of the opening.",
+  "suits": "Anyone who'd rather learn one plan well than many lines, or who wants a change from 1.e4.",
+  "plan": "Play d4 and Bf4, then e3, Nf3, c3, Bd3 and Nbd2: a pyramid of pawns with the bishop outside it. From there, look to plant a knight on e5 and attack the king."
+ }
+]

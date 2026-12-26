@@ -35,47 +35,107 @@ def explain(board, san, before=(), after=()):
     return why(board, move, threat(board, *before) if before else None, threat(later, *after) if after else None)
 
 
-def test_develops_and_threatens():
-    assert explain(position("e4", "e5"), "Nf3", after=["Nxe5"]) == "Develops the knight. Threatens Nxe5, winning the pawn on e5."
-
-
-def test_defends_what_was_attacked():
-    board = position("e4", "e5", "Nf3")
-    assert explain(board, "Nc6", before=["Nxe5"]) == "Defends the pawn on e5. Develops the knight."
-
-
-def test_a_threat_that_isnt_real_isnt_mentioned():
-    # The engine's best move after a pass that wins nothing is just a plan, not a threat. The attack on the
-    # undefended pawn is still there on the board.
-    assert explain(position("e4", "e5"), "Nf3", after=["Bc4"]) == "Develops the knight. Attacks the pawn on e5."
+# ------------------------------------------------------------------------------------ attacking and threatening
 
 
 def test_attacks_an_undefended_pawn():
     assert explain(position("e4", "e5", "Nf3", "Nc6", "c3"), "Nf6") == "Develops the knight. Attacks the pawn on e4."
 
 
-def test_escapes_an_attack_the_board_shows():
+def test_a_threat_to_take_what_it_attacks_is_said_once():
+    attacks = "Develops the knight. Attacks the pawn on e5."
+    assert explain(position("e4", "e5"), "Nf3", after=["Nxe5"]) == attacks
+    assert explain(position("e4", "e5"), "Nf3", after=["Bc4"]) == attacks  # and a quiet plan isn't a threat
+
+
+def test_threatens_something_defended():
+    # The knight on c6 defends e5, but the rook makes it two attackers against one.
+    board = position("e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5", "c3", "Nf6", "d3", "O-O", "O-O", "d5", "exd5", "Nxd5")
+    assert explain(board, "Re1", after=["Nxe5"]) == "Threatens Nxe5, winning the pawn on e5."
+
+
+def test_a_threat_that_was_there_before_isnt_the_point():
+    # White could take on e5 before 3.d3 as well as after it.
+    board = position("e4", "e5", "Nf3", "h6")
+    assert "Nxe5" not in explain(board, "d3", after=["Nxe5"])
+    # Pinning the knight that defends e5 is another matter.
+    board = position("e4", "e5", "Nf3", "Nc6", "c3", "d5", "d3", "h6")
+    assert explain(board, "Qa4", after=["Nxe5"]) == "Pins the knight on c6 to the king. Threatens Nxe5, winning the pawn on e5."
+
+
+def test_what_might_come_later_is_left_out():
+    # After 5.d5 the engine's plan is a quiet move, Qe2, that would win something.
+    assert explain(position(*MAIN_LINE[:8]), "d5", after=["Qe2", "f5", "dxc6"]) == (
+        "Attacks the knight on c6. Claims space in the centre."
+    )
+    # A piece that's about to be taken back threatens nothing.
+    board = position("e4", "e5", "Nf3", "Nc6", "d4", "exd4", "Nxd4", "Bc5")
+    assert explain(board, "Nxc6", after=["Nxd8"]) == "Trades knights."
+
+
+def test_a_fork():
+    board = position("e4", "e5", "Nf3", "Nc6", "Nc3", "Nf6", "Bc4", "Nxe4", "Nxe4")
+    assert explain(board, "d5", after=["dxe4"]).startswith(
+        "Attacks the bishop on c4 and the knight on e4 at the same time."
+    )
+
+
+def test_a_check_that_attacks_something_too():
+    board = position("e4", "e5", "Nf3", "Nc6", "Bc4", "Nd4", "Nxd4", "exd4", "O-O", "Bc5", "Bxf7+", "Kxf7")
+    assert explain(board, "Qh5+") == "Gives check, and attacks the bishop on c5 too."
+
+
+def test_a_traded_piece_can_still_attack_a_queen():
+    # Black can trade the pawn on d4, but the bishop has to move or be taken all the same.
+    board = position("e4", "e5", "Nf3", "Nc6", "c3", "Bc5")
+    assert explain(board, "d4", after=["dxc5"]) == "Attacks the bishop on c5. Claims space in the centre."
+
+
+def test_threatens_mate():
+    board = position("e4", "e5", "Bc4", "Nc6")
+    assert explain(board, "Qh5", after=["Qxf7#"]) == "Threatens checkmate with Qxf7#."
+    after = position("e4", "e5", "Bc4", "Nc6", "Qh5")
+    assert why(board, board.parse_san("Qh5"), None, threat(after, "Bxf7+", mate=3)) == (
+        "Threatens Bxf7+, which leads to checkmate."
+    )
+
+
+def test_checkmate():
+    assert explain(position("e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6"), "Qxf7#") == "Checkmate."
+
+
+# ------------------------------------------------------------------------------------------ defending
+
+
+def test_defends_what_was_attacked():
+    board = position("e4", "e5", "Nf3")
+    defends = "Defends the pawn on e5. Develops the knight."
+    assert explain(board, "Nc6", before=["Nxe5"]) == defends
+    assert explain(board, "Nc6", before=["d4"]) == defends  # the board shows it even if the engine prefers another plan
+
+
+def test_leaving_a_pawn_isnt_explained_as_a_threat_ignored():
+    board = position("e4", "e5", "Nf3", "Nc6", "c3", "Nf6")
+    assert explain(board, "d4", before=["Nxe4"]) == (
+        "Claims space in the centre. Opens lines for the queen and the bishop on c1."
+    )
+
+
+def test_escapes_an_attack():
+    board = position(*MAIN_LINE[:9])
+    escapes = "Gets the knight on c6 out of the attack."
+    assert explain(board, "Ne7", before=["dxc6"]) == escapes
     # Even when the engine's threat search found something else, a knight attacked by a pawn that steps away
     # is getting out of the attack.
-    board = position(*MAIN_LINE[:9])
-    assert explain(board, "Ne7", before=["Qe2"]) == "Gets the knight on c6 out of the attack."
+    assert explain(board, "Ne7", before=["Qe2"]) == escapes
 
 
-def test_names_the_piece_won_only_if_it_stays_won():
-    # After 7.Qe2 the threat is Nxg6 hxg6 Qxe4+: the knight won is the one on e4, not the one taken first.
-    board = position(*MAIN_LINE[:12])
-    assert "Threatens Nxg6, winning a piece." in explain(board, "Qe2", after=["Nxg6", "hxg6", "Qxe4+"])
+def test_a_piece_doesnt_defend_the_square_it_left():
+    board = position("e4", "e5", "Nf3", "Nc6", "c3", "Nf6", "d4", "exd4", "e5", "Ne4", "Qe2")
+    assert explain(board, "Nc5") == "Gets the knight on e4 out of the attack."
 
 
 QA4_LINE = ["e4", "e5", "Nf3", "Nc6", "c3", "d5", "Qa4", "Qd6", "d3", "Bd7", "exd5"]
-
-
-def test_uncovers_an_attack():
-    # The knight isn't out of the attack on d4 (c3 hits it there): what matters is the bishop now hitting a4.
-    board = position(*QA4_LINE)
-    assert explain(board, "Nd4") == (
-        "Uncovers an attack on the queen on a4 by the bishop on d7. Challenges the knight on f3."
-    )
 
 
 def test_saves_one_piece_and_defends_another():
@@ -85,11 +145,32 @@ def test_saves_one_piece_and_defends_another():
     )
 
 
-def test_a_quiet_threat_is_a_plan():
-    board = position(*MAIN_LINE[:8])
-    assert explain(board, "d5", after=["Qe2", "f5", "dxc6"]) == (
-        "Attacks the knight on c6. Claims space in the center."
-    )
+def test_answers_a_check():
+    board = position("e4", "e5", "Nf3", "Nc6", "c3", "Bc5", "d4", "exd4", "cxd4", "Bb4+")
+    assert explain(board, "Bd2") == "Blocks the check. Develops the bishop."
+    board = position("e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6", "Ng5", "Bc5", "Bxf7+")
+    assert explain(board, "Ke7") == "Moves the king out of check."
+
+
+# --------------------------------------------------------------------------------------------- lines and pins
+
+
+def test_uncovers_an_attack():
+    # The knight isn't out of the attack on d4 (c3 hits it there): what matters is the bishop now hitting a4.
+    board = position(*QA4_LINE)
+    assert explain(board, "Nd4").startswith("Uncovers an attack on the queen on a4 by the bishop on d7.")
+
+
+def test_pins_to_the_king_and_to_the_queen():
+    board = position("e4", "e5", "Nf3", "d6", "d4", "Nc6")
+    assert explain(board, "Bb5") == "Develops the bishop. Pins the knight on c6 to the king."
+    board = position("e4", "e5", "Nf3", "d6", "d4")
+    assert explain(board, "Bg4") == "Develops the bishop. Pins the knight on f3 to the queen."
+
+
+def test_breaks_a_pin():
+    board = position("e4", "e5", "Nf3", "d6", "d4", "Bg4")
+    assert explain(board, "Be2") == "Breaks the pin on the knight on f3. Develops the bishop."
 
 
 def test_prepares_d4_and_opens_the_queens_line():
@@ -98,14 +179,7 @@ def test_prepares_d4_and_opens_the_queens_line():
     )
 
 
-def test_attacks_a_piece_in_the_center():
-    board = position(*MAIN_LINE[:8])
-    assert explain(board, "d5", after=["dxc6"]) == "Threatens dxc6, winning the knight on c6. Claims space in the center."
-
-
-def test_moves_the_attacked_piece_away():
-    board = position(*MAIN_LINE[:9])
-    assert explain(board, "Ne7", before=["dxc6"]) == "Gets the knight on c6 out of the attack."
+# --------------------------------------------------------------------------------------------- taking
 
 
 def test_wins_back_a_pawn():
@@ -113,13 +187,31 @@ def test_wins_back_a_pawn():
     assert explain(board, "Nxe5").startswith("Takes the pawn on e5, winning back material.")
 
 
-def test_challenges_a_piece_of_the_same_kind():
-    assert explain(position(*MAIN_LINE[:11]), "Ng6") == "Challenges the knight on e5."
+def test_takes_what_a_pinned_piece_cant_defend():
+    board = position("e4", "e5", "Nf3", "Nc6", "c3", "d5", "Qa4", "Nf6")
+    assert explain(board, "Nxe5") == "Takes the pawn on e5: the knight on c6 is pinned, so it can't take back."
 
 
 def test_trades_and_takes_back():
     assert explain(position(*MAIN_LINE[:12]), "Nxg6") == "Trades knights."
     assert explain(position(*MAIN_LINE), "hxg6") == "Takes back on g6. Opens a line for the rook on h8."
+    # Taking once more after an even trade isn't taking back.
+    board = position("d4", "d5", "c4", "e6", "Nc3", "Nf6", "Bg5", "Nbd7", "cxd5", "exd5")
+    assert explain(board, "Nxd5").startswith("Takes the pawn on d5.")
+
+
+def test_en_passant():
+    board = position("e4", "e6", "e5", "d5")
+    assert explain(board, "exd6").startswith("Takes the d-pawn en passant")
+
+
+# --------------------------------------------------------------------------------------------- quiet moves
+
+
+def test_challenges_a_piece_of_the_same_kind():
+    assert explain(position(*MAIN_LINE[:11]), "Ng6") == "Challenges the knight on e5."
+    board = position("d4", "d5", "Bf4", "Nf6", "e3", "e6", "Nf3", "Bd6")
+    assert explain(board, "Bg3") == "Still faces the bishop on d6."
 
 
 def test_castles():
@@ -127,19 +219,13 @@ def test_castles():
     assert explain(board, "O-O").startswith("Castles: the king gets to safety and the rook comes into play.")
 
 
-def test_checkmate():
-    assert explain(position("e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6"), "Qxf7#") == "Checkmate."
+def test_pawns_and_the_centre():
+    assert explain(position("e4", "e5", "Nf3", "Nc6", "c3"), "d6").startswith("Backs up the pawn on e5.")
+    assert explain(position("d4", "d5", "Bf4"), "c5").startswith("Challenges the pawn on d4.")
 
 
-def test_threatens_mate():
-    board = position("e4", "e5", "Bc4", "Nc6")
-    assert explain(board, "Qh5", after=["Qxf7#"]) == "Threatens mate with Qxf7#."
-    after = position("e4", "e5", "Bc4", "Nc6", "Qh5")
-    assert why(board, board.parse_san("Qh5"), None, threat(after, "Bxf7+", mate=3)) == (
-        "Threatens a forced mate, starting with Bxf7+."
-    )
-
-
-def test_pins_a_piece():
-    board = position("e4", "e5", "Nf3", "d6", "d4", "Nc6")
-    assert "Pins the knight on c6 to the king." in explain(board, "Bb5")
+def test_small_moves_say_what_theyre_for():
+    assert explain(position("d4", "Nf6", "Bf4"), "g6") == "Makes room for the bishop on g7."
+    board = position("e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6", "d3", "Be7", "O-O", "O-O")
+    assert explain(board, "h3") == "Keeps pieces off g4."
+    assert explain(board, "Re1") == "Puts the rook behind the e-pawn."

@@ -1,0 +1,17 @@
+[Event "3...Bc5: build up slowly"]
+[Course "Italian Game"]
+[Side "white"]
+
+{ Both sides point a bishop at the other's weakest square. You play c3 and d3, castle, and get ready to push in the centre when it suits you. There's no rush, and the same few moves work against almost anything. One thing to watch for: if Black leaves out ...Nf6, nothing attacks e4, so you can play d4 straight away. } 1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 ( 4... d6 5. d4 exd4 6. cxd4 Bb4+ 7. Nc3 Nf6 8. O-O ) 5. d3 d6 ( 5... O-O 6. O-O d5 7. exd5 Nxd5 8. Re1 Bg4 9. h3 ) 6. O-O O-O 7. Re1 Bg4 8. h3 Bh5 9. Nbd2 *
+
+[Event "3...Nf6 4.Ng5: go for f7"]
+[Course "Italian Game"]
+[Side "white"]
+
+{ The pawn on f7 is guarded by the king and nothing else. With the bishop on c4 and a knight on g5, you attack it twice, and Black has to know what to do. Many players don't. If Black does know, with 4...d5 and 5...Na5, you win a pawn and have to look after it. } 1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 ( 4... Bc5 5. Bxf7+ Ke7 6. Bb3 Rf8 7. O-O d6 8. Nc3 ) ( 4... h6 5. Nxf7 Qe7 6. Nxh8 ) 5. exd5 Nxd5 ( 5... Na5 6. Bb5+ c6 7. dxc6 bxc6 8. Be2 h6 9. Nf3 e4 10. Ne5 ) 6. Nxf7 Kxf7 7. Qf3+ Ke6 ( 7... Kg8 8. Bxd5+ Qxd5 9. Qxd5+ Be6 10. Qxe6# ) 8. Nc3 Nb4 9. O-O *
+
+[Event "Other third moves: open the centre"]
+[Course "Italian Game"]
+[Side "white"]
+
+{ 3...Bc5 and 3...Nf6 are the moves that fight back. When Black plays something slower, such as 3...d6, 3...h6 or 3...Be7, take the centre at once with 4.d4. Your pieces come out faster, and f7 is still weak. The odd one out is 3...Nd4, a trap: take the knight, not the pawn on e5. } 1. e4 e5 2. Nf3 Nc6 3. Bc4 d6 ( 3... Nd4 4. Nxd4 exd4 5. O-O Bc5 6. Bxf7+ Kxf7 7. Qh5+ g6 8. Qxc5 ) 4. d4 exd4 ( 4... Bg4 5. h3 Bxf3 6. Qxf3 Nxd4 7. Qxf7# ) 5. Nxd4 Nf6 6. Nc3 Be7 7. O-O O-O 8. h3 *

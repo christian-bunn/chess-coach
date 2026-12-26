@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
+
+import chess
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ..config import Settings
-from ..courses import Course, CourseProgress, course as find_course, courses as all_courses
+from ..courses import Course, CourseProgress, course as find_course, courses as all_courses, due_lines, next_new, next_up
+from ..today import LinesDue, NewLine
 from .common import activity
 
 router = APIRouter()
@@ -18,9 +22,23 @@ def setup(state, settings: Settings) -> None:
     state.course_progress = {}  # course id -> CourseProgress, loaded the first time it's asked for
 
 
-class LineReviewIn(BaseModel):
-    mistakes: int = Field(ge=0, le=1000)
+def signals(state) -> dict:
+    """What the daily plan should know (fields of app.today.Signals)."""
+    progress = _all_progress(state)
+    due = {c.id: progress[c.id].summary(c)["due"] for c in all_courses()}
+    new = next_new(progress)
+    return {
+        "lines_due": tuple(LinesDue(c.id, c.name, due[c.id]) for c in all_courses() if due[c.id]),
+        "new_line": new and NewLine(new.course, new.name, new.total - new.learned, new.title),
+    }
+
+
+class LineLearnIn(BaseModel):
     seconds: float | None = Field(None, ge=0, le=86400)
+
+
+class LineReviewIn(LineLearnIn):
+    mistakes: int = Field(ge=0, le=1000)
 
 
 def _course(cid: str) -> Course:
@@ -30,11 +48,15 @@ def _course(cid: str) -> Course:
     return found
 
 
-def _course_progress(request: Request, c: Course) -> CourseProgress:
-    loaded: dict[str, CourseProgress] = request.app.state.course_progress
+def _progress(state, c: Course) -> CourseProgress:
+    loaded: dict[str, CourseProgress] = state.course_progress
     if c.id not in loaded:
-        loaded[c.id] = CourseProgress.load(request.app.state.courses_dir / f"{c.id}.json")
+        loaded[c.id] = CourseProgress.load(state.courses_dir / f"{c.id}.json")
     return loaded[c.id]
+
+
+def _all_progress(state) -> dict[str, CourseProgress]:
+    return {c.id: _progress(state, c) for c in all_courses()}
 
 
 def _course_line(c: Course, lid: str):
@@ -44,30 +66,45 @@ def _course_line(c: Course, lid: str):
     return line
 
 
+def _about(c: Course) -> dict:
+    """What a course is, for its card and its page."""
+    board = chess.Board()
+    position = [board.push_san(san).uci() for san in c.position.split()]
+    return {
+        "id": c.id, "name": c.name, "side": c.side, "level": c.level, "description": c.description, "suits": c.suits,
+        "plan": c.plan, "position": position,
+    }
+
+
 @router.get("/api/courses")
 async def list_courses(request: Request) -> list[dict]:
-    """The courses, with how far the student has got in each."""
-    return [
-        {"id": c.id, "name": c.name, "side": c.side, "chapters": len(c.chapters), **_course_progress(request, c).summary(c)}
-        for c in all_courses()
-    ]
+    """The courses, in the order to do them, with how far the student has got in each."""
+    progress = _all_progress(request.app.state)
+    return [{**_about(c), "chapters": len(c.chapters), **progress[c.id].summary(c)} for c in all_courses()]
+
+
+@router.get("/api/courses/next")
+async def what_next(request: Request) -> dict:
+    """What to do next in the courses (see courses.next_up; null if there's nothing), and every line that's due, in any
+    course, the one that has waited longest first."""
+    progress = _all_progress(request.app.state)
+    found = next_up(progress)
+    return {"next": found and asdict(found), "due": [asdict(line) for line in due_lines(progress)]}
 
 
 @router.get("/api/courses/{cid}")
 async def get_course(cid: str, request: Request) -> dict:
     """A course in full: its chapters, and every line with the student's progress on it (null while it's new)."""
     c = _course(cid)
-    progress = _course_progress(request, c)
+    progress = _progress(request.app.state, c)
     return {
-        "id": c.id,
-        "name": c.name,
-        "side": c.side,
+        **_about(c),
         "chapters": list(c.chapters),
         "intros": list(c.intros),
         "lines": [
-            {"id": line.id, "chapter": line.chapter, "moves": list(line.moves), "sans": list(line.sans),
-             "traps": list(line.traps), "notes": list(line.notes), "ideas": list(line.ideas),
-             "progress": progress.lines.get(line.id)}
+            {"id": line.id, "chapter": line.chapter, "title": line.title, "moves": list(line.moves),
+             "sans": list(line.sans), "traps": list(line.traps), "notes": list(line.notes), "ideas": list(line.ideas),
+             "closing": line.closing, "progress": progress.lines.get(line.id)}
             for line in c.lines
         ],
         "summary": progress.summary(c),
@@ -75,13 +112,13 @@ async def get_course(cid: str, request: Request) -> dict:
 
 
 @router.post("/api/courses/{cid}/lines/{lid}/learn")
-async def learn_line(cid: str, lid: str, request: Request) -> dict:
+async def learn_line(cid: str, lid: str, request: Request, body: LineLearnIn | None = None) -> dict:
     """Mark a line learned (played through with its moves shown): it's due straight away, to play from memory."""
     c = _course(cid)
     _course_line(c, lid)
-    progress = _course_progress(request, c)
+    progress = _progress(request.app.state, c)
     if lid not in progress.lines:
-        activity(request).add("line", ok=True, course=c.id, line=lid, mode="learn", mistakes=0)
+        activity(request).add("line", ok=True, seconds=body and body.seconds, course=c.id, line=lid, mode="learn", mistakes=0)
     return {"line": progress.learn(lid), "summary": progress.summary(c)}
 
 
@@ -90,12 +127,14 @@ async def review_line(cid: str, lid: str, body: LineReviewIn, request: Request) 
     """Record a run of a learned line from memory. Only a due line's run counts: {"line", "counted", "summary"}."""
     c = _course(cid)
     _course_line(c, lid)
-    progress = _course_progress(request, c)
+    progress = _progress(request.app.state, c)
     result = progress.review(lid, body.mistakes)
     if result is None:
         raise HTTPException(409, "Learn this line first")
     line, counted = result
-    activity(request).add("line", ok=body.mistakes == 0, seconds=body.seconds, course=c.id, line=lid, mode="review", mistakes=body.mistakes)
+    activity(request).add(
+        "line", ok=body.mistakes == 0, seconds=body.seconds, course=c.id, line=lid, mode="review", mistakes=body.mistakes,
+    )
     return {"line": line, "counted": counted, "summary": progress.summary(c)}
 
 
@@ -104,7 +143,7 @@ async def forget_line(cid: str, lid: str, request: Request) -> dict:
     """Put a line back to new, to learn it again from the start."""
     c = _course(cid)
     _course_line(c, lid)
-    progress = _course_progress(request, c)
+    progress = _progress(request.app.state, c)
     if not progress.forget(lid):
         raise HTTPException(404, "That line is new already")
     return {"summary": progress.summary(c)}

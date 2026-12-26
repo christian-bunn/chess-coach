@@ -1,0 +1,94 @@
+import { request, type MoveGrade } from '../../api'
+import type { Side } from '../../board/game'
+
+/** How far the student has got in a course (mirrors backend/app/courses.py CourseProgress.summary). */
+export interface Counts {
+  total: number
+  learned: number
+  new: number
+  due: number
+  mastered: number
+}
+
+interface About {
+  id: string
+  name: string
+  side: Side
+  level: string
+  description: string
+  /** Who it's for. */
+  suits: string
+  plan: string
+  /** The moves (UCI) to the position it's known by. */
+  position: string[]
+}
+
+export interface CourseInfo extends About, Counts {
+  chapters: number
+}
+
+export interface LineProgress {
+  learned: string
+  due: string
+  /** Reviews in a row without a mistake. */
+  streak: number
+  reviews: number
+  lapses: number
+  last_mistakes: number | null
+}
+
+export interface CourseLine {
+  id: string
+  title: string
+  /** Index into the course's chapters. */
+  chapter: number
+  moves: string[]
+  sans: string[]
+  /** Indexes of the opponent's moves that are mistakes: the line shows how to punish them. */
+  traps: number[]
+  /** What each move does, from the board and the engine. */
+  notes: string[]
+  /** The plan behind each move, written for the course ("" for some of the opponent's). */
+  ideas: string[]
+  /** What to do from the line's last position. */
+  closing: string
+  /** Null while the line is new. */
+  progress: LineProgress | null
+}
+
+export interface Course extends About {
+  chapters: string[]
+  intros: string[]
+  lines: CourseLine[]
+  summary: Counts
+}
+
+/** A line to do next, in any course (mirrors backend/app/courses.py NextUp). */
+export interface NextLine {
+  /** One that's due, the next in a course under way, or the first of a new course. */
+  kind: 'review' | 'learn' | 'start'
+  course: string
+  name: string
+  line: string
+  title: string
+}
+
+export interface Recorded {
+  line: LineProgress
+  /** Whether a run from memory was a review: only if the line was due. */
+  counted: boolean
+}
+
+const line = (course: string, id: string) => `/courses/${course}/lines/${id}`
+
+export const list = () => request<CourseInfo[]>('/courses')
+export const get = (id: string) => request<Course>(`/courses/${id}`)
+/** What to do next, and every line that's due, the one that has waited longest first. */
+export const next = () => request<{ next: NextLine | null; due: NextLine[] }>('/courses/next')
+/** Mark a line learned: it's due straight away, to play from memory. */
+export const learn = (course: string, id: string, seconds: number) =>
+  request<{ line: LineProgress }>(`${line(course, id)}/learn`, { seconds }).then((r): Recorded => ({ line: r.line, counted: false }))
+/** Record a run from memory. */
+export const review = (course: string, id: string, mistakes: number, seconds: number) =>
+  request<Recorded>(`${line(course, id)}/review`, { mistakes, seconds })
+export const grade = (moves: string[]) => request<MoveGrade>('/grade', { moves })

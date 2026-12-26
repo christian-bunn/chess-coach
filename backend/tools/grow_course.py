@@ -1,38 +1,42 @@
 #!/usr/bin/env python3
-"""Grow an opening course from a hand-written seed with Stockfish, and check it.
+"""Make the opening courses from their hand-written seeds, checking every move with Stockfish.
 
-A seed is a PGN file of chapters (one game each) with the moves a person chose: the student's repertoire moves
-and the opponent's replies worth knowing. Each chapter's headers say whose repertoire it is and how far to grow
-it: Side (white or black), ExpandTo (the last opponent move number that gets the engine's alternatives too) and
-EndAt (the student's last move number). This script copies the seed and grows every line:
+A seed is a PGN file of chapters (one game each) with every line written out in full by a person: the student's
+moves are chosen because they fit one plan a beginner can follow, not because the engine likes them best. The
+engine's job is to check them, and to explain them. For each course this script:
 
-- At the student's turn, a move the seed gives is checked against the engine's best, with a warning if it gives
-  away more than TOLERANCE win%. With none given, the engine's best move goes in.
-- At the opponent's turn, the seed's replies are kept as they are (they decide what belongs in the chapter).
-  Past them, up to move ExpandTo, the engine's strong replies (within WIDTH win% of its best, at most EXTRA)
-  go in; after that, its best reply only.
-- A line ends with the student's move, once the student's move number reaches EndAt, the student is clearly
-  winning (WINNING win%), or a position comes round again. Where the engine would shuffle back to an earlier
-  position, a move nearly as good (within TOLERANCE) that doesn't is preferred.
-- An opponent move that gives away MISTAKE win% or more is marked ? (?? from BLUNDER): those are the traps.
-- Every move, both sides', gets a comment saying why it's played (app/explain.py), from the board and the
-  engine's threat searches before and after it. That's always its last comment. A written note on the move (from
-  the seed's own comments, or the notes file: 'moves :: note' lines) comes before it, wherever that move is
-  played from that position. A comment before a chapter's first move is the chapter's introduction.
+- checks each of the student's moves against the engine's best, and fails one that gives away more than TOLERANCE
+  win%, unless it's listed in accepted.txt with the reason (3.c3 is what the Ponziani is);
+- marks an opponent move that gives away MISTAKE win% or more ? (?? from BLUNDER): those are the traps;
+- checks where each line ends: under LOW win% for the student needs a reason in accepted.txt too;
+- gives every move, both sides', a comment saying why it's played (app/explain.py), from the board and the
+  engine's threat searches before and after it. That's always its last comment.
+- puts the written words in. A course's words are in its .notes.txt: 'moves :: note' is a note on the last of
+  those moves, wherever it's played from that position; 'moves => title | what next' names the line that ends
+  there and says what to do from its last position. A comment before a chapter's first move is its introduction.
+- checks claims.txt: what the words say about moves that aren't in a course ('take on e5 and you're lost').
 
-Usage, from backend/:
-    .venv/bin/python tools/grow_course.py data/courses/seeds/ponziani.pgn data/courses/ponziani.pgn
+The result goes in data/courses/<course>.pgn, and the engine's verdict on each line in seeds/checks.json, so the
+tests can tell, without an engine, that every line shipped has been checked.
 
-Engine results are kept in a cache file (--cache), so growing the course again after editing the seed only
-analyses the positions that are new.
+Usage, from backend/ (all the courses, or just some):
+    .venv/bin/python tools/grow_course.py
+    .venv/bin/python tools/grow_course.py ponziani london
+
+Engine results are kept in a cache file (--cache), so doing it again after an edit only analyses the positions
+that are new.
+
+When a course is rewritten, --replaces OLD.pgn (the course as it was) records in data/courses/moved.json which of
+its lines carries on each old one, so the student's progress moves over (app/courses.py).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
+from collections.abc import Iterator
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import chess
@@ -41,42 +45,36 @@ import chess.pgn
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.config import find_stockfish  # noqa: E402
+from app.courses import CLOSING, DATA, TITLE, line_id, parse, problems, successor, unfinished  # noqa: E402
 from app.engine import THREAT_DEPTH, Line  # noqa: E402
 from app.explain import why  # noqa: E402
 from app.grading import win_percent  # noqa: E402
+from app.storage import read_json, write_json  # noqa: E402
 
-TOLERANCE = 3.0
-WIDTH = 6.0
-EXTRA = 2  # at most this many engine alternatives per opponent position
-WINNING = 85.0
+SEEDS = DATA / "seeds"
+TOLERANCE = 4.0
 MISTAKE = 10.0
 BLUNDER = 20.0
+LOW = 45.0
 
 
 class Analyser:
-    def __init__(self, cache: Path | None, depth: int, seconds: float):
+    def __init__(self, cache: Path, nodes: int, threads: int):
         self.engine = chess.engine.SimpleEngine.popen_uci(find_stockfish())
-        self.engine.configure({"Threads": max(1, (os.cpu_count() or 2) - 2), "Hash": 1024})
-        self.limit = chess.engine.Limit(depth=depth, time=seconds)
+        self.engine.configure({"Threads": threads, "Hash": 128})
+        # Positions searched, not seconds: the answer doesn't depend on what else the computer is doing.
+        self.limit = chess.engine.Limit(nodes=nodes)
         self.cache_path = cache
-        self.cache: dict[str, list] = json.loads(cache.read_text()) if cache and cache.is_file() else {}
+        self.cache: dict[str, list] = json.loads(cache.read_text()) if cache.is_file() else {}
         self.runs = 0
 
-    def lines(self, board: chess.Board, multipv: int) -> list[tuple[str, float]]:
-        """The engine's best moves (UCI) with the win% each leaves the side to move, best first."""
-        key = f"{board.epd()}|{multipv}"
+    def best(self, board: chess.Board) -> tuple[str, float]:
+        """The engine's best move (UCI) with the win% it leaves the side to move."""
+        key = f"{board.epd()}|1"
         if key not in self.cache:
-            infos = self.engine.analyse(board, self.limit, multipv=multipv)
-            self.cache[key] = [
-                [info["pv"][0].uci(), round(win_percent(info["score"].pov(board.turn)), 1)]
-                for info in infos
-                if info.get("pv") and "score" in info
-            ]
-            self.runs += 1
-            if self.runs % 25 == 0:
-                self.save()
-                print(f"  ...{self.runs} positions analysed", flush=True)
-        return [(uci, win) for uci, win in self.cache[key]]
+            [info] = self.engine.analyse(board, self.limit, multipv=1)
+            self._remember(key, [[info["pv"][0].uci(), round(win_percent(info["score"].pov(board.turn)), 1)]])
+        return tuple(self.cache[key][0])
 
     def win_after(self, board: chess.Board, move: chess.Move) -> float:
         """The win% that `move` leaves the side that plays it."""
@@ -86,7 +84,7 @@ class Analyser:
             return 100.0
         if after.is_game_over():
             return 50.0
-        return 100 - self.lines(after, 1)[0][1]
+        return 100 - self.best(after)[1]
 
     def threat(self, board: chess.Board) -> Line | None:
         """What the side that just moved would play if it could move again: a null-move search, as
@@ -98,218 +96,257 @@ class Analyser:
             passed = board.copy(stack=False)
             passed.push(chess.Move.null())
             probe = chess.Board(passed.fen())  # engines don't take a null move in a move list
-            info = self.engine.analyse(probe, chess.engine.Limit(depth=THREAT_DEPTH, time=self.limit.time))
+            info = self.engine.analyse(probe, chess.engine.Limit(depth=THREAT_DEPTH))
             pv, score = info.get("pv") or [], info.get("score")
             if not pv or score is None:
-                self.cache[key] = None
+                found = None
             else:
                 score = score.pov(probe.turn)
-                self.cache[key] = {"pv": [m.uci() for m in pv], "mate": score.mate(), "cp": score.score()}
-            self.runs += 1
+                found = {"pv": [m.uci() for m in pv], "mate": score.mate(), "cp": score.score()}
+            self._remember(key, found)
         found = self.cache[key]
         if found is None:
             return None
         score = chess.engine.Mate(found["mate"]) if found["mate"] is not None else chess.engine.Cp(found["cp"])
         return Line(score, tuple(chess.Move.from_uci(u) for u in found["pv"]))
 
+    def _remember(self, key: str, found: object) -> None:
+        self.cache[key] = found
+        self.runs += 1
+        if self.runs % 25 == 0:
+            self.save()
+            print(f"  ...{self.runs} positions analysed", flush=True)
+
     def save(self) -> None:
-        if self.cache_path:
-            self.cache_path.write_text(json.dumps(self.cache))
+        self.cache_path.write_text(json.dumps(self.cache))
 
     def close(self) -> None:
         self.save()
         self.engine.quit()
 
 
-def path_of(node: chess.pgn.GameNode) -> str:
-    return chess.Board().variation_san(node.board().move_stack)
+Key = tuple[str, str]  # (the position before the move, as EPD; the move, UCI)
 
 
-class Grower:
-    def __init__(self, analyser: Analyser, student: chess.Color, chapter: str):
-        self.a = analyser
-        self.student = student
-        self.chapter = chapter
-        self.warnings: list[str] = []
-        self.leaf_wins: list[float] = []
-
-    def warn(self, node: chess.pgn.GameNode, text: str) -> None:
-        self.warnings.append(f"{path_of(node)}: {text}")
-
-    def grow(self, node: chess.pgn.GameNode, expand_to: int, end_at: int) -> None:
-        board = node.board()
-        if board.is_game_over():
-            return
-        if board.turn == self.student:
-            self.student_turn(node, board, expand_to, end_at)
-        else:
-            self.opponent_turn(node, board, expand_to, end_at)
-
-    def student_turn(self, node: chess.pgn.GameNode, board: chess.Board, expand_to: int, end_at: int) -> None:
-        if len(node.variations) > 1:
-            self.warn(node, f"{len(node.variations)} student moves given; keeping the first")
-            for extra in node.variations[1:]:
-                node.remove_variation(extra)
-        best_uci, best_win = self.a.lines(board, 1)[0]
-        if node.variations:
-            move = node.variations[0].move
-            mine = best_win if move.uci() == best_uci else self.a.win_after(board, move)
-            if best_win - mine > TOLERANCE:
-                best_san = board.san(chess.Move.from_uci(best_uci))
-                self.warn(node, f"{board.san(move)} gives away {best_win - mine:.1f}% (engine prefers {best_san})")
-        else:
-            node.add_variation(chess.Move.from_uci(self.fresh_move(board)))
-        self.grow(node.variations[0], expand_to, end_at)
-
-    def fresh_move(self, board: chess.Board) -> str:
-        """The engine's best move, or one nearly as good that doesn't go back to a position already on the board
-        (an engine is happy to shuffle when nothing is better, which is nothing to learn)."""
-        candidates = self.a.lines(board, 3)
-        best_win = candidates[0][1]
-        for uci, win in candidates:
-            after = board.copy()
-            after.push_uci(uci)
-            if best_win - win <= TOLERANCE and not after.is_repetition(2):
-                return uci
-        return candidates[0][0]
-
-    def opponent_turn(self, node: chess.pgn.GameNode, board: chess.Board, expand_to: int, end_at: int) -> None:
-        given = [v.move for v in node.variations]
-        last_student_move = board.fullmove_number if self.student == chess.WHITE else board.fullmove_number - 1
-        # Where the seed gives the replies, they're the ones that belong in this chapter: alternatives only go in
-        # past the seed's moves.
-        expand = not given and board.fullmove_number <= expand_to
-        lines = self.a.lines(board, 4 if expand else 1)
-        best_win = lines[0][1]
-        if not given and (last_student_move >= end_at or 100 - best_win >= WINNING or board.is_repetition(2)):
-            self.leaf_wins.append(100 - best_win)
-            return  # the line ends with the student's move
-        if expand:
-            new = [uci for uci, win in lines if best_win - win <= WIDTH and chess.Move.from_uci(uci) not in given]
-        else:
-            new = [] if given else [lines[0][0]]
-        for uci in new[:EXTRA]:
-            node.add_variation(chess.Move.from_uci(uci))
-        for child in node.variations:
-            loss = best_win - self.a.win_after(board, child.move)
-            child.nags -= {chess.pgn.NAG_MISTAKE, chess.pgn.NAG_BLUNDER}
-            if loss >= BLUNDER:
-                child.nags.add(chess.pgn.NAG_BLUNDER)
-            elif loss >= MISTAKE:
-                child.nags.add(chess.pgn.NAG_MISTAKE)
-            self.grow(child, expand_to, end_at)
+def read_moves(text: str) -> tuple[chess.Board, chess.Move]:
+    """The position before the last of some moves ('1.e4 e5 2.Nf3'), and that move. Move numbers are optional."""
+    board = chess.Board()
+    sans = [t for t in text.replace(".", ". ").split() if not t.rstrip(".").isdigit() and t.strip(".")]
+    for san in sans[:-1]:
+        board.push_san(san)
+    return board, board.parse_san(sans[-1])
 
 
-NoteKey = tuple[str, str]  # (the position before the move, as EPD; the move, UCI)
-
-
-def read_notes(path: Path) -> dict[NoteKey, str]:
-    """Written notes, one per line: the moves from the start, then '::', then the note on the last move.
-    Blank lines and lines starting with # are skipped."""
-    notes: dict[NoteKey, str] = {}
+def _entries(path: Path) -> Iterator[tuple[str, str]]:
+    """The entries of a notes file, with where they are: one a line, skipping blank lines and ones starting #."""
     for number, text in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-        text = text.strip()
-        if not text or text.startswith("#"):
-            continue
-        moves, sep, note = text.partition("::")
-        if not sep or not note.strip():
-            raise SystemExit(f"{path.name}:{number}: expected 'moves :: note'")
-        board = chess.Board()
-        # Move numbers ("3.", "3...") are optional and skipped.
-        sans = [t for t in moves.replace(".", ". ").split() if t.strip(".") and not t.strip(".").isdigit()]
-        try:
-            for san in sans[:-1]:
-                board.push_san(san)
-            last = board.parse_san(sans[-1])
-        except (ValueError, IndexError) as e:
-            raise SystemExit(f"{path.name}:{number}: {e}")
-        notes[(board.epd(), last.uci())] = " ".join(note.split())
-    return notes
+        if text.strip() and not text.strip().startswith("#"):
+            yield f"{path.name}:{number}", " ".join(text.split())
 
 
-def take_seed_notes(node: chess.pgn.GameNode, notes: dict[NoteKey, str]) -> None:
-    """Move the comments on the seed's moves into `notes` (so they go wherever the same move is played), and
-    clear them: the explanation step writes every move's comments afresh."""
-    board = node.board()
-    for child in node.variations:
-        if child.comments:
-            notes[(board.epd(), child.move.uci())] = " ".join(" ".join(child.comments).split())
-            child.comments = []
-        take_seed_notes(child, notes)
+@dataclass
+class Words:
+    """What's written by hand about a course's moves, and which of it has found its place."""
+
+    notes: dict[Key, str] = field(default_factory=dict)
+    ends: dict[Key, tuple[str, str]] = field(default_factory=dict)  # a line's last move -> its title, and what next
+    used: set[Key] = field(default_factory=set)
+
+    @classmethod
+    def read(cls, path: Path) -> Words:
+        words = cls()
+        for where, text in _entries(path):
+            try:
+                if "::" in text:
+                    moves, note = text.split("::")
+                    into, value = words.notes, note.strip()
+                else:
+                    moves, about = text.split("=>")
+                    title, closing = about.split("|")
+                    into, value = words.ends, (title.strip(), closing.strip())
+                board, move = read_moves(moves)
+            except (ValueError, IndexError) as e:
+                raise SystemExit(f"{where}: expected 'moves :: note' or 'moves => title | what next' ({e})")
+            key = (board.epd(), move.uci())
+            if key in into:
+                raise SystemExit(f"{where}: a second one for the same move")
+            into[key] = value
+        return words
+
+    def comments(self, board: chess.Board, move: chess.Move, last: bool) -> list[str]:
+        key = (board.epd(), move.uci())
+        self.used.add(key)
+        found = [self.notes[key]] if key in self.notes else []
+        if last and key in self.ends:
+            title, closing = self.ends[key]
+            found += [f"{TITLE} {title}", f"{CLOSING} {closing}"]
+        return found
+
+    def unused(self) -> list[str]:
+        return [str(text) for into in (self.notes, self.ends) for key, text in into.items() if key not in self.used]
 
 
-def explain(analyser: Analyser, node: chess.pgn.GameNode, notes: dict[NoteKey, str], used: set[NoteKey]) -> None:
-    """Give each move after `node` its comments: the written note for it, if there is one, then why it's played
-    (app/explain.py). The engine's explanation is always the last comment."""
-    board = node.board()
-    before = analyser.threat(board)
-    for child in node.variations:
-        after = board.copy()
-        after.push(child.move)
-        reason = why(board, child.move, before, analyser.threat(after))
-        key = (board.epd(), child.move.uci())
-        if key in notes:
-            used.add(key)
-            child.comments = [notes[key], reason]
-        else:
-            child.comments = [reason]
-        explain(analyser, child, notes, used)
+def read_accepted() -> dict[Key, str]:
+    """The student's moves that may cost more than TOLERANCE, or end a line under LOW, with the reason."""
+    accepted = {}
+    for where, text in _entries(SEEDS / "accepted.txt"):
+        moves, _, reason = text.partition("::")
+        board, move = read_moves(moves)
+        accepted[(board.epd(), move.uci())] = reason.strip()
+    return accepted
 
 
-def leaves(node: chess.pgn.GameNode) -> int:
-    return 1 if not node.variations else sum(leaves(child) for child in node.variations)
+def check_claims(analyser: Analyser) -> bool:
+    """Check seeds/claims.txt: 'moves :: low-high' says White's win% after those moves is in that range."""
+    fine = True
+    entries = list(_entries(SEEDS / "claims.txt"))
+    for where, text in entries:
+        moves, _, span = text.partition("::")
+        board, move = read_moves(moves)
+        low, high = map(float, span.split("-"))
+        win = analyser.win_after(board, move)
+        win = win if board.turn == chess.WHITE else 100 - win
+        if not low <= win <= high:
+            print(f"  ! {where}: White has {win:.0f}% after {moves.strip()}, not {span.strip()}")
+            fine = False
+    print(f"\nclaims: {len(entries)} checked")
+    return fine
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("seed", type=Path)
-    parser.add_argument("out", type=Path)
-    parser.add_argument("--depth", type=int, default=20)
-    parser.add_argument("--seconds", type=float, default=0.8, help="time cap per position")
-    parser.add_argument("--cache", type=Path, default=None, help="JSON file to keep engine results in")
-    parser.add_argument("--notes", type=Path, default=None,
-                        help="written notes ('moves :: note' lines); by default the seed's .notes.txt, if there is one")
-    args = parser.parse_args()
+@dataclass
+class Checked:
+    """What the engine made of one course."""
 
+    losses: dict[str, float] = field(default_factory=dict)  # the student's moves (as a line) -> win% given away
+    accepted: dict[str, float] = field(default_factory=dict)  # the same, for the moves in accepted.txt
+    ends: dict[str, float] = field(default_factory=dict)  # each line -> the student's win% at the end
+    lines: dict[str, dict] = field(default_factory=dict)  # by line id, for checks.json
+    failures: list[str] = field(default_factory=list)
+
+
+def check(analyser: Analyser, game: chess.pgn.Game, student: chess.Color, words: Words,
+          accepted: dict[Key, str], found: Checked) -> None:
+    """Check one chapter, marking the opponent's mistakes and writing every move's comments."""
+
+    def visit(node: chess.pgn.GameNode, worst: float) -> None:
+        board = node.board()
+        if not node.variations:
+            return
+        best, best_win = analyser.best(board)
+        before = analyser.threat(board)
+        for child in node.variations:
+            move = child.move
+            key = (board.epd(), move.uci())
+            win = best_win if move.uci() == best else analyser.win_after(board, move)
+            loss = max(0.0, round(best_win - win, 1))
+            after = child.board()
+            here = chess.Board().variation_san(after.move_stack)
+            lost = worst
+            if board.turn == student:
+                (found.accepted if key in accepted else found.losses)[here] = loss
+                if loss > TOLERANCE and key not in accepted:
+                    better = board.san(chess.Move.from_uci(best))
+                    found.failures.append(f"{here}: gives away {loss:.1f}% (engine: {better})")
+                lost = worst if key in accepted else max(worst, loss)
+            else:
+                child.nags -= {chess.pgn.NAG_MISTAKE, chess.pgn.NAG_BLUNDER}
+                if loss >= MISTAKE:
+                    child.nags.add(chess.pgn.NAG_BLUNDER if loss >= BLUNDER else chess.pgn.NAG_MISTAKE)
+            last = not child.variations
+            reason = why(board, move, before, analyser.threat(after))
+            child.comments = [*words.comments(board, move, last), reason]
+            if last:
+                # From the position itself, so it doesn't matter whose search it came from.
+                end = 100.0 if after.is_checkmate() else round(100 - analyser.best(after)[1], 1)
+                found.ends[here] = end
+                found.lines[line_id(tuple(m.uci() for m in after.move_stack))] = {"end": end, "worst": lost}
+                if end < LOW and key not in accepted:
+                    found.failures.append(f"{here}: ends at {end:.0f}% for the student")
+            visit(child, lost)
+
+    visit(game, 0.0)
+
+
+def read_games(path: Path) -> list[chess.pgn.Game]:
     games = []
-    with args.seed.open(encoding="utf-8") as file:
+    with path.open(encoding="utf-8") as file:
         while (game := chess.pgn.read_game(file)) is not None:
             if game.errors:
-                raise SystemExit(f"{game.headers.get('Event')}: {game.errors}")
+                raise SystemExit(f"{path.name}: {game.headers.get('Event')}: {game.errors}")
             games.append(game)
-    notes_path = args.notes or args.seed.with_suffix(".notes.txt")
-    notes = read_notes(notes_path) if notes_path.is_file() else {}
+    return games
+
+
+def grow(cid: str, analyser: Analyser, accepted: dict[Key, str]) -> bool:
+    """Make one course from its seed, and say how the check went. False if something needs fixing."""
+    games = read_games(SEEDS / f"{cid}.pgn")
+    words = Words.read(SEEDS / f"{cid}.notes.txt")
+    found = Checked()
     for game in games:
-        take_seed_notes(game, notes)
-    used: set[NoteKey] = set()
+        student = chess.WHITE if game.headers.get("Side", "white") == "white" else chess.BLACK
+        check(analyser, game, student, words, accepted, found)
 
-    analyser = Analyser(args.cache, args.depth, args.seconds)
-    total = 0
-    try:
-        for game in games:
-            chapter = game.headers["Event"]
-            student = chess.WHITE if game.headers.get("Side", "white") == "white" else chess.BLACK
-            grower = Grower(analyser, student, chapter)
-            grower.grow(game, int(game.headers.get("ExpandTo", 0)), int(game.headers["EndAt"]))
-            explain(analyser, game, notes, used)
-            n = leaves(game)
-            total += n
-            wins = grower.leaf_wins
-            spread = f"student's win% at the ends {min(wins):.0f}-{max(wins):.0f}" if wins else ""
-            print(f"{chapter}: {n} lines. {spread}", flush=True)
-            for warning in grower.warnings:
-                print(f"  ! {warning}", flush=True)
-    finally:
-        analyser.close()
-
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    with args.out.open("w", encoding="utf-8") as file:
+    out = DATA / f"{cid}.pgn"
+    with out.open("w", encoding="utf-8") as file:
         for game in games:
             print(game, file=file, end="\n\n")
-    print(f"{total} lines in {len(games)} chapters, {len(used)} written notes -> {args.out}")
-    for key in notes.keys() - used:
-        print(f"  ! a written note matches no move in the course: {notes[key][:60]}...")
+    write_json(SEEDS / "checks.json", {**read_json(SEEDS / "checks.json", {}), cid: found.lines})
+
+    course = parse(out)
+    worst = max(found.losses, key=found.losses.get)
+    lowest, highest = min(found.ends, key=found.ends.get), max(found.ends, key=found.ends.get)
+    lengths = [len(line.moves[0 if course.side == "white" else 1::2]) for line in course.lines]
+    print(f"\n{cid}: {len(course.lines)} lines in {len(course.chapters)} chapters, {min(lengths)}-{max(lengths)} moves")
+    print(f"  worst student move  {found.losses[worst]:.1f}%  {worst}")
+    for path, loss in found.accepted.items():
+        print(f"  accepted            {loss:.1f}%  {path}")
+    print(f"  line ends           {found.ends[lowest]:.0f}% ({lowest})\n"
+          f"                      to {found.ends[highest]:.0f}% ({highest})")
+    wrong = found.failures + problems(course) + unfinished(course)
+    wrong += [f"written for a move that isn't in the course: {text[:70]}" for text in words.unused()]
+    for text in wrong:
+        print(f"  ! {text}")
+    return not wrong
+
+
+def replaces(old_path: Path, cid: str) -> None:
+    """Record which line of the course now carries on each line of the one it replaces."""
+    old, now = parse(old_path), parse(DATA / f"{cid}.pgn")
+    entries = []
+    for line in old.lines:
+        if now.line(line.id):
+            continue  # still in the course, under the same id
+        new = successor(line.moves, now)
+        entries.append({"id": line.id, "moves": " ".join(line.sans), "now": new.id if new else None})
+    path = DATA / "moved.json"
+    write_json(path, {**read_json(path, {}), cid: entries})
+    print(f"{sum(e['now'] is not None for e in entries)} of {len(entries)} old lines carried on -> {path}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("courses", nargs="*", help="course ids; all of them by default")
+    parser.add_argument("--nodes", type=int, default=600_000, help="how much to search in each position")
+    parser.add_argument("--threads", type=int, default=1)
+    parser.add_argument("--cache", type=Path, default=SEEDS / "engine-cache.json",
+                        help="JSON file to keep engine results in")
+    parser.add_argument("--replaces", type=Path, default=None, metavar="OLD.pgn",
+                        help="the course as it was (one course only): record where its lines went")
+    args = parser.parse_args()
+    if args.replaces and len(args.courses) != 1:
+        parser.error("--replaces needs the one course it was")
+
+    accepted = read_accepted()
+    analyser = Analyser(args.cache, args.nodes, args.threads)
+    try:
+        fine = [grow(cid, analyser, accepted) for cid in args.courses or sorted(p.stem for p in SEEDS.glob("*.pgn"))]
+        fine.append(check_claims(analyser))
+    finally:
+        analyser.close()
+    if args.replaces:
+        replaces(args.replaces, args.courses[0])
+    return 0 if all(fine) else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

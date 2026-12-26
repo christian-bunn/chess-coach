@@ -1,0 +1,391 @@
+/* Opening courses */
+
+.courses-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(430px, 100%), 1fr));
+  gap: 16px;
+}
+.courses-card {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+}
+.courses-card.big {
+  border-color: var(--accent);
+}
+.courses-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+  align-self: stretch;
+}
+.courses-card-text h3 {
+  font-size: 1.2rem;
+}
+.courses-card-moves {
+  color: var(--accent-text);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.courses-card-text p {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.courses-card-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.courses-card-foot .progress-bar {
+  flex: 1 1 100%;
+}
+.courses-mini {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  width: 128px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.courses-mini > span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+}
+.courses-mini > .moved {
+  box-shadow: inset 0 0 0 10px rgba(240, 186, 62, 0.55);
+}
+.courses-mini svg {
+  width: 100%;
+  height: 100%;
+}
+
+.courses-due {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+  padding: 18px 22px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+.courses-due strong {
+  font-family: var(--display);
+  font-size: 1.2rem;
+}
+
+/* A course */
+
+.courses-hero {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.courses-hero .courses-mini {
+  width: 168px;
+}
+.courses-hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+.courses-hero .ring {
+  align-self: flex-start;
+}
+.courses-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+.courses-chapter-intro {
+  color: var(--muted);
+  max-width: 76ch;
+}
+.courses-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.courses-line-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.courses-line {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 11px 16px 11px 12px;
+  background: var(--surface);
+  border-radius: 12px;
+  text-align: left;
+  font-weight: inherit;
+}
+.courses-line.next {
+  border-color: var(--accent);
+}
+.courses-line-state {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--muted);
+}
+.courses-line-state.known {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.courses-line-state.due {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.courses-line-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.courses-line-text strong {
+  font-weight: 640;
+}
+.courses-line-text span {
+  color: var(--muted);
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.courses-line-when {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* A line on the board */
+
+.courses-run {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+}
+.courses-run-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.courses-run-head .progress-bar {
+  flex: 1;
+}
+.courses-run-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.courses-run-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: auto;
+}
+.courses-kicker {
+  color: var(--accent-text);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.courses-prompt {
+  font-size: 1.12rem;
+}
+.courses-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.courses-intro p {
+  font-size: 1.06rem;
+}
+.courses-yours {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px 16px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+.courses-story {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 1.06rem;
+}
+.courses-story-move {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35em;
+  font-family: var(--display);
+  font-size: 1.3rem;
+}
+.courses-story-move .icon {
+  color: var(--good);
+}
+.courses-story-move .chip {
+  font-family: inherit;
+  font-size: 0.78rem;
+}
+.courses-story.quiet {
+  font-size: 0.98rem;
+}
+.courses-story.quiet .courses-story-move {
+  font-size: 1.04rem;
+}
+/* What the engine sees, after the plan: there to look at, not to compete. */
+.courses-note {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.courses-result {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.courses-result > .icon {
+  margin-top: 2px;
+  color: var(--accent-text);
+}
+.courses-result.good > .icon {
+  color: var(--good);
+}
+.courses-result p {
+  color: var(--muted);
+}
+.courses-recap {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.courses-recap summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.courses-recap .courses-story {
+  margin-top: 14px;
+}
+
+.courses-moves {
+  list-style: none;
+  margin: 0;
+  padding: 12px 0 0;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.courses-moves li {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.courses-move-number {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.courses-move {
+  min-height: 0;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
+}
+.courses-move.mine {
+  color: var(--text);
+  font-weight: 680;
+}
+.courses-move.trap {
+  color: var(--bad);
+}
+.courses-move.now {
+  background: var(--raised);
+}
+button.courses-move.now {
+  background: var(--accent-soft);
+}
+
+/* With the panel under the board, what to do now is what has to be in view. */
+@media (max-width: 1000px) {
+  .courses-run-body > .courses-result {
+    order: -2;
+  }
+  .courses-run-body > .courses-yours,
+  .courses-run-body > .courses-actions {
+    order: -1;
+  }
+}
+@media (max-width: 760px) {
+  .courses-run {
+    gap: 12px;
+  }
+  .courses-run-head {
+    display: none;
+  }
+  .courses-card {
+    gap: 14px;
+    padding: 14px;
+  }
+  .courses-mini,
+  .courses-hero .courses-mini {
+    width: 92px;
+  }
+  .courses-hero {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .courses-hero-text {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .courses-hero .ring {
+    margin-left: auto;
+  }
+  .courses-line {
+    gap: 10px;
+    padding: 10px;
+  }
+  .courses-line-text span {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .courses-line-when {
+    max-width: 82px;
+    text-align: right;
+  }
+  button.courses-move {
+    min-height: 34px;
+  }
+}

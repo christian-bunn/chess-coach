@@ -1,25 +1,31 @@
 """Opening courses: a repertoire learned line by line, each line on its own spaced-repetition schedule.
 
-A course is a PGN file in data/courses/ (grown from a hand-written seed by tools/grow_course.py), one game per
-chapter, whose headers name the course (Course) and the side the student plays (Side). Every path from the start
-to the end of a variation is a line. At each of the student's turns a course has exactly one move, the
+A course is a PGN file in data/courses/ (made from a hand-written seed by tools/grow_course.py), one game per
+chapter, whose headers name the course (Course) and the side the student plays (Side). What it's about, who it
+suits and its main plan are in data/courses/courses.json, which also puts the courses in order. Every path from
+the start to the end of a variation is a line. At each of the student's turns a course has exactly one move, the
 repertoire move, while the opponent can have many replies. Opponent moves marked ? or ?? are mistakes the line
-shows how to punish. A move's last comment says why it's played, from the engine (see app/explain.py); any
-comments before it are written notes on the plan. A comment before a chapter's first move introduces it.
+shows how to punish. A move's last comment says why it's played, from the board and the engine (see
+app/explain.py); any comments before it are written notes on the plan. On a line's last move, a comment starting
+"Line:" is the line's title and one starting "From here:" says what to do next. A comment before a chapter's
+first move introduces it.
 
 A line starts out new. Once it has been learned (played through with the moves shown) it's due straight away,
 to be played from memory; after that, each run of a due line is a review, scheduled like the puzzles: a clean
 run brings it back later than last time (a day, then 3 days, a week, ...), and a mistake brings it back the next
 day. Running a line that isn't due doesn't change its schedule. Progress is kept as JSON in the progress folder,
 one file per course.
+
+A line's id comes from its moves, so when a course is rewritten its old lines' ids mean nothing in the new one.
+data/courses/moved.json says which new line, if any, carries on each old one, and a progress file moves over when
+it's loaded: nothing the student has learned is lost.
 """
 
 from __future__ import annotations
 
 import hashlib
-import json
-import os
-from dataclasses import asdict, dataclass, field
+from collections.abc import Iterable, Mapping
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from functools import cache
 from pathlib import Path
@@ -28,13 +34,15 @@ import chess
 import chess.pgn
 
 from .puzzles import INTERVALS, MASTERED_STREAK
+from .storage import iso, read_json, write_json
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "courses"
 TRAP_NAGS = frozenset({chess.pgn.NAG_MISTAKE, chess.pgn.NAG_BLUNDER})
-
-
-def _iso(t: datetime) -> str:
-    return t.astimezone(UTC).isoformat(timespec="seconds")
+# How the comments on a line's last move that are about the whole line begin.
+TITLE = "Line:"
+CLOSING = "From here:"
+# How long a line may be, in the student's moves: long enough to reach a plan, short enough to remember.
+SHORTEST, LONGEST = 5, 10
 
 
 @dataclass(frozen=True)
@@ -46,6 +54,8 @@ class CourseLine:
     traps: tuple[int, ...]  # indexes of the opponent's moves that are mistakes (marked ? or ??)
     notes: tuple[str, ...] = ()  # why each move is played, from the engine (its last PGN comment); "" if none
     ideas: tuple[str, ...] = ()  # a written note on the plan behind each move (any comments before that); "" if none
+    title: str = ""  # a few words to know the line by
+    closing: str = ""  # what to do from its last position
 
 
 @dataclass(frozen=True)
@@ -56,6 +66,13 @@ class Course:
     chapters: tuple[str, ...]
     lines: tuple[CourseLine, ...]
     intros: tuple[str, ...] = ()  # each chapter's introduction (the comment before its first move); "" if none
+    # From courses.json; empty for a course that isn't in it.
+    description: str = ""
+    suits: str = ""  # who it's for
+    plan: str = ""  # the main plan, in a couple of sentences
+    level: str = ""
+    position: str = ""  # the moves (SAN) to the position it's known by, for a picture of it
+    order: int = 1000  # where it goes in the list, and which to recommend first
 
     @property
     def color(self) -> chess.Color:
@@ -73,11 +90,16 @@ def _clean(texts: list[str]) -> str:
     return " ".join(" ".join(texts).split())
 
 
+def _about_line(comments: list[str], start: str) -> str:
+    return next((_clean([c]).removeprefix(start).strip() for c in comments if _clean([c]).startswith(start)), "")
+
+
 def _paths(node: chess.pgn.GameNode, board: chess.Board, moves: list[str], sans: list[str], traps: list[int],
            notes: list[str], ideas: list[str]):
-    """Every path from `node` to the end of a variation: (moves, sans, traps, notes, ideas)."""
+    """Every path from `node` to the end of a variation, as a CourseLine's fields after `chapter`."""
     if not node.variations:
-        yield tuple(moves), tuple(sans), tuple(traps), tuple(notes), tuple(ideas)
+        yield (tuple(moves), tuple(sans), tuple(traps), tuple(notes), tuple(ideas),
+               _about_line(node.comments, TITLE), _about_line(node.comments, CLOSING))
         return
     for child in node.variations:
         index = len(moves)
@@ -85,7 +107,7 @@ def _paths(node: chess.pgn.GameNode, board: chess.Board, moves: list[str], sans:
         moves.append(child.move.uci())
         # The engine's explanation is the last comment; any before it are written notes.
         notes.append(_clean(child.comments[-1:]))
-        ideas.append(_clean(child.comments[:-1]))
+        ideas.append(_clean([c for c in child.comments[:-1] if not _clean([c]).startswith((TITLE, CLOSING))]))
         if child.nags & TRAP_NAGS:
             traps.append(index)
         board.push(child.move)
@@ -112,17 +134,20 @@ def parse(path: Path) -> Course:
                 side = game.headers.get("Side", side)
             chapters.append(game.headers.get("Event", f"Chapter {len(chapters) + 1}"))
             intros.append(_clean(game.comments))
-            for moves, sans, traps, notes, ideas in _paths(game, game.board(), [], [], [], [], []):
-                lines.append(CourseLine(line_id(moves), len(chapters) - 1, moves, sans, traps, notes, ideas))
+            for moves, *rest in _paths(game, game.board(), [], [], [], [], []):
+                lines.append(CourseLine(line_id(moves), len(chapters) - 1, moves, *rest))
     # A line that's the start of a longer one is learned along with it.
     keys = {" ".join(line.moves) for line in lines}
     lines = [line for line in lines if not any(k.startswith(" ".join(line.moves) + " ") for k in keys)]
-    return Course(path.stem, name, side, tuple(chapters), tuple(lines), tuple(intros))
+    listed = read_json(path.parent / "courses.json", [])
+    about = next(({**entry, "order": i} for i, entry in enumerate(listed) if entry["id"] == path.stem), {"id": path.stem})
+    return Course(name=name, side=side, chapters=tuple(chapters), lines=tuple(lines), intros=tuple(intros), **about)
 
 
 def problems(course: Course) -> list[str]:
-    """What's wrong with a course: a position where the student has more than one repertoire move (whichever
-    moves reach it), or the same line twice."""
+    """What's wrong with a course's moves: a position where the student has more than one repertoire move
+    (whichever moves reach it), the same line twice, a line that ends on the opponent's move, or one that comes
+    back to a position it has been in."""
     found = []
     chosen: dict[str, tuple[str, str]] = {}  # position -> (the student's move there, the line it's from)
     seen: set[str] = set()
@@ -139,16 +164,66 @@ def problems(course: Course) -> list[str]:
                     found.append(f"{' '.join(line.sans)}: plays {san} where {other_line} plays {other_move}")
                 chosen.setdefault(key, (uci, " ".join(line.sans)))
             board.push_uci(uci)
+            if board.is_repetition(2):
+                found.append(f"{' '.join(line.sans)}: repeats a position with {san}")
+        if board.turn == course.color:
+            found.append(f"{' '.join(line.sans)}: ends on the opponent's move")
+    return found
+
+
+def unfinished(course: Course) -> list[str]:
+    """What a course still needs before it can ship: words that are missing, or a line that's too short or long.
+    (A short line is fine when the opponent has blundered: it ends once the punishment has landed.)"""
+    found = [f"no {name}" for name in ("description", "suits", "plan", "level") if not getattr(course, name)]
+    found += [f"{chapter}: no introduction" for chapter, intro in zip(course.chapters, course.intros) if not intro]
+    for line in course.lines:
+        where = " ".join(line.sans)
+        found += [f"{where}: no {name}" for name in ("title", "closing") if not getattr(line, name)]
+        if not all(line.notes):
+            found.append(f"{where}: a move without an explanation")
+        found += [f"{where}: {line.sans[i]} is a mistake, but nothing says why" for i in line.traps if not line.ideas[i]]
+        first = 0 if course.side == "white" else 1
+        mine = line.ideas[first::2]
+        if sum(map(bool, mine)) * 2 <= len(mine):
+            found.append(f"{where}: written notes on only {sum(map(bool, mine))} of the student's {len(mine)} moves")
+        if len(mine) > LONGEST or (len(mine) < SHORTEST and not line.traps):
+            found.append(f"{where}: {len(mine)} moves long")
     return found
 
 
 @cache
 def courses() -> tuple[Course, ...]:
-    return tuple(parse(path) for path in sorted(DATA.glob("*.pgn")))
+    """The courses, in the order to show and recommend them."""
+    return tuple(sorted((parse(path) for path in DATA.glob("*.pgn")), key=lambda c: (c.order, c.id)))
 
 
 def course(cid: str) -> Course | None:
     return next((c for c in courses() if c.id == cid), None)
+
+
+# ------------------------------------------------------------------------------------- a course rewritten
+
+
+def _shared(a: tuple[str, ...], b: tuple[str, ...]) -> int:
+    """How many moves two lines have in common from the start."""
+    return next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+
+
+def successor(moves: tuple[str, ...], course: Course) -> CourseLine | None:
+    """The line of `course` that carries on an old line with these moves: the one that goes the same way for
+    longest, as long as that includes the opponent's reply that sets it apart from the course's other lines.
+    None if the old line leaves the course before then: whoever learned it hasn't learned any line there is now."""
+    if not course.lines:
+        return None
+    best = max(course.lines, key=lambda line: _shared(moves, line.moves))
+    apart = max((_shared(best.moves, line.moves) for line in course.lines if line is not best), default=0)
+    return best if _shared(moves, best.moves) > apart else None
+
+
+@cache
+def moved_lines(cid: str) -> Mapping[str, str]:
+    """For a course that has been rewritten: each old line's id, and the id of the line that carries it on."""
+    return {old["id"]: old["now"] for old in read_json(DATA / "moved.json", {}).get(cid, []) if old["now"]}
 
 
 # --------------------------------------------------------------------------------------------- progress
@@ -166,28 +241,45 @@ class LineProgress:
 
 @dataclass
 class CourseProgress:
-    """The student's progress through one course, by line id."""
+    """The student's progress through one course, by line id. The file's name is the course's id."""
 
     path: Path
     clock: object = field(default=lambda: datetime.now(UTC))
     lines: dict[str, LineProgress] = field(default_factory=dict)
+    # Lines from before the course was rewritten that now count as another line, as they were.
+    moved: dict[str, LineProgress] = field(default_factory=dict)
 
     @classmethod
     def load(cls, path: Path, clock=lambda: datetime.now(UTC)) -> CourseProgress:
-        progress = cls(path, clock)
-        if path.is_file():
-            data = json.loads(path.read_text(encoding="utf-8"))
-            progress.lines = {lid: LineProgress(**p) for lid, p in data.get("lines", {}).items()}
+        data = read_json(path, {})
+        lines, moved = (
+            {lid: LineProgress(**p) for lid, p in data.get(key, {}).items()} for key in ("lines", "moved")
+        )
+        progress = cls(path, clock, lines, moved)
+        progress._carry_over(moved_lines(path.stem))
         return progress
 
+    def _carry_over(self, now: Mapping[str, str]) -> None:
+        """Move progress on old lines to the lines that carry them on. An old line's entry is then set aside in
+        `moved`, so this happens once: if the student puts the new line back to new, it stays that way."""
+        old = sorted((lid for lid in self.lines if lid in now), key=lambda lid: self.lines[lid].due)
+        for lid in old:
+            entry = self.moved[lid] = self.lines.pop(lid)
+            # Two old lines can become one: the one due first stands.
+            self.lines.setdefault(now[lid], replace(entry))
+
     def _now(self) -> str:
-        return _iso(self.clock())
+        return iso(self.clock())
+
+    def due(self, course: Course) -> list[CourseLine]:
+        """The course's lines that are due, the one that has waited longest first."""
+        now = self._now()
+        waiting = [line for line in course.lines if line.id in self.lines and self.lines[line.id].due <= now]
+        return sorted(waiting, key=lambda line: self.lines[line.id].due)
 
     def _save(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"version": 1, "lines": {k: asdict(v) for k, v in self.lines.items()}}, indent=1))
-        os.replace(tmp, self.path)  # all or nothing, so a crash can't leave half a file
+        entries = {key: {lid: asdict(p) for lid, p in getattr(self, key).items()} for key in ("lines", "moved")}
+        write_json(self.path, {"version": 2, **entries})
 
     def learn(self, lid: str) -> LineProgress:
         """Mark a line learned: it's due straight away, to be played from memory. Learning it again keeps its
@@ -215,7 +307,7 @@ class CourseProgress:
             line.streak = 0
             line.lapses += 1
             days = INTERVALS[0]
-        line.due = _iso(self.clock() + timedelta(days=days))
+        line.due = iso(self.clock() + timedelta(days=days))
         self._save()
         return line, True
 
@@ -237,3 +329,56 @@ class CourseProgress:
             "due": sum(p.due <= now for p in mine),
             "mastered": sum(p.streak >= MASTERED_STREAK for p in mine),
         }
+
+
+@dataclass(frozen=True)
+class NextUp:
+    """The next thing to do in the courses."""
+
+    kind: str  # "review" (a line is due), "learn" (the next new line of a course under way) or "start" (a new course)
+    course: str  # its id
+    name: str
+    line: str  # the line's id
+    title: str
+    due: int  # lines due in this course
+    learned: int  # and how far the student has got in it
+    total: int
+
+
+def _next(kind: str, c: Course, line: CourseLine, mine: CourseProgress | None) -> NextUp:
+    counts = mine.summary(c) if mine else {"due": 0, "learned": 0, "total": len(c.lines)}
+    return NextUp(kind, c.id, c.name, line.id, line.title, counts["due"], counts["learned"], counts["total"])
+
+
+def due_lines(progress: Mapping[str, CourseProgress], among: Iterable[Course] | None = None) -> list[NextUp]:
+    """Every line that's due, in any course, the one that has waited longest first. `progress` is by course id; a
+    course the student hasn't touched can be left out."""
+    found = [
+        (progress[c.id].lines[line.id].due, _next("review", c, line, progress[c.id]))
+        for c in (courses() if among is None else among) if c.id in progress for line in progress[c.id].due(c)
+    ]
+    return [line for _, line in sorted(found, key=lambda pair: pair[0])]
+
+
+def next_new(progress: Mapping[str, CourseProgress], among: Iterable[Course] | None = None) -> NextUp | None:
+    """The next line to learn: in the course the student is part-way through (the one they last learned a line of), or
+    else the first line of the first course they haven't started, in the order the courses are listed. None when
+    every line of every course is learned."""
+    found = tuple(courses() if among is None else among)
+    learned = {
+        c.id: [progress[c.id].lines[line.id].learned for line in c.lines if line.id in progress[c.id].lines]
+        if c.id in progress else [] for c in found
+    }
+    under_way = [c for c in found if 0 < len(learned[c.id]) < len(c.lines)]
+    if under_way:
+        c = max(under_way, key=lambda c: max(learned[c.id]))
+        return _next("learn", c, next(line for line in c.lines if line.id not in progress[c.id].lines), progress[c.id])
+    c = next((c for c in found if c.lines and not learned[c.id]), None)
+    return _next("start", c, c.lines[0], progress.get(c.id)) if c else None
+
+
+def next_up(progress: Mapping[str, CourseProgress], among: Iterable[Course] | None = None) -> NextUp | None:
+    """What to do next in the courses: the line that has been due longest, in any of them, or else the next new one.
+    None when everything is learned and nothing is due."""
+    found = tuple(courses() if among is None else among)
+    return next(iter(due_lines(progress, found)), None) or next_new(progress, found)

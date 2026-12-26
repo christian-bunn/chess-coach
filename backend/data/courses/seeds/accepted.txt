@@ -1,0 +1,3 @@
+# The student's moves that may cost more than tools/grow_course.py allows, or end a line below its limit, and why.
+#   moves :: reason
+

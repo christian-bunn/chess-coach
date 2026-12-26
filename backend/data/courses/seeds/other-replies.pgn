@@ -1,0 +1,23 @@
+[Event "The Sicilian: 1...c5"]
+[Course "Other Defences to 1.e4"]
+[Side "white"]
+
+{ Black fights for d4 from the side. Your answer is 2.c3, the same idea as in the Ponziani: get d4 ready, and take back with the c-pawn, so you have two pawns in the centre. If Black lets you keep them, you simply develop behind them. If Black hits them with ...d5, the queen comes out early and you chase her. } 1. e4 c5 2. c3 d6 ( 2... Nc6 3. d4 cxd4 4. cxd4 d5 5. exd5 Qxd5 6. Nf3 Nf6 7. Nc3 Qa5 8. d5 ) ( 2... Nf6 3. e5 Nd5 4. d4 cxd4 5. cxd4 d6 6. Nf3 Nc6 7. Bc4 e6 8. O-O ) 3. d4 cxd4 4. cxd4 Nf6 5. Nc3 g6 6. Nf3 Bg7 7. Be2 O-O 8. O-O *
+
+[Event "The French: 1...e6"]
+[Course "Other Defences to 1.e4"]
+[Side "white"]
+
+{ Black gets ...d5 ready and shuts in the bishop on c8. Push past with 3.e5: your pawns take space and leave Black cramped. Black will attack d4 with everything, so your job is to hold it, with c3 and Nf3. When the kingside pieces are missing, look at h7. } 1. e4 e6 2. d4 d5 3. e5 c5 4. c3 Nc6 ( 4... cxd4 5. cxd4 Bb4+ 6. Nc3 Nc6 7. Nf3 Nge7 8. Bd3 O-O 9. Bxh7+ Kxh7 10. Ng5+ ) 5. Nf3 Qb6 6. a3 Nh6 7. b4 *
+
+[Event "The Caro-Kann: 1...c6"]
+[Course "Other Defences to 1.e4"]
+[Side "white"]
+
+{ Like the French, but Black's bishop on c8 isn't shut in. The simple answer is to trade on d5 and set up the same way every time: Bd3, c3, Bf4 and Nf3, then castle. Your bishop on d3 takes the diagonal that Black's bishop wants. } 1. e4 c6 2. d4 d5 3. exd5 cxd5 4. Bd3 Nc6 5. c3 Nf6 6. Bf4 Bg4 ( 6... e6 7. Nf3 Bd6 8. Bxd6 Qxd6 9. O-O ) 7. Qb3 Qd7 8. Nd2 e6 9. Ngf3 *
+
+[Event "The Scandinavian: 1...d5"]
+[Course "Other Defences to 1.e4"]
+[Side "white"]
+
+{ Take the pawn. If the queen takes back, Nc3 chases her and you get a free developing move. Then d4 and Nf3 give you an easy game, wherever she goes. If Black plays 2...Nf6 instead, don't hang on to the pawn: take the centre with d4. } 1. e4 d5 2. exd5 Qxd5 ( 2... Nf6 3. d4 Nxd5 4. Nf3 Bg4 5. Be2 e6 6. O-O Be7 7. c4 Nb6 8. Nc3 O-O 9. h3 ) 3. Nc3 Qa5 ( 3... Qe5+ 4. Be2 Bg4 5. d4 Bxe2 6. Ngxe2 Qa5 7. O-O ) 4. d4 Nf6 5. Nf3 Bg4 6. h3 Bh5 7. g4 Bg6 8. Ne5 *

@@ -1,0 +1,23 @@
+[Event "Black sets up with ...d5 and ...e6"]
+[Course "London System"]
+[Side "white"]
+
+{ This is the heart of the London. Your pawns go on c3, d4 and e3, like a pyramid, and your bishop is already outside them on f4. Then come Bd3, Nbd2 and the move you're always looking for: a knight on e5. If Black offers to trade bishops with ...Bd6, step back to g3. } 1. d4 d5 2. Bf4 Nf6 3. e3 e6 4. Nf3 Bd6 ( 4... c5 5. c3 Nc6 6. Nbd2 Bd6 7. Bg3 O-O 8. Bd3 Re8 9. Ne5 ) ( 4... Be7 5. Bd3 O-O 6. Nbd2 c5 7. c3 Nc6 8. Ne5 Nxe5 9. dxe5 Nd7 10. Qh5 ) 5. Bg3 O-O ( 5... Bxg3 6. hxg3 O-O 7. Bd3 h6 8. Nbd2 Nbd7 9. Ne5 ) 6. Bd3 b6 7. Nbd2 Bb7 8. Ne5 Nbd7 9. f4 *
+
+[Event "Black hits the centre with ...c5"]
+[Course "London System"]
+[Side "white"]
+
+{ Black attacks d4 at once, and often follows with ...Qb6 to hit the pawn on b2 that your bishop left behind. Answer the first with c3 and the second with Qb3, and nothing falls off. } 1. d4 d5 2. Bf4 c5 ( 2... Nf6 3. e3 c5 4. c3 cxd4 5. exd4 Nc6 6. Bd3 Bg4 7. Qb3 ) 3. e3 Nc6 4. c3 Qb6 5. Qb3 c4 ( 5... Qxb3 6. axb3 cxd4 7. exd4 ) 6. Qc2 Nf6 7. Nd2 g6 8. e4 *
+
+[Event "Black's bishop comes out early"]
+[Course "London System"]
+[Side "white"]
+
+{ Black can copy you, with a bishop on f5 or g4 before playing ...e6. Don't change your set-up. Offer to trade the bishop on f5 with Bd3, and against ...Bg4 just keep building the pyramid. } 1. d4 d5 2. Bf4 Bf5 ( 2... Nc6 3. e3 Nf6 4. Nf3 Bg4 5. c3 e6 6. Nbd2 Bd6 7. Bg3 O-O 8. Bd3 ) 3. e3 e6 4. Nf3 Nf6 5. Bd3 Bxd3 6. Qxd3 Bd6 7. Bg3 O-O 8. Nbd2 Nbd7 9. O-O *
+
+[Event "Black doesn't play ...d5"]
+[Course "London System"]
+[Side "white"]
+
+{ The same set-up works when Black fianchettoes, which means putting the bishop on g7. Just give your own bishop a hole to hide in with h3. And if Black tries the gambit 1...e5, there's a trap to know, which you can turn around. } 1. d4 Nf6 ( 1... e5 2. dxe5 Nc6 3. Nf3 Qe7 4. Bf4 Qb4+ 5. Bd2 Qxb2 6. Nc3 Bb4 7. Rb1 Qa3 8. Rb3 Qa5 9. a3 ) 2. Bf4 g6 3. e3 Bg7 4. Nf3 O-O 5. Be2 d6 6. h3 c5 7. c3 Nc6 8. O-O *

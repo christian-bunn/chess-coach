@@ -1,0 +1,105 @@
+# The words of the London System course (see tools/grow_course.py).
+#   moves :: note               why the last of these moves is played, wherever it's played from that position
+#   moves => title | what next  the line that ends with these moves
+
+1.d4 :: Take a share of the centre. This pawn is guarded by the queen from the start.
+1.d4 d5 2.Bf4 :: The London. Bring this bishop out before you play e3, or it would be shut in behind the pawns.
+1.d4 d5 2.Bf4 Nf6 3.e3 :: Now the pawn goes up to support d4, and it opens the way for your other bishop.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 :: The knight's natural square, with an eye on e5.
+
+# --- ...d5 and ...e6
+
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Bd6 :: Black offers to trade bishops, to be rid of your best one.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Bd6 5.Bg3 :: Step back and let Black decide. If Black trades, the h-file opens for your rook.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Bd6 5.Bg3 O-O 6.Bd3 :: Point the bishop at the king. This diagonal ends at h7.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Bd6 5.Bg3 O-O 6.Bd3 b6 7.Nbd2 :: Bring the other knight. From d2 it backs up f3, so that knight is free to jump.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Bd6 5.Bg3 O-O 6.Bd3 b6 7.Nbd2 Bb7 8.Ne5 :: The London's favourite move. The knight stands in the middle, and it's hard for Black to push it away.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Bd6 5.Bg3 O-O 6.Bd3 b6 7.Nbd2 Bb7 8.Ne5 Nbd7 9.f4 :: Hold the knight in place with a pawn. Now you have a real grip on the kingside.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Bd6 5.Bg3 O-O 6.Bd3 b6 7.Nbd2 Bb7 8.Ne5 Nbd7 9.f4 => The knight on e5 | Bring the queen to f3 and castle. Then your queen, both bishops and the f-pawn can all join an attack on the king.
+
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Bd6 5.Bg3 Bxg3 6.hxg3 :: Take towards the centre. Black's trade has opened the h-file for your rook, without it having to move.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Bd6 5.Bg3 Bxg3 6.hxg3 O-O 7.Bd3 :: Now a rook and a bishop both look at h7.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Bd6 5.Bg3 Bxg3 6.hxg3 O-O 7.Bd3 h6 8.Nbd2 :: Bring up more pieces before you attack.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Bd6 5.Bg3 Bxg3 6.hxg3 O-O 7.Bd3 h6 8.Nbd2 Nbd7 9.Ne5 :: The favourite move again. If Black trades, your pawn takes back and hits the knight that guards the king.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Bd6 5.Bg3 Bxg3 6.hxg3 O-O 7.Bd3 h6 8.Nbd2 Nbd7 9.Ne5 => The open h-file | Hold the knight with f4 and bring the queen to f3 or e2. Leave your rook on h1, where it's already part of the attack, and push g4 and g5 when you're ready.
+
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 c5 5.c3 :: Finish the pyramid. If Black takes on d4, you take back with a pawn.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 c5 5.c3 Nc6 6.Nbd2 :: The knight goes to d2, not c3: your pawn is there, and from d2 it helps with e4 and e5.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 c5 5.c3 Nc6 6.Nbd2 Bd6 7.Bg3 :: The same answer as always: step back and let Black decide.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 c5 5.c3 Nc6 6.Nbd2 Bd6 7.Bg3 O-O 8.Bd3 :: Your set-up is complete: pyramid in the middle, both bishops looking at the kingside.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 c5 5.c3 Nc6 6.Nbd2 Bd6 7.Bg3 O-O 8.Bd3 Re8 :: Black wants to push ...e5 and free the position.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 c5 5.c3 Nc6 6.Nbd2 Bd6 7.Bg3 O-O 8.Bd3 Re8 9.Ne5 :: Get there first. A knight on e5 stops that push for good.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 c5 5.c3 Nc6 6.Nbd2 Bd6 7.Bg3 O-O 8.Bd3 Re8 9.Ne5 => The full London set-up | Back the knight up with f4 or trade it for the one on c6. Then castle, bring the queen to f3, and look at the kingside.
+
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Be7 5.Bd3 :: Black isn't challenging your bishop, so just carry on.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Be7 5.Bd3 O-O 6.Nbd2 :: The same squares as ever. That's what makes the London easy to play.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Be7 5.Bd3 O-O 6.Nbd2 c5 7.c3 :: Finish the pyramid.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Be7 5.Bd3 O-O 6.Nbd2 c5 7.c3 Nc6 8.Ne5 :: Jump in. If Black trades, your pawn lands on e5 and chases the knight from f6.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Be7 5.Bd3 O-O 6.Nbd2 c5 7.c3 Nc6 8.Ne5 Nxe5 9.dxe5 :: The pawn hits the knight that guards h7 and h5.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Be7 5.Bd3 O-O 6.Nbd2 c5 7.c3 Nc6 8.Ne5 Nxe5 9.dxe5 Nd7 10.Qh5 :: The guard has gone, so in you come: Qxh7 would be checkmate.
+1.d4 d5 2.Bf4 Nf6 3.e3 e6 4.Nf3 Be7 5.Bd3 O-O 6.Nbd2 c5 7.c3 Nc6 8.Ne5 Nxe5 9.dxe5 Nd7 10.Qh5 => Attacking h7 | Black will play ...g6 or ...f5 to stop checkmate. After ...g6, put the queen on h6. Then bring the knight to f3 and g5, and look at h7 again.
+
+# --- ...c5
+
+1.d4 d5 2.Bf4 c5 :: Black hits d4 straight away.
+1.d4 d5 2.Bf4 c5 3.e3 :: Guard d4 with a pawn and stick to your set-up.
+1.d4 d5 2.Bf4 c5 3.e3 Nc6 4.c3 :: Finish the pyramid. It also gives your queen a way out to b3, which you're about to need.
+1.d4 d5 2.Bf4 c5 3.e3 Nc6 4.c3 Qb6 :: Your bishop has left c1, so nothing guards b2. This is the move that worries London players most.
+1.d4 d5 2.Bf4 c5 3.e3 Nc6 4.c3 Qb6 5.Qb3 :: Meet the queen with your queen. Whoever takes helps the other side.
+1.d4 d5 2.Bf4 c5 3.e3 Nc6 4.c3 Qb6 5.Qb3 c4 6.Qc2 :: Just step back. By pushing past, Black has taken the pressure off d4.
+1.d4 d5 2.Bf4 c5 3.e3 Nc6 4.c3 Qb6 5.Qb3 c4 6.Qc2 Nf6 7.Nd2 :: Your queen looks after b2, so look at e4 instead. This knight helps you push there.
+1.d4 d5 2.Bf4 c5 3.e3 Nc6 4.c3 Qb6 5.Qb3 c4 6.Qc2 Nf6 7.Nd2 g6 8.e4 :: The push that breaks Black's centre open. When a neighbour goes past your pawns with ...c4, hit back with e4.
+1.d4 d5 2.Bf4 c5 3.e3 Nc6 4.c3 Qb6 5.Qb3 c4 6.Qc2 Nf6 7.Nd2 g6 8.e4 => Black pushes past with ...c4 | If Black takes on e4, you can take on c4 with a fine open game. Bring the other knight to f3, castle, and use your better development.
+
+1.d4 d5 2.Bf4 c5 3.e3 Nc6 4.c3 Qb6 5.Qb3 Qxb3 6.axb3 :: Take towards the centre. Black's trade has opened the a-file for your rook.
+1.d4 d5 2.Bf4 c5 3.e3 Nc6 4.c3 Qb6 5.Qb3 Qxb3 6.axb3 cxd4 7.exd4 :: Take back with this pawn. Your centre holds firm, and e5 is a lovely square for your knight.
+1.d4 d5 2.Bf4 c5 3.e3 Nc6 4.c3 Qb6 5.Qb3 Qxb3 6.axb3 cxd4 7.exd4 => The queens come off | Your rook already works on the open a-file. Play Nf3, Bd3 or Bb5, and push b4 and b5 to bother Black's knight.
+
+1.d4 d5 2.Bf4 Nf6 3.e3 c5 4.c3 :: Finish the pyramid. Whatever Black attacks, a pawn takes back.
+1.d4 d5 2.Bf4 Nf6 3.e3 c5 4.c3 cxd4 5.exd4 :: Take with the e-pawn. That opens the e-file for a rook, and your knight will like e5.
+1.d4 d5 2.Bf4 Nf6 3.e3 c5 4.c3 cxd4 5.exd4 Nc6 6.Bd3 :: Take this diagonal before Black's bishop does.
+1.d4 d5 2.Bf4 Nf6 3.e3 c5 4.c3 cxd4 5.exd4 Nc6 6.Bd3 Bg4 7.Qb3 :: When that bishop leaves home, look at b7. Your queen hits it, and d5 as well.
+1.d4 d5 2.Bf4 Nf6 3.e3 c5 4.c3 cxd4 5.exd4 Nc6 6.Bd3 Bg4 7.Qb3 => Black trades on d4 | Black has to guard b7, often with ...Qd7. Bring your knights to d2 and f3, castle, and put a rook on e1.
+
+# --- Bishop out early
+
+1.d4 d5 2.Bf4 Bf5 :: Black copies you.
+1.d4 d5 2.Bf4 Bf5 3.e3 :: Keep to the set-up.
+1.d4 d5 2.Bf4 Bf5 3.e3 e6 4.Nf3 :: Develop first, then sort out the bishops.
+1.d4 d5 2.Bf4 Bf5 3.e3 e6 4.Nf3 Nf6 5.Bd3 :: Offer to trade. That bishop looks straight at your side of the board, so you're happy to swap it off.
+1.d4 d5 2.Bf4 Bf5 3.e3 e6 4.Nf3 Nf6 5.Bd3 Bxd3 6.Qxd3 :: The queen takes back and looks at e4.
+1.d4 d5 2.Bf4 Bf5 3.e3 e6 4.Nf3 Nf6 5.Bd3 Bxd3 6.Qxd3 Bd6 7.Bg3 :: You know this one: step back.
+1.d4 d5 2.Bf4 Bf5 3.e3 e6 4.Nf3 Nf6 5.Bd3 Bxd3 6.Qxd3 Bd6 7.Bg3 O-O 8.Nbd2 :: Get this knight behind the push e4.
+1.d4 d5 2.Bf4 Bf5 3.e3 e6 4.Nf3 Nf6 5.Bd3 Bxd3 6.Qxd3 Bd6 7.Bg3 O-O 8.Nbd2 Nbd7 9.O-O :: Everything is ready. King first, then the centre.
+1.d4 d5 2.Bf4 Bf5 3.e3 e6 4.Nf3 Nf6 5.Bd3 Bxd3 6.Qxd3 Bd6 7.Bg3 O-O 8.Nbd2 Nbd7 9.O-O => Trading off the bishop on f5 | Push e4 next: your queen and knight both support it. The position is level, and you're the one who opens it when you like.
+
+1.d4 d5 2.Bf4 Nc6 3.e3 :: Black's knight stands in front of the c-pawn, so ...c5 won't be easy. Carry on.
+1.d4 d5 2.Bf4 Nc6 3.e3 Nf6 4.Nf3 :: Simple development.
+1.d4 d5 2.Bf4 Nc6 3.e3 Nf6 4.Nf3 Bg4 5.c3 :: The pin isn't a threat, so finish the pyramid.
+1.d4 d5 2.Bf4 Nc6 3.e3 Nf6 4.Nf3 Bg4 5.c3 e6 6.Nbd2 :: Back up the pinned knight. If Black trades, you take back with a knight and your pawns stay healthy.
+1.d4 d5 2.Bf4 Nc6 3.e3 Nf6 4.Nf3 Bg4 5.c3 e6 6.Nbd2 Bd6 7.Bg3 :: The usual answer.
+1.d4 d5 2.Bf4 Nc6 3.e3 Nf6 4.Nf3 Bg4 5.c3 e6 6.Nbd2 Bd6 7.Bg3 O-O 8.Bd3 :: And there's your whole set-up again.
+1.d4 d5 2.Bf4 Nc6 3.e3 Nf6 4.Nf3 Bg4 5.c3 e6 6.Nbd2 Bd6 7.Bg3 O-O 8.Bd3 => The pin on your knight | Play h3 to ask the bishop where it's going. Then Qc2 gets out of the pin and looks at h7, and e4 is your push in the centre.
+
+# --- No ...d5
+
+1.d4 Nf6 2.Bf4 :: Same bishop, same square.
+1.d4 Nf6 2.Bf4 g6 3.e3 :: Keep building. Black's bishop is going to g7.
+1.d4 Nf6 2.Bf4 g6 3.e3 Bg7 4.Nf3 :: Guard d4 again and get ready to castle.
+1.d4 Nf6 2.Bf4 g6 3.e3 Bg7 4.Nf3 O-O 5.Be2 :: On d3 the bishop would only stare at the pawn on g6, so e2 will do.
+1.d4 Nf6 2.Bf4 g6 3.e3 Bg7 4.Nf3 O-O 5.Be2 d6 6.h3 :: Make a hole on h2. If a knight comes to h5 to hunt your bishop, it can hide there.
+1.d4 Nf6 2.Bf4 g6 3.e3 Bg7 4.Nf3 O-O 5.Be2 d6 6.h3 c5 7.c3 :: Finish the pyramid. Black's bishop on g7 is now looking at a wall.
+1.d4 Nf6 2.Bf4 g6 3.e3 Bg7 4.Nf3 O-O 5.Be2 d6 6.h3 c5 7.c3 Nc6 8.O-O :: Solid and safe.
+1.d4 Nf6 2.Bf4 g6 3.e3 Bg7 4.Nf3 O-O 5.Be2 d6 6.h3 c5 7.c3 Nc6 8.O-O => Against the bishop on g7 | Bring the knight to d2 and keep your centre firm. Then play on the queenside with a4 and b4, or trade on c5 when it suits you.
+
+1.d4 e5 :: A gambit. Black is hoping you don't know the trap.
+1.d4 e5 2.dxe5 :: Take the pawn. It's good for you if you're careful.
+1.d4 e5 2.dxe5 Nc6 3.Nf3 :: Guard the pawn and develop.
+1.d4 e5 2.dxe5 Nc6 3.Nf3 Qe7 4.Bf4 :: Guard it again, with the bishop on its usual square.
+1.d4 e5 2.dxe5 Nc6 3.Nf3 Qe7 4.Bf4 Qb4+ :: Here comes the trick: a check that hits your bishop and b2 as well.
+1.d4 e5 2.dxe5 Nc6 3.Nf3 Qe7 4.Bf4 Qb4+ 5.Bd2 :: Go back and block the check.
+1.d4 e5 2.dxe5 Nc6 3.Nf3 Qe7 4.Bf4 Qb4+ 5.Bd2 Qxb2 6.Nc3 :: The move to remember. Never 6.Bc3: then ...Bb4 pins your bishop to the king, and you're lost.
+1.d4 e5 2.dxe5 Nc6 3.Nf3 Qe7 4.Bf4 Qb4+ 5.Bd2 Qxb2 6.Nc3 Bb4 7.Rb1 :: Hit the queen. She has only one way out.
+1.d4 e5 2.dxe5 Nc6 3.Nf3 Qe7 4.Bf4 Qb4+ 5.Bd2 Qxb2 6.Nc3 Bb4 7.Rb1 Qa3 8.Rb3 :: And hit her again. The rook also guards your knight.
+1.d4 e5 2.dxe5 Nc6 3.Nf3 Qe7 4.Bf4 Qb4+ 5.Bd2 Qxb2 6.Nc3 Bb4 7.Rb1 Qa3 8.Rb3 Qa5 9.a3 :: Now chase the bishop. All of Black's moves have gone on two pieces.
+1.d4 e5 2.dxe5 Nc6 3.Nf3 Qe7 4.Bf4 Qb4+ 5.Bd2 Qxb2 6.Nc3 Bb4 7.Rb1 Qa3 8.Rb3 Qa5 9.a3 => The early gambit 1...e5 | Black has to give up the bishop on c3 or retreat. Play e4, bring out your last pieces and castle. You're ahead in development and still have the pawn on e5.

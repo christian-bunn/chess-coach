@@ -1,0 +1,17 @@
+[Event "The Queen's Gambit: 2.c4 e6"]
+[Course "Queen's Gambit Declined"]
+[Side "black"]
+
+{ White offers a pawn to pull you out of the centre. Say no with 2...e6 and hold d5 firmly. Then it's the same moves almost every time: ...Nf6, ...Be7, castle, and ...Nbd7. You're a little short of room at first, so look for the moment to trade pieces, or to free yourself with ...c5. } 1. d4 d5 2. c4 e6 3. Nc3 ( 3. c5 b6 4. b4 a5 5. a3 axb4 6. axb4 Rxa1 ) 3... Nf6 4. Bg5 ( 4. cxd5 exd5 5. Bg5 Nbd7 6. e3 Be7 7. Bd3 O-O 8. Nf3 c6 9. Qc2 Re8 ) ( 4. Nf3 Be7 5. Bf4 O-O 6. e3 c5 7. dxc5 Bxc5 ) ( 4. e3 Be7 5. Nf3 O-O 6. Bd3 dxc4 7. Bxc4 c5 8. O-O a6 ) 4... Nbd7 5. e3 ( 5. cxd5 exd5 6. Nxd5 Nxd5 7. Bxd8 Bb4+ 8. Qd2 Bxd2+ 9. Kxd2 Kxd8 ) 5... Be7 6. Nf3 O-O 7. Rc1 c6 8. Bd3 dxc4 9. Bxc4 Nd5 *
+
+[Event "The London: 2.Bf4"]
+[Course "Queen's Gambit Declined"]
+[Side "black"]
+
+{ You'll meet this set-up a lot. White plays the same moves whatever you do, so take the sting out of the bishop on f4: offer to trade it with ...Bd6. Then play for ...c5 or ...e5, and you have nothing to fear. } 1. d4 d5 2. Bf4 Nf6 3. e3 e6 4. Nf3 Bd6 5. Bg3 ( 5. Bxd6 Qxd6 6. Bd3 O-O 7. O-O Nbd7 8. Nbd2 e5 ) 5... O-O 6. Bd3 c5 7. c3 b6 8. Nbd2 Ba6 *
+
+[Event "Other second moves"]
+[Course "Queen's Gambit Declined"]
+[Side "black"]
+
+{ Against the rest, your set-up hardly changes: ...d5, ...e6, ...Nf6, get castled, and hit the centre with ...c5. Even a gambit like 2.e4 holds no terrors if you take the pawn and develop. } 1. d4 d5 2. Nf3 ( 2. Nc3 Nf6 3. Bf4 e6 4. Nb5 Na6 5. e3 Be7 6. Nf3 O-O 7. Bd3 c6 8. Nc3 c5 ) ( 2. e4 dxe4 3. Nc3 Nf6 4. f3 exf3 5. Nxf3 e6 6. Bd3 Be7 7. O-O O-O 8. Qe1 Nc6 9. Qh4 Nb4 ) 2... Nf6 3. e3 e6 4. Bd3 c5 5. c3 Nc6 6. Nbd2 Bd6 7. O-O O-O 8. dxc5 Bxc5 *

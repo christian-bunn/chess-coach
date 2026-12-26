@@ -1,0 +1,88 @@
+"""The courses' endpoints: a line learned, reviewed and put back, what's next, and what the daily plan is told."""
+
+import json
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.activity import ActivityLog
+from app.config import find_stockfish
+from app.courses import courses
+from app.main import app
+from app.routes.courses import signals
+
+try:
+    find_stockfish()
+except RuntimeError:
+    pytest.skip("Stockfish is not installed", allow_module_level=True)
+
+
+@pytest.fixture(scope="module")
+def served():
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture
+def client(served, tmp_path):
+    """The API with a student who hasn't done anything yet."""
+    served.app.state.courses_dir = tmp_path / "courses"
+    served.app.state.course_progress = {}
+    served.app.state.activity = ActivityLog(tmp_path / "activity.jsonl")
+    return served
+
+
+def test_the_library(client):
+    listed = client.get("/api/courses").json()
+    assert [c["id"] for c in listed] == [c.id for c in courses()]
+    ponziani = listed[0]
+    assert ponziani["position"] == ["e2e4", "e7e5", "g1f3", "b8c6", "c2c3"]
+    assert ponziani["learned"] == 0 and ponziani["new"] == ponziani["total"]
+    assert all(c["description"] and c["suits"] and c["plan"] and c["position"] for c in listed)
+
+
+def test_a_course_in_full(client):
+    found = client.get("/api/courses/ponziani").json()
+    assert len(found["chapters"]) == len(found["intros"])
+    line = found["lines"][0]
+    assert line["title"] and line["closing"] and line["progress"] is None
+    assert len(line["moves"]) == len(line["sans"]) == len(line["notes"]) == len(line["ideas"])
+    assert client.get("/api/courses/nope").status_code == 404
+
+
+def test_learning_and_reviewing_a_line(client, tmp_path):
+    start = client.get("/api/courses/next").json()
+    assert start["due"] == [] and start["next"]["kind"] == "start" and start["next"]["course"] == "ponziani"
+    url = f"/api/courses/ponziani/lines/{start['next']['line']}"
+    assert client.post(f"{url}/review", json={"mistakes": 0}).status_code == 409  # learn it first
+
+    assert client.post(f"{url}/learn", json={"seconds": 61.2}).json()["summary"]["due"] == 1
+    assert client.post(f"{url}/learn").status_code == 200  # again, which changes nothing
+    waiting = client.get("/api/courses/next").json()
+    assert waiting["next"] == waiting["due"][0] and waiting["next"]["kind"] == "review"
+
+    reviewed = client.post(f"{url}/review", json={"mistakes": 1, "seconds": 20}).json()
+    assert reviewed["counted"] and reviewed["line"]["streak"] == 0 and reviewed["summary"]["due"] == 0
+    following = client.get("/api/courses/next").json()
+    assert following["due"] == [] and following["next"]["kind"] == "learn" and following["next"]["line"] not in url
+
+    log = [json.loads(line) for line in (tmp_path / "activity.jsonl").read_text().splitlines()]
+    assert [(r["kind"], r["ok"], r["seconds"], r["detail"]["mode"]) for r in log] == [
+        ("line", True, 61.2, "learn"), ("line", False, 20, "review"),
+    ]
+    assert client.delete(url).json()["summary"]["learned"] == 0
+    assert client.delete(url).status_code == 404
+
+
+def test_the_daily_plan_is_told(client):
+    state = SimpleNamespace(courses_dir=client.app.state.courses_dir, course_progress={})
+    told = signals(state)
+    assert told["lines_due"] == ()
+    new = told["new_line"]
+    assert (new.course, new.left) == ("ponziani", len(courses()[0].lines)) and new.title == courses()[0].lines[0].title
+    first = courses()[0].lines[0]
+    state.course_progress["ponziani"].learn(first.id)
+    told = signals(state)
+    assert [(due.course, due.due) for due in told["lines_due"]] == [("ponziani", 1)]
+    assert told["new_line"].title == courses()[0].lines[1].title  # the new line isn't the one that's due
