@@ -1,0 +1,447 @@
+/* Play: choosing an opponent, the panel beside a game, and how it ended. */
+
+.play-avatar {
+  flex: none;
+  display: block;
+}
+.play-avatar-edge {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.36);
+  stroke-width: 1.5;
+}
+.play-avatar.thinking .play-avatar-eyes {
+  animation: play-look 2.4s ease-in-out infinite;
+}
+@keyframes play-look {
+  0%,
+  45%,
+  100% {
+    transform: none;
+  }
+  55%,
+  90% {
+    transform: translateX(-1.6px);
+  }
+}
+
+/* Choosing */
+
+.play-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 390px);
+  gap: 24px;
+  align-items: start;
+}
+.play-bots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+.play-bot {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 13px;
+  text-align: left;
+  font-weight: 450;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.play-bot.chosen,
+.play-bot.chosen:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.play-bot-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.play-bot-head > span:not(.chip) {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.play-bot-head strong {
+  font-family: var(--display);
+  font-size: 1.08rem;
+}
+.play-bot {
+  position: relative;
+}
+/* On the corner of the card, clear of the name. */
+.play-bot-head .chip {
+  position: absolute;
+  top: -9px;
+  right: 12px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.76rem;
+}
+.play-bot-rating {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.play-bot-about {
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.play-bot-record {
+  margin-top: auto;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.play-choices {
+  position: sticky;
+  top: 20px;
+  max-height: calc(100dvh - 156px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 20px 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.play-chosen {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.play-tip {
+  display: flex;
+  gap: 9px;
+  font-size: 0.94rem;
+  line-height: 1.45;
+}
+.play-tip .icon {
+  margin-top: 2px;
+  color: var(--accent-text);
+}
+.play-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.play-choice h3 {
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+.play-choice .tabs {
+  display: flex;
+}
+.play-choice .tabs button {
+  flex: 1;
+}
+.play-side {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+}
+.play-side.white {
+  background: #f3ede6;
+}
+.play-side.black {
+  background: #1d1623;
+}
+.play-modes {
+  display: grid;
+  gap: 6px;
+}
+.play-modes button {
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 8px 12px;
+  text-align: left;
+  font-weight: 450;
+}
+.play-modes button > span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+.play-modes small {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.play-modes button.active,
+.play-times button.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.play-modes button.active .icon {
+  color: var(--accent-text);
+}
+.play-times {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.play-times button {
+  padding: 0.35em 0;
+  font-size: 0.84rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.play-note {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+/* Always in view, however much there is to choose above it. */
+.play-start {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 -20px;
+  padding: 12px 20px 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.play-start > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.play-start .btn.primary {
+  flex: 1;
+}
+.play-mini {
+  --board-size: 210px;
+  align-self: center;
+}
+
+/* Beside the game */
+
+.play-coach {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.play-opponent {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.3;
+}
+.play-opponent p {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.play-opponent .play-your-move {
+  color: var(--accent-text);
+}
+.play-feed {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.play-message header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.play-message p {
+  white-space: pre-line;
+}
+.play-message.newest {
+  padding: 13px 15px;
+  border-radius: var(--radius-small);
+  background: var(--raised);
+  animation: play-arrive 0.22s ease-out;
+}
+.play-message.newest.error {
+  background: var(--bad-soft);
+}
+.play-message.newest.hint {
+  background: var(--accent-soft);
+}
+@keyframes play-arrive {
+  from {
+    transform: translateY(-5px);
+  }
+}
+.play-older {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 4px;
+}
+.play-message.past {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.play-message.past header {
+  margin-bottom: 2px;
+}
+.play-message.past .badge {
+  min-width: 19px;
+  height: 19px;
+  font-size: 10.5px;
+}
+.play-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.play-message .play-actions {
+  margin-top: 12px;
+  gap: 7px;
+}
+.play-message .play-actions .btn {
+  padding-inline: 0.8em;
+}
+.play-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.play-hints .btn:last-child {
+  margin-left: auto;
+}
+.play-resign,
+.play-resign:hover:not(:disabled) {
+  background: var(--bad-soft);
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+/* How it ended */
+
+.play-result {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+.play-result-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.play-result-head h2 {
+  font-size: 1.6rem;
+}
+.play-result.win h2 {
+  color: var(--good);
+}
+.play-says {
+  font-size: 1.05rem;
+}
+.play-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 34px;
+  margin: 0;
+}
+.play-facts dt {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.play-facts dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.7rem;
+  font-weight: 680;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.play-facts .chip {
+  font-family: 'Figtree Variable', system-ui, sans-serif;
+}
+/* The review across the top, and the ways to play again side by side under it. */
+.play-after {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.play-after .btn {
+  padding-inline: 0.6em;
+}
+.play-after .primary {
+  grid-column: 1 / -1;
+}
+.play-next {
+  display: flex;
+  gap: 8px;
+  font-size: 0.94rem;
+}
+.play-next .icon {
+  margin-top: 2px;
+  color: var(--accent-text);
+}
+
+@media (max-width: 1000px) {
+  .play-setup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .play-choices {
+    position: static;
+  }
+}
+@media (max-width: 760px) {
+  .play-bots {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .play-bot {
+    padding: 10px;
+  }
+  .play-bot-head {
+    gap: 9px;
+  }
+  .play-bot-about {
+    font-size: 0.84rem;
+  }
+  /* One column of loose parts, so that the button to start can stay in reach the whole way down. */
+  .play-setup {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+  }
+  .play-choices {
+    display: contents;
+  }
+  .play-times button {
+    font-size: 0.92rem;
+  }
+  .play-start {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: 0 -16px;
+    padding: 10px 16px;
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+  }
+  .play-feed {
+    overflow: visible;
+  }
+  .play-older {
+    max-height: 180px;
+    overflow-y: auto;
+  }
+}

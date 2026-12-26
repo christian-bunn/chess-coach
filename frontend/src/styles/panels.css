@@ -1,4 +1,4 @@
-/* What goes in the panel beside the board: the coach, a new game, puzzles, openings, courses, the review. */
+/* Panels beside the board that several pages share: lists of cards, a practice box, the openings lists. */
 
 /* A move mentioned in a coach message: point at it to see it on the board. */
 .move-ref {
@@ -19,78 +19,7 @@ button.move-ref:focus-visible {
   outline: none;
 }
 
-.coach {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.coach-feed-wrap {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-.coach-feed {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-right: 6px;
-}
-.jump-latest {
-  position: absolute;
-  bottom: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  border-radius: 999px;
-  padding: 6px 16px;
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 600;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
-}
-.coach-status {
-  color: var(--muted);
-  font-style: italic;
-  margin: 0;
-}
-.coach-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.bubble {
-  background: var(--raised);
-  border-radius: var(--radius-small);
-  padding: 12px 14px;
-  line-height: 1.55;
-  font-size: 1.05rem;
-}
-/* The newest coach message, so it's easy to find again after scrolling. */
-.bubble.latest {
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-.bubble p {
-  margin: 0;
-  white-space: pre-wrap;
-}
-.bubble.info {
-  background: transparent;
-  border: 1px solid var(--line);
-}
-.bubble.over {
-  background: var(--accent-soft);
-  font-weight: 600;
-}
-.bubble.error {
-  border-left: 3px solid var(--bad);
-}
+/* Something on its way: three dots that pulse. */
 .typing::after {
   content: '…';
   display: inline-block;
@@ -103,98 +32,8 @@ button.move-ref:focus-visible {
     opacity: 0.25;
   }
 }
-.bubble.hint {
-  border-left: 3px solid var(--accent);
-}
-/* A comment on the opponent's move. */
-.bubble.opponent {
-  border-left: 3px solid var(--line);
-}
-.bubble-who {
-  margin-left: auto;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-.hint-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.9rem;
-}
-.hint-row button {
-  padding: 8px 14px;
-}
-.hint-row .review-button {
-  margin-left: auto;
-}
-.coach-source {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-.bubble-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-/* New game */
-
-.new-game h2 {
-  margin: 0 0 12px;
-  font-size: 1.15rem;
-}
-.new-game fieldset {
-  border: none;
-  margin: 0 0 16px;
-  padding: 0;
-}
-.new-game legend {
-  color: var(--muted);
-  margin-bottom: 6px;
-  font-size: 0.9rem;
-}
-.segmented {
-  display: flex;
-  gap: 6px;
-}
-.segmented button {
-  flex: 1;
-}
-.segmented.time-controls {
-  flex-wrap: wrap;
-}
-.time-controls button {
-  flex: 1 0 22%;
-  padding: 0.45em 0.3em;
-}
-.levels {
-  display: grid;
-  gap: 4px;
-}
-.levels button {
-  display: flex;
-  font-weight: 450;
-  justify-content: space-between;
-  text-align: left;
-  padding: 6px 12px;
-}
-.levels button span {
-  color: var(--muted);
-}
-.segmented button.active,
-.levels button.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-.row {
-  display: flex;
-  gap: 8px;
-}
 
 /* Puzzles from your mistakes (they share the review's layout) */
-
 .puzzles {
   flex: 1;
   min-height: 0;
@@ -225,24 +64,7 @@ button.move-ref:focus-visible {
   font-size: 0.85rem;
 }
 
-/* The move selected in the review, with the engine's best move */
-.review-move {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-  padding: 8px 12px;
-  background: var(--raised);
-  border-radius: var(--radius-small);
-}
-.review-move button {
-  margin-left: auto;
-  padding: 6px 12px;
-}
-
 /* Learning openings */
-
 .opening-search {
   font: inherit;
   color: var(--text);
@@ -314,87 +136,7 @@ button.move-ref:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* Courses: a repertoire learned line by line */
-
-.course-progress {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--raised);
-  overflow: hidden;
-}
-.course-progress span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-}
-.course-chapter {
-  margin-bottom: 6px;
-}
-.course-chapter summary {
-  cursor: pointer;
-  padding: 6px 2px;
-}
-.course-chapter .opening-list {
-  margin: 4px 0 8px;
-}
-.course-line-moves {
-  font-weight: normal;
-  font-variant-numeric: tabular-nums;
-}
-/* Why each move is played: yours marked in green, the opponent's plain. */
-.course-notes {
-  list-style: none;
-  margin: 0 0 8px;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.92rem;
-  line-height: 1.4;
-}
-.course-notes li {
-  padding: 4px 8px;
-  border-radius: var(--radius-small);
-  background: var(--raised);
-}
-.course-notes li.mine {
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-.course-notes strong {
-  margin-right: 4px;
-  font-variant-numeric: tabular-nums;
-}
-.course-intro {
-  margin: 4px 0 8px;
-  padding: 6px 10px;
-  border-left: 3px solid var(--muted);
-  line-height: 1.45;
-  font-size: 0.92rem;
-}
-.course-why {
-  padding: 8px 10px;
-  border-radius: var(--radius-small);
-  border: 1px solid var(--accent);
-  line-height: 1.4;
-}
-.course-line-notes summary {
-  cursor: pointer;
-  margin-bottom: 6px;
-}
-.course-line-notes .course-notes {
-  max-height: 40vh;
-  overflow-y: auto;
-}
-
-/* Game review */
-
-.review {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
+/* Cards in a list, and what's on them */
 .review-head {
   display: flex;
   align-items: center;
@@ -404,22 +146,6 @@ button.move-ref:focus-visible {
 .review-head h2 {
   margin: 0;
   font-size: 1.3rem;
-}
-.review-subhead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.review-actions {
-  display: flex;
-  gap: 6px;
-  margin-left: auto;
-}
-.review-actions button {
-  padding: 6px 12px;
-  font-size: 0.9rem;
 }
 .review-body {
   flex: 1;
@@ -433,73 +159,6 @@ button.move-ref:focus-visible {
 .review-body h3 {
   margin: 4px 0 0;
   font-size: 1.1rem;
-}
-.review-opening {
-  margin: 0;
-  font-weight: 600;
-}
-.review-result {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: var(--radius-small);
-  background: var(--accent-soft);
-  font-weight: 600;
-}
-.review-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.95rem;
-}
-.review-table th,
-.review-table td {
-  padding: 3px 8px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.review-table thead th {
-  color: var(--muted);
-  font-weight: 600;
-}
-.review-table tbody th {
-  text-align: left;
-  font-weight: normal;
-}
-.review-table tbody tr:nth-child(even) {
-  background: var(--raised);
-}
-.review-accuracy td {
-  font-size: 1.5rem;
-  font-weight: 700;
-}
-.eval-graph {
-  margin: 0;
-}
-.eval-graph svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: var(--radius-small);
-  cursor: pointer;
-}
-.eval-graph figcaption {
-  margin-top: 4px;
-  font-size: 0.8rem;
-}
-.eval-graph-bg {
-  fill: var(--raised);
-}
-.eval-graph-area {
-  fill: var(--accent);
-}
-.eval-graph-mid {
-  stroke: var(--muted);
-  stroke-dasharray: 4 4;
-  vector-effect: non-scaling-stroke;
-}
-.eval-graph-cursor {
-  stroke: var(--accent);
-  stroke-width: 3;
-  vector-effect: non-scaling-stroke;
 }
 .moments {
   list-style: none;
@@ -549,6 +208,7 @@ button.move-ref:focus-visible {
   padding: 6px 12px;
   font-size: 0.9rem;
 }
+
 /* The card is already the raised colour, so plain buttons on it use the darker one. */
 .moment-actions button:not(.primary) {
   background: var(--surface);

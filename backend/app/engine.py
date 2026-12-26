@@ -3,14 +3,21 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import time as clock
 from collections import OrderedDict
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from typing import TypeVar
 
 import chess
 import chess.engine
 
 from .config import Settings
 from .levels import Level
+
+log = logging.getLogger(__name__)
+T = TypeVar("T")
 
 
 @dataclass(frozen=True)
@@ -46,6 +53,8 @@ class Analysis:
 
 # Threats only need a quick look; they're context for the explanation, not part of the grade.
 THREAT_DEPTH = 14
+# The longest a bot looks at its candidate moves, in seconds (EngineService.look).
+LOOK_TIME = 0.4
 
 
 def _position_key(board: chess.Board) -> str:
@@ -60,23 +69,62 @@ class EngineService:
         self.settings = settings
         self._analyser: chess.engine.UciProtocol | None = None
         self._player: chess.engine.UciProtocol | None = None
+        self._player_config = {"Threads": 2, "Hash": 64}
+        self._stopping = False
         self._analyse_lock = asyncio.Lock()
         self._play_lock = asyncio.Lock()
         self._cache: OrderedDict[str, Analysis] = OrderedDict()
+        # When someone last asked for something (time.monotonic()), so work in the background can keep out of the way.
+        self.last_used = clock.monotonic()
 
     @property
     def name(self) -> str:
         return self._analyser.id.get("name", "Stockfish") if self._analyser else "not started"
 
     async def start(self) -> None:
+        await self._start_analyser()
+        await self.start_player()
+
+    async def _start_analyser(self) -> None:
         _, self._analyser = await chess.engine.popen_uci(self.settings.stockfish_path)
         await self._analyser.configure(
             {"Threads": self.settings.analysis_threads, "Hash": self.settings.hash_mb}
         )
+
+    async def start_player(self, threads: int | None = None, hash_mb: int | None = None) -> None:
+        """Start only the opponent's process: all that look() and play() need (tools/calibrate_bots.py)."""
+        if threads is not None:
+            self._player_config["Threads"] = threads
+        if hash_mb is not None:
+            self._player_config["Hash"] = hash_mb
         _, self._player = await chess.engine.popen_uci(self.settings.stockfish_path)
-        await self._player.configure({"Threads": 2, "Hash": 64})
+        await self._player.configure(self._player_config)
+
+    async def _ask_analyser(self, request: Callable[[chess.engine.UciProtocol], Awaitable[T]]) -> T:
+        return await self._ask(lambda: self._analyser, self._start_analyser, request)
+
+    async def _ask_player(self, request: Callable[[chess.engine.UciProtocol], Awaitable[T]]) -> T:
+        return await self._ask(lambda: self._player, self.start_player, request)
+
+    async def _ask(
+        self,
+        engine: Callable[[], chess.engine.UciProtocol],
+        restart: Callable[[], Awaitable[None]],
+        request: Callable[[chess.engine.UciProtocol], Awaitable[T]],
+    ) -> T:
+        """What one of the processes answers. If its Stockfish has died, it's started again and asked once more, so
+        a crash costs a moment rather than the rest of the session. Called with that process's lock held."""
+        try:
+            return await request(engine())
+        except (chess.engine.EngineTerminatedError, ConnectionError) as problem:
+            if self._stopping:
+                raise
+            log.warning("Stockfish stopped (%s). Starting it again.", problem)
+            await restart()
+            return await request(engine())
 
     async def stop(self) -> None:
+        self._stopping = True
         for engine in (self._analyser, self._player):
             if engine is not None:
                 try:
@@ -85,6 +133,7 @@ class EngineService:
                     pass
 
     async def analyse(self, board: chess.Board) -> Analysis:
+        self.last_used = clock.monotonic()
         key = _position_key(board)
         async with self._analyse_lock:
             cached = self._cache.get(key)
@@ -92,6 +141,7 @@ class EngineService:
                 self._cache.move_to_end(key)
                 return cached
             analysis = await self._run_analysis(board)
+            self.last_used = clock.monotonic()
             self._remember(key, analysis)
             return analysis
 
@@ -109,7 +159,7 @@ class EngineService:
         limit = chess.engine.Limit(
             depth=self.settings.analysis_depth, time=self.settings.analysis_time
         )
-        infos = await self._analyser.analyse(board, limit, multipv=self.settings.analysis_lines)
+        infos = await self._ask_analyser(lambda e: e.analyse(board, limit, multipv=self.settings.analysis_lines))
         lines = tuple(
             Line(info["score"].pov(board.turn), tuple(info["pv"]))
             for info in infos
@@ -126,6 +176,7 @@ class EngineService:
         """
         if board.is_check() or board.is_game_over():
             return None
+        self.last_used = clock.monotonic()
         key = "threat|" + _position_key(board)
         async with self._analyse_lock:
             if key in self._cache:
@@ -136,15 +187,48 @@ class EngineService:
             # Engines don't accept null moves in a move list, so search the resulting FEN instead.
             probe = chess.Board(passed.fen())
             limit = chess.engine.Limit(depth=THREAT_DEPTH, time=self.settings.analysis_time)
-            info = await self._analyser.analyse(probe, limit)
+            info = await self._ask_analyser(lambda e: e.analyse(probe, limit))
             pv = tuple(info.get("pv") or ())
             lines = (Line(info["score"].pov(probe.turn), pv),) if pv and "score" in info else ()
             self._remember(key, Analysis(probe.turn, lines[0].score if lines else chess.engine.Cp(0), lines))
             return lines[0] if lines else None
 
-    async def play(self, board: chess.Board, level: Level) -> chess.Move:
+    async def look(
+        self,
+        board: chess.Board,
+        depth: int,
+        moves: Sequence[chess.Move] | None = None,
+        time: float = LOOK_TIME,
+    ) -> tuple[Line, ...]:
+        """A quick look at many moves at once, best first: every legal move, or just `moves`.
+
+        For the bots (bots.choose_move). It runs on the opponent's process with one thread, so it never keeps
+        the coach's analysis waiting, and nothing is cached. `time` (seconds) caps it on a slow or busy machine.
+        """
+        wanted = list(board.legal_moves) if moves is None else list(moves)
+        if not wanted:
+            return ()
+        self.last_used = clock.monotonic()
         async with self._play_lock:
-            result = await self._player.play(board, level.limit, options=level.options)
+            infos = await self._ask_player(
+                lambda e: e.analyse(
+                    board,
+                    chess.engine.Limit(depth=depth, time=time),
+                    multipv=len(wanted),
+                    root_moves=wanted,
+                    options={"Threads": 1},
+                )
+            )
+        return tuple(
+            Line(info["score"].pov(board.turn), tuple(info["pv"]))
+            for info in infos
+            if info.get("pv") and "score" in info
+        )
+
+    async def play(self, board: chess.Board, level: Level) -> chess.Move:
+        self.last_used = clock.monotonic()
+        async with self._play_lock:
+            result = await self._ask_player(lambda e: e.play(board, level.limit, options=level.options))
         if result.move is None:
             raise RuntimeError(f"Engine returned no move for {board.fen()}")
         return result.move

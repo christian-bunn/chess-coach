@@ -1,0 +1,95 @@
+import { request, type Level, type MoveGrade } from '../../api'
+import type { ReviewSnapshot, Side } from '../../board/game'
+import type { Assistance, GameResult } from './useCoachGame'
+
+// Types mirror backend/app/bots.py and backend/app/routes/bots.py.
+
+export type AvatarShape = 'circle' | 'square' | 'triangle' | 'diamond' | 'hexagon' | 'star' | 'drop' | 'shield'
+
+/** An opponent. (`Level` is what the rest of the app needs to know: id, name, elo, description.) */
+export interface Bot extends Level {
+  about: string
+  rating: number
+  style: string
+  /** How to beat it. */
+  tip: string
+  greeting: string
+  /** What it says when it wins, loses or draws. */
+  on_win: string
+  on_loss: string
+  on_draw: string
+  avatar: { colour: string; shape: AvatarShape }
+}
+
+export interface BotWithRecord extends Bot {
+  record: { wins: number; losses: number; draws: number }
+}
+
+/** Who to play next, and why. `chance`: what the student can expect to score, 0-1. */
+export interface Suggested {
+  id: string
+  chance: number
+  reason: string
+}
+
+/** An opening a bot can be steered into, for the student to practise. */
+export interface PracticeOpening {
+  id: string
+  name: string
+  side: Side
+  moves: string[]
+}
+
+export interface Opponents {
+  bots: BotWithRecord[]
+  rating: { rating: number; settled: boolean; best: number | null; games: number }
+  suggested: Suggested
+  openings: PracticeOpening[]
+}
+
+/** What came of recording a finished game. */
+export interface RecordedGame {
+  /** False if there were too few moves to count as a game. */
+  recorded: boolean
+  /** Whether it counted towards the student's rating, which went from `before` to `after`. */
+  rated: boolean
+  before: number
+  after: number
+  accuracy: number | null
+  /** Its id among the student's games (/analyse/games/<id>), if it was kept there. */
+  game: string | null
+  suggested: Suggested
+}
+
+export interface FinishedGame {
+  id: string
+  bot: string
+  side: Side
+  mode: Assistance
+  result: GameResult
+  seconds: number
+  /** For a game played on from a position: what it's from, and how many of the moves were there. */
+  started_from: string | null
+  set_plies: number
+  snapshot: ReviewSnapshot
+}
+
+/** A level as the bot it is. (Every level from the server is one; one remembered from an older version may not be.) */
+export const asBot = (level: Level | null): Bot | null => (level && 'avatar' in level ? (level as Bot) : null)
+
+const opponents = () =>
+  request<Omit<Opponents, 'bots'> & { bots: Omit<BotWithRecord, 'elo' | 'description'>[] }>('/bots').then(
+    (found): Opponents => ({ ...found, bots: found.bots.map((b) => ({ ...b, elo: b.rating, description: b.about })) }),
+  )
+
+export const playApi = {
+  /** Everything for choosing who to play. */
+  opponents,
+  /** The bot to play now, for a page that starts a game without asking. */
+  suggested: (): Promise<Bot> =>
+    opponents().then(({ bots, suggested }) => bots.find((b) => b.id === suggested.id) ?? bots[0]),
+  /** `opening`: a line being practised, which the bot plays its side of. */
+  botMove: (moves: string[], level: string, opening: string[] | undefined, signal?: AbortSignal) =>
+    request<MoveGrade>('/bot-move', { moves, level, opening }, signal),
+  finished: (game: FinishedGame) => request<RecordedGame>('/bots/games', game),
+}

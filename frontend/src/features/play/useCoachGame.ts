@@ -5,9 +5,11 @@ import {
   UNTIMED, afterMove, cannotMate, describeTimeControl, newClock, startClock, stopClock, timeControl, timeLeft,
   TIME_CONTROLS, type Clock,
 } from '../../board/clock'
-import { buildGame, moveLabel, toMove, type Ply, type ReviewSnapshot, type Side } from '../../board/game'
+import { buildGame, moveLabel, other, toMove, type Ply, type ReviewSnapshot, type Side } from '../../board/game'
 import { GOOD_GRADES } from '../../board/grades'
 import { play } from '../../board/sounds'
+import { playApi, type PracticeOpening, type RecordedGame } from './api'
+import { keepGame, keptGame } from './kept'
 import { speak, stopSpeaking, whenQuiet } from './voice'
 
 export { buildGame, moveLabel, type Ply, type ReviewSnapshot, type Side } from '../../board/game'
@@ -33,7 +35,19 @@ export type CoachMode = 'key' | 'all'
  * unassisted: a real game: no help at all until it's over (moves are still graded quietly, for the review)
  */
 export type Assistance = 'coached' | 'graded' | 'unassisted'
-const ASSISTANCE: readonly Assistance[] = ['coached', 'graded', 'unassisted']
+export const ASSISTANCE: readonly Assistance[] = ['coached', 'graded', 'unassisted']
+
+/** From the student's side. */
+export type GameResult = 'win' | 'loss' | 'draw'
+
+/** How a game ended. */
+export interface Outcome {
+  result: GameResult
+  /** "by checkmate", "on time". */
+  how: string
+  /** The whole sentence, for the review: "Checkmate. You win!" */
+  text: string
+}
 
 export interface CoachMessage {
   id: number
@@ -54,7 +68,9 @@ export interface CoachMessage {
   opponent?: boolean
 }
 
-interface GameState {
+export interface GameState {
+  /** Names the game, so that it's only recorded once. */
+  id: string
   userColor: Side
   level: Level | null
   plies: Ply[]
@@ -67,7 +83,6 @@ interface GameState {
   /** Set while the user is retrying a move, so finding the right one can be celebrated. */
   retryingPly: number | null
   hintArrow: { from: string; to: string } | null
-  /** How many hint levels the student has used, and at which position (number of plies). */
   /** Hints used at the position with `at` plies: the idea, and how far "show piece" has gone (piece, then move). */
   hints: { at: number; idea: boolean; piece: 0 | 1 | 2 }
   /** The piece the "show piece" hint is pointing at, highlighted on the board. */
@@ -87,6 +102,16 @@ interface GameState {
   timeControl: string
   /** How the game ended if a side ran out of time. */
   timedOut: string | null
+  /** How the game ended, once it has. */
+  outcome: Outcome | null
+  /** What came of recording the finished game. Null until then. */
+  recorded: RecordedGame | 'sending' | 'failed' | null
+  /** How many moves were already there when the student took over (a game played on from an opening). */
+  setPlies: number
+  /** What a game played on from a position started from: "Italian Game". Null for one from the beginning. */
+  startedFrom: string | null
+  /** The opening the opponent is steered into, if the student chose one to practise. */
+  practising: Pick<PracticeOpening, 'name' | 'moves'> | null
 }
 
 const SETTING_KEYS = {
@@ -108,6 +133,14 @@ function loadSetting<T extends string>(key: string, allowed: readonly T[], fallb
   return fallback
 }
 
+function loadText(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
 function saveSetting(key: string, value: string) {
   try {
     localStorage.setItem(key, value)
@@ -126,6 +159,15 @@ function isKeyMove(grade: MoveGrade, foundOnRetry: boolean): boolean {
   return foundOnRetry || KEY_GRADES.has(grade.classification) || grade.delivers_mate || grade.missed_mate_in !== null
 }
 
+/** How moves are written, the first few times. */
+function notationTip(): string {
+  const key = 'chess-coach.notation-tips'
+  const seen = Number(loadText(key) ?? 0)
+  if (seen >= 3) return ''
+  saveSetting(key, String(seen + 1))
+  return 'Moves are written like 11.c3: White\'s 11th move, a pawn to c3. Point at one to see it on the board.'
+}
+
 let nextMessageId = 1
 function message(
   kind: CoachMessage['kind'],
@@ -136,18 +178,37 @@ function message(
   return { id: nextMessageId++, kind, text, grade, ...extra }
 }
 
-function gameOverText(game: Chess, userColor: Side): string | null {
+/** How the game on the board ended, or null if it hasn't. */
+function outcomeOnBoard(game: Chess, userColor: Side): Outcome | null {
   if (game.isCheckmate()) {
-    return game.turn() === userColor[0] ? 'Checkmate. Your opponent wins this one.' : 'Checkmate. You win!'
+    return game.turn() === userColor[0]
+      ? { result: 'loss', how: 'by checkmate', text: 'Checkmate. Your opponent wins this one.' }
+      : { result: 'win', how: 'by checkmate', text: 'Checkmate. You win!' }
   }
-  if (game.isStalemate()) return 'Stalemate. The game is a draw.'
-  if (game.isInsufficientMaterial()) return "Draw: neither side has enough material left to checkmate."
-  if (game.isThreefoldRepetition()) return 'Draw by threefold repetition.'
-  if (game.isDrawByFiftyMoves()) return 'Draw by the 50-move rule.'
+  const draw = (how: string, text: string): Outcome => ({ result: 'draw', how, text })
+  if (game.isStalemate()) return draw('by stalemate', 'Stalemate. The game is a draw.')
+  if (game.isInsufficientMaterial()) {
+    return draw('not enough pieces left to checkmate', 'Draw: neither side has enough material left to checkmate.')
+  }
+  if (game.isThreefoldRepetition()) return draw('by threefold repetition', 'Draw by threefold repetition.')
+  if (game.isDrawByFiftyMoves()) return draw('by the 50-move rule', 'Draw by the 50-move rule.')
   return null
 }
 
-const RESIGNED = 'You resigned. Your opponent wins this one.'
+const RESIGNED: Outcome = { result: 'loss', how: 'by resignation', text: 'You resigned. Your opponent wins this one.' }
+
+/** `loser` ran out of time: they lose, unless the other side couldn't checkmate anyway (a draw). */
+function outcomeOnTime(game: Chess, loser: Side, userColor: Side): Outcome {
+  const draw = cannotMate(game, loser === 'white' ? 'b' : 'w')
+  if (loser === userColor) {
+    return draw
+      ? { result: 'draw', how: 'on time', text: "You ran out of time, but your opponent can't checkmate: it's a draw." }
+      : { result: 'loss', how: 'on time', text: 'You ran out of time. Your opponent wins.' }
+  }
+  return draw
+    ? { result: 'draw', how: 'on time', text: "Your opponent ran out of time, but you can't checkmate: it's a draw." }
+    : { result: 'win', how: 'on time', text: 'Your opponent ran out of time. You win!' }
+}
 
 function wantsRetry(grade: MoveGrade, mode: RetryMode): boolean {
   if (!grade.retry_suggested || mode === 'off') return false
@@ -166,6 +227,7 @@ function retryHint(grade: MoveGrade): string {
 }
 
 const INITIAL: GameState = {
+  id: '',
   userColor: 'white',
   level: null,
   plies: [],
@@ -188,26 +250,39 @@ const INITIAL: GameState = {
   clock: null,
   timeControl: UNTIMED,
   timedOut: null,
+  outcome: null,
+  recorded: null,
+  setPlies: 0,
+  startedFrom: null,
+  practising: null,
 }
 
-/** `onPuzzleSaved`: called when one of the student's moves has been saved as a puzzle. */
+const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+
 // The most the opponent's clock is charged for one move. The backend's reply also includes the analysis for grading
 // the move, which isn't the opponent thinking.
 const MAX_BOT_THINK_MS = 1500
 /**
- * The least time the opponent's reply takes to arrive. The engine's search collapses in positions that are
- * already decided — a thin endgame, and above all the move after a new queen appears — and a reply that lands
- * the instant you let go of your own piece reads as a glitch rather than as an opponent. The wait runs
- * alongside the search, so it only shows where the engine came back sooner than this.
+ * How long the opponent takes over its move, at least. A reply that lands the instant you let go of your own piece
+ * reads as a glitch rather than as an opponent, and one that always takes the same time as a machine: so it's quick in
+ * the opening, when taking back, and when there's only one move, and slower in between. With a clock it doesn't spend
+ * more than a sliver of what it has left. The wait runs alongside the engine's search, so it doesn't add to it.
  */
-const MIN_BOT_REPLY_MS = 600
+function thinkingTime(game: Chess, plies: Ply[], left: number | null): number {
+  const obvious = plies.length < 8 || (plies.at(-1)?.san.includes('x') ?? false) || game.moves().length < 3
+  const ms = obvious ? 450 + Math.random() * 450 : 700 + Math.random() * 1100
+  return left === null ? ms : Math.min(ms, 150 + left * 0.02)
+}
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * `onPuzzleSaved`: called when one of the student's moves has been saved as a puzzle.
  * `paused`: the game isn't on screen (another section is open), so the student's clock stops.
+ * `main`: this is the game in Play, which survives a reload and is recorded when it ends. A game on the side (a puzzle
+ * played on) isn't: it doesn't say whether it's on screen.
  */
-export function useCoachGame(onPuzzleSaved?: () => void, paused = false) {
+export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main = paused !== undefined) {
+  const [kept] = useState(() => (main ? keptGame() : null))
   const [state, setState] = useState<GameState>(() => ({
     ...INITIAL,
     retryMode: loadSetting(SETTING_KEYS.retryMode, ['mistakes', 'blunders', 'off'], 'mistakes'),
@@ -219,6 +294,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused = false) {
       loadSetting(SETTING_KEYS.legacyAssisted, ['on', 'off'], 'on') === 'off' ? 'unassisted' : 'coached',
     ),
     timeControl: loadSetting(SETTING_KEYS.timeControl, [UNTIMED, ...TIME_CONTROLS.map((t) => t.id)], UNTIMED),
+    ...kept?.game,
   }))
   // Async handlers read and write through this ref so they never act on a stale snapshot.
   const stateRef = useRef(state)
@@ -237,6 +313,9 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused = false) {
   // Hints and guidance being fetched. Only a new game cancels them: after a take-back, a hint that
   // arrives late is still posted (though it isn't shown on the board any more).
   const replies = useRef(new AbortController())
+  /** How long the student has been at this game (ms), not counting since `since`, when they're at it now. */
+  const spent = useRef(kept?.spent ?? 0)
+  const since = useRef<number | null>(null)
   const onPuzzleSavedRef = useRef(onPuzzleSaved)
   onPuzzleSavedRef.current = onPuzzleSaved
 
@@ -272,34 +351,36 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused = false) {
       ...s,
       phase: 'error',
       failed: what,
-      messages: [...s.messages, message('error', `I couldn't reach the engine (${reason}).`)],
+      messages: [...s.messages, message('error', reason)],
     }))
   }
 
   /** Enter `next` unless the game just ended. */
   const finishTurn = (s: GameState, next: Phase): GameState => {
-    const over = gameOverText(buildGame(s.plies), s.userColor)
-    if (!over) return { ...s, phase: next }
-    if (s.voice && s.assistance === 'coached') speak(over)
-    return { ...s, phase: 'over', messages: [...s.messages, message('over', over)] }
+    const outcome = outcomeOnBoard(buildGame(s.plies), s.userColor)
+    if (!outcome) return { ...s, phase: next }
+    if (s.voice && s.assistance === 'coached') speak(outcome.text)
+    return { ...s, phase: 'over', outcome, messages: [...s.messages, message('over', outcome.text)] }
   }
 
   const runBot = async () => {
     const signal = pending.current.signal
     update((s) => ({ ...s, phase: 'bot', failed: null }))
-    const { plies, level } = stateRef.current
+    const { plies, level, practising } = stateRef.current
+    const botSide = other(stateRef.current.userColor)
     try {
       // The opponent waits for the comment on the student's move to be read, so the board stays in step with
-      // the voice, and for MIN_BOT_REPLY_MS, so it never answers instantly. Its move is worked out meanwhile.
+      // the voice, and never answers instantly (thinkingTime). Its move is worked out meanwhile.
+      const before = stateRef.current.clock
+      const pause = thinkingTime(buildGame(plies), plies, before && before[botSide])
       const asked = Date.now()
       let thought = 0
-      const reply = api.botMove(plies.map((p) => p.uci), level?.id ?? 'casual', signal).then((g) => {
-        thought = Math.min(Date.now() - asked, MAX_BOT_THINK_MS)
+      const reply = playApi.botMove(plies.map((p) => p.uci), level?.id ?? 'casual', practising?.moves, signal).then((g) => {
+        thought = Math.max(pause, Math.min(Date.now() - asked, MAX_BOT_THINK_MS))
         return g
       })
-      const [grade] = await Promise.all([reply, whenQuiet(signal), wait(MIN_BOT_REPLY_MS)])
+      const [grade] = await Promise.all([reply, whenQuiet(signal), wait(pause)])
       if (signal.aborted) return
-      const botSide: Side = stateRef.current.userColor === 'white' ? 'black' : 'white'
       const clock = stateRef.current.clock
       if (clock && clock[botSide] - thought <= 0) {
         timeUp(botSide)
@@ -382,36 +463,40 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused = false) {
     }
   }
 
+  /** What a game starts with: where it's from, how much help there is, and the time. */
+  const introduction = (assistance: Assistance, coachMode: CoachMode, timing: string, moves: string[], from?: string): CoachMessage[] => {
+    const tc = timeControl(timing)
+    const help =
+      assistance === 'unassisted'
+        ? "No help until it's over. Your moves are graded quietly, for the review afterwards."
+        : assistance === 'graded'
+          ? "Every move shows its grade, but there are no hints, comments or take-backs. The review comes afterwards."
+          : (coachMode === 'key'
+              ? "Every move gets a grade, and I'll speak up when it matters. If you slip up, you can try again."
+              : "I'll comment on every move, and if you slip up, you can try again.")
+    const tip = assistance === 'coached' && notationTip()
+    return [message('info', [from, help, tc && describeTimeControl(tc), tip].filter(Boolean).join('\n'), undefined, { context: moves })]
+  }
+
   /** Start a game. Only a coached game gets comments, hints, retries and take-backs. `timing`: an id from
-   * TIME_CONTROLS, or UNTIMED. */
+   * TIME_CONTROLS, or UNTIMED. `practising`: an opening for the opponent to steer into. */
   const newGame = (
     color: Side | 'random',
     level: Level,
     assistance: Assistance = 'coached',
     timing: string = stateRef.current.timeControl,
+    practising: GameState['practising'] = null,
   ) => {
     cancelPending()
     stopSpeaking()
     play('start')
     replies.current.abort()
     replies.current = new AbortController()
+    spent.current = 0
     const userColor: Side = color === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : color
     saveSetting(SETTING_KEYS.assistance, assistance)
     saveSetting(SETTING_KEYS.timeControl, timing)
     const tc = timeControl(timing)
-    const vs = `You're playing ${userColor} against ${level.name} (about ${level.elo})`
-    const intro =
-      assistance === 'unassisted'
-        ? `${vs}, unassisted: no hints, take-backs, comments or evaluation. Your moves are graded quietly, and the ` +
-          'game review opens when the game is over, or if you resign.'
-        : assistance === 'graded'
-          ? `${vs}, graded: every move, yours and your opponent's, gets its grade, and the evaluation bar shows, but ` +
-            "there are no hints, take-backs or comments. The game review opens when the game is over, or if you resign."
-          : `You're playing ${userColor} against ${level.name} (about ${level.elo}). ` +
-      (stateRef.current.coachMode === 'key'
-        ? "Every move gets a grade badge, and I'll speak up at the moments that matter. If you slip up, you can try again."
-        : "I'll comment on every move, and if you slip up I'll give you the chance to try again.") +
-      ' Moves are written like 11.c3, meaning White\'s 11th move, a pawn to c3. Point at one to see it on the board.'
     update((s) => ({
       ...INITIAL,
       retryMode: s.retryMode,
@@ -422,8 +507,13 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused = false) {
       clock: tc ? newClock(tc) : null,
       userColor,
       level,
+      id: newId(),
+      practising,
       phase: userColor === 'white' ? 'user' : 'bot',
-      messages: [message('info', tc ? `${intro} ${describeTimeControl(tc)}` : intro)],
+      messages: introduction(
+        assistance, s.coachMode, timing, [],
+        practising ? `${level.name} will go along with the ${practising.name} for as long as you do.` : undefined,
+      ),
     }))
     const signal = pending.current.signal
     api
@@ -436,12 +526,14 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused = false) {
   }
 
   /**
-   * Start a game from a position reached by `moves` (from the start), with the student playing `color`: a solved
-   * puzzle played on. Unlike newGame, it leaves the saved settings alone.
+   * Start a game from a position reached by `moves` (from the start), with the student playing `color`: an opening,
+   * or a solved puzzle played on. A game in Play uses the time control chosen for it; one on the side has no clock.
    */
   const playOnFrom = (moves: string[], color: Side, level: Level, assistance: Assistance, intro: string) => {
     cancelPending()
     stopSpeaking()
+    spent.current = 0
+    const tc = main ? timeControl(stateRef.current.timeControl) : null
     const game = new Chess()
     const plies: Ply[] = moves.map((uci) => ({ uci, san: game.move(toMove(uci)).san, grade: null }))
     update((s) => ({
@@ -451,12 +543,15 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused = false) {
       voice: s.voice,
       timeControl: s.timeControl,
       assistance,
+      id: newId(),
+      setPlies: plies.length,
+      clock: tc && newClock(tc),
       userColor: color,
       level,
       plies,
       evals: Array(plies.length + 1).fill(null),
       phase: game.turn() === color[0] ? 'user' : 'bot',
-      messages: [message('info', intro)],
+      messages: main ? introduction(assistance, s.coachMode, s.timeControl, moves, intro) : [message('info', intro)],
     }))
     const signal = pending.current.signal
     api
@@ -529,10 +624,12 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused = false) {
     update((s) => ({
       ...s,
       plies: s.plies.slice(0, ply),
+      setPlies: Math.min(s.setPlies, ply),
       evals: s.evals.slice(0, ply + 1),
       phase: 'user',
       resigned: false,
       timedOut: null,
+      outcome: null,
       pendingRetry: null,
       retryingPly: null,
       hintArrow: null,
@@ -549,6 +646,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused = false) {
 
   const retryFailed = () => {
     const { failed } = stateRef.current
+    update((s) => ({ ...s, messages: s.messages.filter((m) => m.kind !== 'error') }))
     if (failed === 'grade') void gradeLastMove()
     else if (failed === 'bot') void runBot()
   }
@@ -607,39 +705,33 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused = false) {
       ...s,
       phase: 'over',
       resigned: true,
+      outcome: RESIGNED,
       clock: s.clock && stopClock(s.clock),
       pendingRetry: null,
       retryingPly: null,
       hintArrow: null,
       pieceHint: null,
-      messages: [...s.messages, message('over', RESIGNED)],
+      messages: [...s.messages, message('over', RESIGNED.text)],
     }))
   }
 
-  /** `loser` ran out of time: they lose, unless the other side couldn't checkmate anyway (a draw). */
+  /** `loser` ran out of time. */
   const timeUp = (loser: Side) => {
     cancelPending()
     stopSpeaking()
-    const s = stateRef.current
-    const draw = cannotMate(buildGame(s.plies), loser === 'white' ? 'b' : 'w')
-    const text =
-      loser === s.userColor
-        ? draw
-          ? "You ran out of time, but your opponent can't checkmate: it's a draw."
-          : 'You ran out of time. Your opponent wins.'
-        : draw
-          ? "Your opponent ran out of time, but you can't checkmate: it's a draw."
-          : 'Your opponent ran out of time. You win!'
+    play('end')
+    const outcome = outcomeOnTime(buildGame(stateRef.current.plies), loser, stateRef.current.userColor)
     update((s) => ({
       ...s,
       phase: 'over',
-      timedOut: text,
+      timedOut: outcome.text,
+      outcome,
       pendingRetry: null,
       retryingPly: null,
       hintArrow: null,
       pieceHint: null,
       clock: s.clock && { ...stopClock(s.clock), [loser]: 0 },
-      messages: [...s.messages, message('over', text)],
+      messages: [...s.messages, message('over', outcome.text)],
     }))
   }
 
@@ -648,9 +740,25 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused = false) {
     const s = stateRef.current
     if (s.phase === 'setup' || !s.plies.some((p) => p.grade) || (s.assistance !== 'coached' && s.phase !== 'over')) return
     stopSpeaking()
-    const result =
-      s.phase !== 'over' ? null : s.resigned ? RESIGNED : (s.timedOut ?? gameOverText(buildGame(s.plies), s.userColor) ?? null)
-    update((s) => ({ ...s, review: { plies: s.plies, evals: s.evals, userColor: s.userColor, result }, reviewOpen: true }))
+    update((s) => ({ ...s, review: snapshot(s), reviewOpen: true }))
+  }
+
+  const snapshot = (s: GameState): ReviewSnapshot => ({
+    plies: s.plies, evals: s.evals, userColor: s.userColor, result: s.phase === 'over' ? (s.outcome?.text ?? null) : null,
+  })
+
+  /** Send the finished game off to be kept, and counted towards the student's rating. */
+  const record = async () => {
+    const s = stateRef.current
+    if (!s.outcome || !s.level || s.recorded === 'sending') return
+    update((s) => ({ ...s, recorded: 'sending' }))
+    const recorded = await playApi
+      .finished({
+        id: s.id, bot: s.level.id, side: s.userColor, mode: s.assistance, result: s.outcome.result,
+        seconds: Math.round(spent.current / 1000), started_from: s.startedFrom, set_plies: s.setPlies, snapshot: snapshot(s),
+      })
+      .catch(() => 'failed' as const)
+    if (stateRef.current.id === s.id) update((now) => ({ ...now, recorded }))
   }
 
   const closeReview = () => update((s) => ({ ...s, reviewOpen: false }))
@@ -664,6 +772,15 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused = false) {
     update((s) => ({ ...s, coachMode }))
     saveSetting(SETTING_KEYS.coachMode, coachMode)
   }
+
+  /** The time control for the next game. */
+  const setTimeControl = (timing: string) => {
+    update((s) => ({ ...s, timeControl: timing }))
+    saveSetting(SETTING_KEYS.timeControl, timing)
+  }
+
+  /** Say what the game just started with playOnFrom is from. */
+  const setStartedFrom = (startedFrom: string) => update((s) => ({ ...s, startedFrom }))
 
   const setVoice = (voice: boolean) => {
     if (!voice) stopSpeaking()
@@ -697,6 +814,37 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused = false) {
     }, timeLeft(c, c.running) + 30)
     return () => clearTimeout(timer)
   }, [state.clock])
+
+  // The game in Play: how long the student has been at it, keeping it through a reload, and recording it at the end.
+  const atIt = main && !paused && !state.reviewOpen && state.phase !== 'setup' && state.phase !== 'over'
+  useEffect(() => {
+    if (!atIt) return
+    since.current = Date.now()
+    return () => {
+      spent.current += Date.now() - (since.current ?? Date.now())
+      since.current = null
+    }
+  }, [atIt])
+  useEffect(() => {
+    if (!main) return
+    const keep = () => keepGame(stateRef.current, spent.current + (since.current ? Date.now() - since.current : 0))
+    keep()
+    window.addEventListener('pagehide', keep)
+    return () => window.removeEventListener('pagehide', keep)
+  }, [state])
+  const resumed = useRef(!kept)
+  useEffect(() => {
+    if (resumed.current) return
+    resumed.current = true
+    nextMessageId = Math.max(nextMessageId, ...state.messages.map((m) => m.id + 1))
+    if (state.phase === 'grading') void gradeLastMove()
+    else if (state.phase === 'bot') void runBot()
+    else if (state.phase === 'error') retryFailed()
+  }, [])
+  useEffect(() => {
+    if (main && state.phase === 'over' && state.recorded === null) void record()
+  }, [state.phase, state.recorded])
+
   const canReview = state.phase !== 'setup' && state.plies.some((p) => p.grade) && (coached || state.phase === 'over')
   // During an unassisted game, grades and the evaluation stay hidden (they'd be help).
   const gradesHidden = state.assistance === 'unassisted' && state.phase !== 'over'
@@ -713,7 +861,8 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused = false) {
     canReview,
     actions: {
       newGame, playMove, tryAgain, continueGame, retryFailed, requestIdea, revealPiece,
-      openReview, closeReview, resign, rewindTo, playOnFrom, setRetryMode, setCoachMode, setVoice,
+      openReview, closeReview, resign, rewindTo, playOnFrom, setRetryMode, setCoachMode, setVoice, setTimeControl, setStartedFrom,
+      recordAgain: () => void record(),
     },
   }
 }

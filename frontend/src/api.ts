@@ -234,8 +234,6 @@ export const api = {
   // `fen`: where the moves start from, if not the normal starting position.
   analyze: (moves: string[], signal?: AbortSignal, fen?: string) => request<Analysis>('/analyze', { moves, fen }, signal),
   grade: (moves: string[], signal?: AbortSignal, fen?: string) => request<MoveGrade>('/grade', { moves, fen }, signal),
-  botMove: (moves: string[], level: string, signal?: AbortSignal, fen?: string) =>
-    request<MoveGrade>('/bot-move', { moves, level, fen }, signal),
   openings: {
     featured: () => request<{ group: string; side: 'white' | 'black'; lines: OpeningLine[] }[]>('/openings/featured'),
     search: (q: string, signal?: AbortSignal) =>

@@ -1,182 +1,148 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { GRADE_META } from '../../board/grades'
-import type { MoveRef } from '../../board/moveRefs'
+import { useEffect, useRef, type ReactNode } from 'react'
+import type { Level } from '../../api'
 import { moveLabel } from '../../board/game'
-import { type CoachMessage, type Phase } from './useCoachGame'
+import { GRADE_META } from '../../board/grades'
 import { MoveRefText } from '../../board/MoveRefText'
+import type { MoveRef } from '../../board/moveRefs'
+import { Button, Icon, type IconName } from '../../ui'
+import { asBot } from './api'
+import { BotAvatar } from './BotAvatar'
+import type { CoachMessage, Phase } from './useCoachGame'
 
 interface CoachPanelProps {
   messages: CoachMessage[]
   phase: Phase
+  level: Level | null
+  /** How many moves have been played, to tell a comment on this move from an old one. */
+  played: number
+  /** The game has only just begun, so the opponent says hello. */
+  greeting: boolean
   canShowBest: boolean
   onTryAgain: () => void
   onShowBest: () => void
   onContinue: () => void
   onRetryFailed: () => void
-  /** 💡 Hint: the idea behind the best move. */
+  /** Hint: the idea behind the best move. */
   canIdea: boolean
   onIdea: () => void
-  /** ♟ Show piece, then ➜ Show move. `pieceStep`: 0 nothing shown yet, 1 the piece is shown, 2 both. */
+  /** Show piece, then Show move. `pieceStep`: 0 nothing shown yet, 1 the piece is shown, 2 both. */
   canPiece: boolean
   pieceStep: number
   onPiece: () => void
-  /** Open the game review: from the hint row at any time, and offered when the game is over. */
+  /** The review of the game so far. */
   canReview: boolean
   onReview: () => void
-  /** Hint buttons are for coached games only. */
+  /** Hints and retries are for coached games only. */
   coached: boolean
   /** Show a move mentioned in a message on the board (null: back to the game). */
   onPreview: (move: MoveRef | null) => void
 }
 
-const HINT_TITLES: Record<number, string> = { 1: 'Hint', 2: 'Which piece', 3: 'The move' }
-
-const STATUS: Partial<Record<Phase, string>> = {
-  grading: 'Looking at your move…',
-  bot: 'Opponent is thinking…',
+const HINTS: Record<number, { title: string; icon: IconName }> = {
+  1: { title: 'Hint', icon: 'bulb' },
+  2: { title: 'Which piece', icon: 'eye' },
+  3: { title: 'The move', icon: 'forward' },
 }
 
-export function CoachPanel({
-  messages,
-  phase,
-  canShowBest,
-  onTryAgain,
-  onShowBest,
-  onContinue,
-  onRetryFailed,
-  canIdea,
-  onIdea,
-  canPiece,
-  pieceStep,
-  onPiece,
-  canReview,
-  onReview,
-  coached,
-  onPreview,
-}: CoachPanelProps) {
-  const feed = useRef<HTMLDivElement>(null)
-  // Follow new text only while the reader is at the bottom, so scrolling up to reread isn't interrupted.
-  // While they're scrolled up, a "Latest" button shows that something new has arrived.
-  const following = useRef(true)
-  const [unseen, setUnseen] = useState(false)
-  // A layout effect, so the scroll happens right after the new content is laid out (no flicker).
-  useLayoutEffect(() => {
-    const el = feed.current
-    if (!el) return
-    if (following.current) el.scrollTop = el.scrollHeight
-    else setUnseen(true)
-  }, [messages, phase])
-  const jumpToLatest = () => {
-    if (feed.current) feed.current.scrollTop = feed.current.scrollHeight
-    following.current = true
-    setUnseen(false)
-  }
-  const latestId = messages.at(-1)?.id
-
+/** Beside a game in progress: who it's against, what the coach has to say (the newest first and biggest), and hints. */
+export function CoachPanel(props: CoachPanelProps) {
+  const { messages, phase, level, played, greeting, coached, onPreview } = props
+  const newest = messages.at(-1)
+  const older = messages.slice(0, -1).reverse()
+  const bot = asBot(level)
+  const status =
+    phase === 'bot' ? 'Thinking…' : phase === 'grading' ? (coached ? 'Waiting while the coach looks at your move' : 'Your move is being graded')
+      : phase === 'decision' ? 'Waiting for you to decide' : phase === 'error' ? 'Waiting' : 'Your move'
   return (
-    <section className="coach" aria-label="Coach">
-      <div className="coach-feed-wrap">
-        <div
-          className="coach-feed"
-          ref={feed}
-          aria-live="polite"
-          onScroll={(e) => {
-            const el = e.currentTarget
-            following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
-            if (following.current) setUnseen(false)
-          }}
-        >
-          {messages.map((m) => (
-            <Message key={m.id} message={m} latest={m.id === latestId} onPreview={onPreview} />
-          ))}
-          {STATUS[phase] && <p className="coach-status">{STATUS[phase]}</p>}
+    <section className="play-coach" aria-label="Coach">
+      <div className="play-opponent">
+        {bot && <BotAvatar bot={bot} size={42} mood={phase === 'bot' ? 'thinking' : 'calm'} />}
+        <div>
+          <strong>{level?.name}</strong> <span className="muted">{level?.elo}</span>
+          <p className={phase === 'user' && !greeting ? 'play-your-move' : ''}>{greeting && bot ? `“${bot.greeting}”` : status}</p>
         </div>
-        {unseen && (
-          <button className="jump-latest" onClick={jumpToLatest}>
-            ↓ Latest
-          </button>
+      </div>
+      <div className="play-feed">
+        <div aria-live="polite">
+          {newest && (
+            <Message
+              key={newest.id} message={newest} onPreview={onPreview}
+              // A comment from a few moves back has had its moment.
+              look={newest.context && played - newest.context.length > 3 ? 'past' : 'newest'}
+            >
+              {phase === 'decision' && <Decision {...props} />}
+              {phase === 'error' && (
+                <div className="play-actions"><Button variant="primary" icon="refresh" onClick={props.onRetryFailed}>Try again</Button></div>
+              )}
+            </Message>
+          )}
+        </div>
+        {older.length > 0 && (
+          <div className="play-older" aria-label="Earlier">
+            {older.map((m) => <Message key={m.id} message={m} look="past" onPreview={onPreview} />)}
+          </div>
         )}
       </div>
-      {phase === 'decision' && (
-        <div className="coach-actions">
-          <button className="primary" onClick={onTryAgain}>
-            Try again
-          </button>
-          {canShowBest && <button onClick={onShowBest}>Show me</button>}
-          <button onClick={onContinue}>Keep my move</button>
-        </div>
-      )}
-      {phase === 'over' && canReview && (
-        <div className="coach-actions">
-          <button className="primary" onClick={onReview}>
-            📊 Game review
-          </button>
-        </div>
-      )}
-      {phase === 'error' && (
-        <div className="coach-actions">
-          <button className="primary" onClick={onRetryFailed}>
-            Retry
-          </button>
-        </div>
-      )}
       {coached && (
-        <div className="hint-row">
-          <button type="button" onClick={onIdea} disabled={!canIdea} title="A nudge toward the idea, without giving the move">
-            💡 Hint
-          </button>
-          <button
-            type="button"
-            onClick={onPiece}
-            disabled={!canPiece}
-            title={pieceStep === 0 ? 'Highlight the piece to move' : 'Show where the piece goes'}
+        <div className="play-hints">
+          <Button icon="bulb" onClick={props.onIdea} disabled={!props.canIdea} title="A nudge towards the idea, without giving the move away">
+            Hint
+          </Button>
+          <Button
+            icon={props.pieceStep === 0 ? 'eye' : 'forward'} onClick={props.onPiece} disabled={!props.canPiece}
+            title={props.pieceStep === 0 ? 'Highlight the piece to move' : 'Show where the piece goes'}
           >
-            {pieceStep === 0 ? '♟ Show piece' : '➜ Show move'}
-          </button>
-          <button type="button" className="review-button" onClick={onReview} disabled={!canReview} title="Accuracy, grades and key moments so far">
-            📊 Review
-          </button>
+            {props.pieceStep === 0 ? 'Show piece' : 'Show move'}
+          </Button>
+          <Button icon="chart" onClick={props.onReview} disabled={!props.canReview} title="Accuracy, grades and key moments so far">
+            Review
+          </Button>
         </div>
       )}
     </section>
   )
 }
 
-/** `latest`: the newest coach message, highlighted so it's easy to find again. */
-function Message({ message, latest, onPreview }: { message: CoachMessage; latest: boolean; onPreview: CoachPanelProps['onPreview'] }) {
-  const grade = message.grade
-  const body = (
-    <p>
-      {message.prefix}
-      <MoveRefText text={message.text} context={message.context} onPreview={onPreview} />
-      {message.loading && <span className="typing" aria-label="Coach is thinking" />}
-    </p>
-  )
-  if (message.kind === 'grade' && grade) {
-    const meta = GRADE_META[grade.classification]
-    return (
-      <div className={`bubble ${message.opponent ? 'opponent' : ''} ${latest ? 'latest' : ''}`}>
-        <div className="bubble-head">
-          <span className="badge" style={{ background: meta.color }}>
-            {meta.symbol}
-          </span>
-          <strong>{moveLabel(grade.ply - 1, grade.san)}</strong>
-          <span style={{ color: meta.color }}>{meta.label}</span>
-          {message.opponent && <span className="bubble-who">Your opponent</span>}
-        </div>
-        {body}
-      </div>
-    )
-  }
+/** The coach has offered to take a move back. */
+function Decision({ canShowBest, onTryAgain, onShowBest, onContinue }: CoachPanelProps) {
+  const row = useRef<HTMLDivElement>(null)
+  // Focused, so Enter means "try again".
+  useEffect(() => row.current?.querySelector('button')?.focus({ preventScroll: true }), [])
   return (
-    <div className={`bubble ${message.kind} ${latest ? 'latest' : ''}`}>
-      {message.kind === 'hint' && (
-        <div className="bubble-head">
-          <span aria-hidden>{message.hintLevel === 1 ? '💡' : message.hintLevel === 2 ? '♟' : '➜'}</span>
-          <strong>{HINT_TITLES[message.hintLevel ?? 1]}</strong>
-        </div>
-      )}
-      {body}
+    <div className="play-actions" ref={row}>
+      <Button variant="primary" onClick={onTryAgain}>Try again</Button>
+      {canShowBest && <Button onClick={onShowBest}>Show me</Button>}
+      <Button onClick={onContinue}>Keep my move</Button>
     </div>
+  )
+}
+
+function Message({ message, look, onPreview, children }: {
+  message: CoachMessage
+  /** The newest message stands out; the ones before it are there to look back at. */
+  look: 'newest' | 'past'
+  onPreview: CoachPanelProps['onPreview']
+  children?: ReactNode
+}) {
+  const { grade, kind } = message
+  const meta = kind === 'grade' && grade ? GRADE_META[grade.classification] : null
+  const hint = kind === 'hint' ? HINTS[message.hintLevel ?? 1] : null
+  return (
+    <article className={`play-message ${kind} ${look}`}>
+      {meta && grade && (
+        <header>
+          <span className="badge" style={{ background: meta.color }}>{meta.symbol}</span>
+          <strong>{moveLabel(grade.ply - 1, grade.san)}</strong>
+          <span className="muted">{message.opponent ? `${meta.label} by your opponent` : meta.label}</span>
+        </header>
+      )}
+      {hint && <header><Icon name={hint.icon} /><strong>{hint.title}</strong></header>}
+      <p>
+        {message.prefix}
+        <MoveRefText text={message.text} context={message.context} onPreview={onPreview} />
+        {message.loading && <span className="typing" aria-label="Coach is thinking" />}
+      </p>
+      {children}
+    </article>
   )
 }

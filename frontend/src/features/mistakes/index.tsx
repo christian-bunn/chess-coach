@@ -1,11 +1,13 @@
 import { Chess } from 'chess.js'
 import { useEffect, useMemo, useState } from 'react'
+import type { Level } from '../../api'
 import { BEST_ARROW, MOVE_ARROW } from '../../board/arrows'
 import type { BoardProps } from '../../board/Board'
 import { BoardStage } from '../../board/BoardStage'
 import { squaresOf } from '../../board/game'
 import type { BoardPreview } from '../../board/moveRefs'
 import { useApp } from '../../state'
+import { playApi } from '../play/api'
 import { useCoachGame } from '../play/useCoachGame'
 import { PuzzlePanel } from './PuzzlePanel'
 
@@ -16,10 +18,15 @@ export default function MistakesPage() {
   const played = useCoachGame(puzzles.refresh)
   const [preview, setPreview] = useState<BoardPreview | null>(null)
   useEffect(() => puzzles.refresh(), [])
+  // Who to play a solved puzzle on against, if there's been no game yet: the bot that suits the student's rating.
+  const [suggested, setSuggested] = useState<Level | null>(null)
+  useEffect(() => {
+    playApi.suggested().then(setSuggested, () => {})
+  }, [])
 
   useEffect(() => {
     const solved = puzzles.puzzle
-    const level = coach.level ?? levels.find((l) => l.id === 'casual') ?? levels[0]
+    const level = coach.level ?? suggested ?? levels[0]
     if (!puzzles.playOn || !solved || !level) return
     played.actions.playOnFrom(
       puzzles.playOn, solved.color, level, 'graded', `Playing on from the puzzle against ${level.name} (about ${level.elo}).`,

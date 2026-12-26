@@ -1,7 +1,11 @@
-"""Opponent strength presets.
+"""Stockfish at a chosen strength.
 
 Stockfish's UCI_Elo only goes down to 1320, so the two weakest levels use
 Skill Level 0 with a shallow search instead. All ratings are rough guides.
+
+The student plays the bots (bots.py) now. The two strongest of those are the
+"expert" and "max" levels here, and the ids are still found in saved games, so
+bots.find_bot turns each into the bot nearest to it.
 """
 
 from __future__ import annotations

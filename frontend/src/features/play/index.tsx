@@ -4,26 +4,34 @@ import type { Eval } from '../../api'
 import { BEST_ARROW, MOVE_ARROW } from '../../board/arrows'
 import type { BoardProps } from '../../board/Board'
 import { BoardStage } from '../../board/BoardStage'
-import { buildGame, gameFrom, moveLabel, squaresOf } from '../../board/game'
+import { timeControl } from '../../board/clock'
+import { buildGame, moveLabel, other, squaresOf } from '../../board/game'
 import { MoveList } from '../../board/MoveList'
 import type { BoardPreview } from '../../board/moveRefs'
 import { openingOf } from '../../review/review'
 import { ReviewStage } from '../../review/ReviewStage'
 import { navigate, useRoute } from '../../router'
 import { useApp } from '../../state'
-import { Button, Icon, Loading } from '../../ui'
+import { Button, Chip, Icon } from '../../ui'
 import { isTyping } from '../../ui/keys'
-import { SaveGame } from '../games/SaveGame'
 import { CoachPanel } from './CoachPanel'
-import { NewGame } from './NewGame'
-import { PlayFrom } from './PlayFrom'
+import { ResultCard } from './ResultCard'
+import { Setup } from './Setup'
+import { ASSISTANCE } from './useCoachGame'
+import './play.css'
+
+const MODE_NAMES = { coached: 'Coached', graded: 'Graded', unassisted: 'Unassisted' }
 
 /** Play: a game against a bot, with as much coaching as you want. */
 export default function PlayPage() {
-  const { coach, levels, voiceAvailable, pending, startPending, cancelPending } = useApp()
+  const { coach, levels, connection, voiceAvailable, pending, startPending, cancelPending } = useApp()
   const { parts, query } = useRoute()
   const { phase, plies, userColor, actions } = coach
   const from = parts[1] === 'from' && pending
+  // An address can say how to play as well as who: /play/new?bot=wren&time=10%2B5&mode=graded. (A bare + arrives as a
+  // space.)
+  const time = timeControl(query.get('time')?.replace(' ', '+') ?? '')?.id
+  const mode = ASSISTANCE.find((m) => m === query.get('mode'))
   const settingUp = phase === 'setup' || parts[1] === 'new'
 
   // A move from a coach message shown on the board instead of the game.
@@ -79,44 +87,38 @@ export default function PlayPage() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  if (from) {
-    const last = from.moves.at(-1)
+  // The server is back: carry on from the move that didn't get through.
+  useEffect(() => {
+    if (connection > 0 && phase === 'error') actions.retryFailed()
+  }, [connection])
+
+  if (from || settingUp) {
+    const playing = phase !== 'setup' && phase !== 'over' ? (coach.level?.name ?? 'your opponent') : null
     return (
-      <BoardStage
-        title="Play on"
-        board={{
-          game: gameFrom(from.moves), orientation: from.side, interactive: false, userColor: 'w',
-          lastMove: last ? squaresOf(last) : null, badge: null, arrows: [], onMove: () => {}, animate: false,
+      <Setup
+        key={from ? 'from' : query.toString()}
+        wanted={query.get('bot')}
+        assistance={mode ?? coach.assistance}
+        timing={time ?? coach.timeControl}
+        from={from || undefined}
+        playing={playing}
+        onStart={({ bot, color, assistance, timing, practising }) => {
+          if (from) {
+            actions.setTimeControl(timing)
+            startPending(bot, assistance)
+            actions.setStartedFrom(from.name)
+            return
+          }
+          actions.newGame(color, bot, assistance, timing, practising && { name: practising.name, moves: practising.moves })
+          navigate('/play', { replace: true })
         }}
-      >
-        <PlayFrom
-          name={from.name}
-          side={from.side}
-          levels={levels}
-          initialLevel={coach.level?.id ?? 'casual'}
-          initialAssistance={coach.assistance}
-          replacing={phase !== 'setup' && phase !== 'over'}
-          onPlay={startPending}
-          onCancel={cancelPending}
-        />
-      </BoardStage>
+        onCancel={from ? cancelPending : phase === 'setup' ? undefined : () => navigate('/play', { replace: true })}
+      />
     )
   }
 
-  if (coach.reviewOpen && coach.review && !settingUp) {
-    return (
-      <ReviewStage
-        review={coach.review}
-        onClose={actions.closeReview}
-        actions={
-          <SaveGame
-            review={coach.review}
-            opponent={coach.level && `${coach.level.name} (~${coach.level.elo})`}
-            assistance={coach.assistance}
-          />
-        }
-      />
-    )
+  if (coach.reviewOpen && coach.review) {
+    return <ReviewStage review={coach.review} onClose={actions.closeReview} />
   }
 
   const last = plies.at(-1)
@@ -126,125 +128,142 @@ export default function PlayPage() {
       ? (coach.evals[viewing] ?? null)
       : (coach.evals.slice(0, plies.length + 1).findLast((e) => e != null) ?? null)
   const board: BoardProps =
-    settingUp
+    shown && shownGame
       ? {
-          game: new Chess(), orientation: 'white', interactive: false, userColor: 'w', lastMove: null, badge: null,
-          arrows: [], onMove: () => {},
+          game: shownGame,
+          orientation: userColor,
+          interactive: shown === browse && canPlayHere && yourTurnThere,
+          userColor: userChar,
+          lastMove: { from: shown.from, to: shown.to },
+          badge: shown.badge ? { square: shown.to, classification: shown.badge } : null,
+          arrows: shown.played ? [] : [{ startSquare: shown.from, endSquare: shown.to, color: MOVE_ARROW }],
+          onMove: (uci) => playFromHere(uci),
+          caption: shown.label,
         }
-      : shown && shownGame
-        ? {
-            game: shownGame,
-            orientation: userColor,
-            interactive: shown === browse && canPlayHere && yourTurnThere,
-            userColor: userChar,
-            lastMove: { from: shown.from, to: shown.to },
-            badge: shown.badge ? { square: shown.to, classification: shown.badge } : null,
-            arrows: shown.played ? [] : [{ startSquare: shown.from, endSquare: shown.to, color: MOVE_ARROW }],
-            onMove: (uci) => playFromHere(uci),
-            caption: shown.label,
-          }
-        : {
-            game: coach.game,
-            orientation: userColor,
-            interactive: phase === 'user' && coach.game.turn() === userChar,
-            userColor: userChar,
-            lastMove: last ? squaresOf(last.uci) : null,
-            badge: last?.grade && !coach.gradesHidden ? { square: last.uci.slice(2, 4), classification: last.grade.classification } : null,
-            arrows: coach.hintArrow ? [{ startSquare: coach.hintArrow.from, endSquare: coach.hintArrow.to, color: BEST_ARROW }] : [],
-            onMove: actions.playMove,
-            highlight: coach.pieceHint,
-          }
+      : {
+          game: coach.game,
+          orientation: userColor,
+          interactive: phase === 'user' && coach.game.turn() === userChar,
+          userColor: userChar,
+          lastMove: last ? squaresOf(last.uci) : null,
+          badge: last?.grade && !coach.gradesHidden ? { square: last.uci.slice(2, 4), classification: last.grade.classification } : null,
+          arrows: coach.hintArrow ? [{ startSquare: coach.hintArrow.from, endSquare: coach.hintArrow.to, color: BEST_ARROW }] : [],
+          onMove: actions.playMove,
+          highlight: coach.pieceHint,
+        }
 
-  const opening = settingUp ? null : openingOf(plies)
+  const { level, outcome } = coach
+  const opening = openingOf(plies)
+  const rematch = () => {
+    if (!level) return
+    if (coach.setPlies) {
+      const start = plies.slice(0, coach.setPlies).map((p) => p.uci)
+      actions.playOnFrom(start, userColor, level, coach.assistance, `The same position again, against ${level.name}.`)
+      if (coach.startedFrom) actions.setStartedFrom(coach.startedFrom)
+    } else {
+      // With an opening to practise, the student keeps the side it's for.
+      actions.newGame(coach.practising ? userColor : other(userColor), level, coach.assistance, coach.timeControl, coach.practising)
+    }
+  }
   return (
     <BoardStage
-      title={settingUp ? 'New game' : (coach.level?.name ?? 'Play')}
+      title={`You against ${level?.name ?? 'your opponent'}`}
       meta={
-        !settingUp && coach.level && (
-          <>
-            <span>about {coach.level.elo}</span>
-            <span>you're {userColor}</span>
-            {opening && <span className="opening-name">{opening.name}</span>}
-          </>
-        )
+        <>
+          <Chip>{MODE_NAMES[coach.assistance]}</Chip>
+          {opening && <span className="opening-name">{opening.name}</span>}
+        </>
       }
-      actions={!settingUp && <Button size="small" icon="plus" to="/play/new">New game</Button>}
+      actions={<Button size="small" icon="plus" to="/play/new">New game</Button>}
       board={{ ...board, animate: !instant }}
       // Nothing during an unassisted game: it would give away whether there's something to find.
-      evaluation={settingUp || coach.gradesHidden ? undefined : evaluation}
-      clock={settingUp ? null : coach.clock}
-      names={(side) => (side === userColor ? 'You' : (coach.level?.name ?? 'Opponent'))}
+      evaluation={coach.gradesHidden ? undefined : evaluation}
+      clock={coach.clock}
+      names={(side) => (side === userColor ? 'You' : (level?.name ?? 'Opponent'))}
       toMove={phase === 'over' ? null : coach.game.turn() === 'w' ? 'white' : 'black'}
     >
-      {settingUp ? (
-        levels.length > 0 ? (
-          <NewGame
-            levels={levels}
-            initialLevel={query.get('bot') ?? coach.level?.id ?? 'casual'}
-            initialAssistance={coach.assistance}
-            initialTimeControl={coach.timeControl}
-            onStart={(color, level, assistance, timing) => {
-              actions.newGame(color, level, assistance, timing)
-              navigate('/play', { replace: true })
-            }}
-            onCancel={phase === 'setup' ? undefined : () => navigate('/play', { replace: true })}
-          />
-        ) : (
-          <Loading what="Waking up the engine…" />
-        )
+      {outcome ? (
+        <ResultCard
+          outcome={outcome}
+          level={level}
+          levels={levels}
+          plies={plies}
+          setPlies={coach.setPlies}
+          userColor={userColor}
+          assistance={coach.assistance}
+          recorded={coach.recorded}
+          canReview={coach.canReview}
+          onReview={actions.openReview}
+          onRematch={rematch}
+          onRecordAgain={actions.recordAgain}
+        />
       ) : (
-        <>
-          <CoachPanel
-            messages={coach.messages}
-            phase={phase}
-            canShowBest={!!coach.pendingRetry?.best_move}
-            onTryAgain={() => actions.tryAgain(false)}
-            onShowBest={() => actions.tryAgain(true)}
-            onContinue={actions.continueGame}
-            onRetryFailed={actions.retryFailed}
-            canIdea={coach.canIdea}
-            onIdea={actions.requestIdea}
-            canPiece={coach.canPiece}
-            pieceStep={coach.pieceStep}
-            onPiece={actions.revealPiece}
-            canReview={coach.canReview}
-            onReview={actions.openReview}
-            coached={coach.coached}
-            onPreview={(move) => {
-              setInstant(true)
-              setPreview(move)
-            }}
-          />
-          <MoveList
-            plies={plies}
-            showGrades={!coach.gradesHidden}
-            current={(viewing ?? plies.length) - 1}
-            onSelect={(index) => stepTo(index + 1)}
-          />
-          <div className="move-nav" aria-label="Step through the game">
-            <button onClick={() => stepTo(1)} disabled={plies.length < 2 || viewing === 1} title="First move"><Icon name="first" /></button>
-            <button onClick={() => stepTo((viewing ?? plies.length) - 1)} disabled={(viewing ?? plies.length) <= 1} title="Previous move (←)"><Icon name="left" /></button>
-            <button onClick={() => viewing !== null && stepTo(viewing + 1)} disabled={viewing === null} title="Next move (→)"><Icon name="right" /></button>
-            <button onClick={() => stepTo(null)} disabled={viewing === null} title="Back to the game"><Icon name="last" /></button>
-            {canPlayHere && (
-              <button className="primary" onClick={() => playFromHere()} title="Take back everything after this position and play on">
-                Play from here
-              </button>
-            )}
-            {voiceAvailable && coach.coached && (
-              <button
-                onClick={() => actions.setVoice(!coach.voice)} aria-pressed={coach.voice}
-                title={coach.voice ? 'The coach is reading comments aloud' : 'Have the coach read comments aloud'}
-              >
-                {coach.voice ? 'Voice on' : 'Voice off'}
-              </button>
-            )}
-            {!coach.coached && (
-              <button onClick={actions.resign} disabled={phase === 'over'} title="Give up this game"><Icon name="flag" /> Resign</button>
-            )}
-          </div>
-        </>
+        <CoachPanel
+          messages={coach.messages}
+          phase={phase}
+          level={level}
+          played={plies.length}
+          greeting={plies.length - coach.setPlies < 2}
+          canShowBest={!!coach.pendingRetry?.best_move}
+          onTryAgain={() => actions.tryAgain(false)}
+          onShowBest={() => actions.tryAgain(true)}
+          onContinue={actions.continueGame}
+          onRetryFailed={actions.retryFailed}
+          canIdea={coach.canIdea}
+          onIdea={actions.requestIdea}
+          canPiece={coach.canPiece}
+          pieceStep={coach.pieceStep}
+          onPiece={actions.revealPiece}
+          canReview={coach.canReview}
+          onReview={actions.openReview}
+          coached={coach.coached}
+          onPreview={(move) => {
+            setInstant(true)
+            setPreview(move)
+          }}
+        />
+      )}
+      <MoveList
+        plies={plies}
+        showGrades={!coach.gradesHidden}
+        current={(viewing ?? plies.length) - 1}
+        onSelect={(index) => stepTo(index + 1)}
+      />
+      <div className="move-nav" aria-label="Step through the game">
+        <button onClick={() => stepTo(1)} disabled={plies.length < 2 || viewing === 1} title="First move"><Icon name="first" /></button>
+        <button onClick={() => stepTo((viewing ?? plies.length) - 1)} disabled={(viewing ?? plies.length) <= 1} title="Previous move (←)"><Icon name="left" /></button>
+        <button onClick={() => viewing !== null && stepTo(viewing + 1)} disabled={viewing === null} title="Next move (→)"><Icon name="right" /></button>
+        <button onClick={() => stepTo(null)} disabled={viewing === null} title="Back to the game"><Icon name="last" /></button>
+        {voiceAvailable && coach.coached && (
+          <button
+            onClick={() => actions.setVoice(!coach.voice)} aria-pressed={coach.voice}
+            title={coach.voice ? 'The coach is reading comments aloud' : 'Have the coach read comments aloud'}
+          >
+            <Icon name={coach.voice ? 'sound' : 'mute'} /> Voice
+          </button>
+        )}
+        {!outcome && !canPlayHere && <Resign key={coach.id} onResign={actions.resign} />}
+      </div>
+      {canPlayHere && (
+        <Button variant={outcome ? 'plain' : 'primary'} onClick={() => playFromHere()} title="Take back everything after this position and play on">
+          Play from here
+        </Button>
       )}
     </BoardStage>
+  )
+}
+
+/** Giving up the game, asked twice: there's no taking it back. */
+function Resign({ onResign }: { onResign: () => void }) {
+  const [asking, setAsking] = useState(false)
+  useEffect(() => {
+    if (!asking) return
+    const timer = setTimeout(() => setAsking(false), 4000)
+    return () => clearTimeout(timer)
+  }, [asking])
+  return (
+    <button className={asking ? 'play-resign' : ''} onClick={() => (asking ? onResign() : setAsking(true))} title="Give up this game">
+      <Icon name="flag" /> {asking ? 'Really resign?' : 'Resign'}
+    </button>
   )
 }

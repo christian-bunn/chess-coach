@@ -14,10 +14,10 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from ..advice import HINT_LEVELS, hint
+from ..bots import BOTS, DEFAULT_BOT, choose_move, find_bot
 from ..coach import describe_opponent_move, describe_user_move
 from ..grading import Eval, MoveGrade, san_line
 from ..guide import plan
-from ..levels import DEFAULT_LEVEL, LEVELS, LEVELS_BY_ID
 from ..speech import MAX_TEXT, Speech
 from .common import MovesIn, engine_service, grade_played, replay
 
@@ -25,7 +25,8 @@ router = APIRouter()
 
 
 class BotMoveIn(MovesIn):
-    level: str = DEFAULT_LEVEL
+    level: str = DEFAULT_BOT  # a bot's id, or one of the old levels' (app/levels.py)
+    opening: list[str] | None = Field(None, max_length=100)  # a line the student is practising (UCI, from the start)
 
 
 class HintIn(MovesIn):
@@ -35,14 +36,6 @@ class HintIn(MovesIn):
 
 class SpeechIn(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_TEXT)
-
-
-@dataclass
-class LevelOut:
-    id: str
-    name: str
-    elo: int
-    description: str
 
 
 @dataclass
@@ -66,11 +59,17 @@ class HintOut:
     move: str | None  # UCI of the move (level 3), shown as an arrow
 
 
+def _is_over(board: chess.Board) -> bool:
+    """Whether the game has ended, by the page's rules: a third repetition or 50 moves without progress is a draw at
+    once. (python-chess's claim_draw also counts a repetition that only the next move would bring about.)"""
+    return board.is_game_over() or board.is_repetition(3) or board.halfmove_clock >= 100
+
+
 def _students_move(body: HintIn) -> chess.Board:
     """The position in `body`, which must be the student's move in a game that's still going."""
     board = replay(body.moves, body.fen)
     student_color = chess.WHITE if body.student_color == "white" else chess.BLACK
-    if board.turn != student_color or board.is_game_over(claim_draw=True):
+    if board.turn != student_color or _is_over(board):
         raise HTTPException(409, "It isn't your move")
     return board
 
@@ -95,8 +94,9 @@ async def speech(body: SpeechIn, request: Request) -> Response:
 
 
 @router.get("/api/levels")
-async def levels() -> list[LevelOut]:
-    return [LevelOut(l.id, l.name, l.elo, l.description) for l in LEVELS]
+async def levels() -> list[dict]:
+    """The opponents, weakest first. (/api/bots has the student's record against each as well.)"""
+    return [{**bot.card(), "elo": bot.rating, "description": bot.about} for bot in BOTS]
 
 
 @router.post("/api/analyze")
@@ -130,16 +130,16 @@ async def grade(body: MovesIn, request: Request) -> MoveGrade:
 
 @router.post("/api/bot-move")
 async def bot_move(body: BotMoveIn, request: Request) -> MoveGrade:
-    """Let the opponent pick a move at the chosen strength, and grade it."""
-    level = LEVELS_BY_ID.get(body.level)
-    if level is None:
-        raise HTTPException(400, f"Unknown level {body.level!r}")
+    """The bot's move, and its grade."""
+    bot = find_bot(body.level)
+    if bot is None:
+        raise HTTPException(400, f"There's no opponent called {body.level!r}")
     board = replay(body.moves, body.fen)
-    if board.is_game_over(claim_draw=True):
+    if _is_over(board):
         raise HTTPException(409, "The game is over")
     engines = engine_service(request)
     # The analysis of the current position is usually cached already; if not, run it alongside.
-    move, _ = await asyncio.gather(engines.play(board, level), engines.analyse(board))
+    move, _ = await asyncio.gather(choose_move(engines, board, bot, opening=body.opening), engines.analyse(board))
     result = await grade_played(engines, board, move)
     result.message = describe_opponent_move(result, board)
     return result
