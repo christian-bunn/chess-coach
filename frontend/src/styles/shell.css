@@ -1,0 +1,181 @@
+/* The sidebar, and the bars that replace it on a phone. */
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--nav-width) minmax(0, 1fr);
+  height: 100dvh;
+}
+.content {
+  overflow-y: auto;
+  min-width: 0;
+}
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 12px;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 20px;
+  font-family: var(--display);
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.logo {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.logo-back {
+  fill: var(--accent);
+}
+.logo-knight {
+  fill: var(--accent-ink);
+}
+.nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-weight: 560;
+  text-decoration: none;
+  transition: background 0.12s, color 0.12s;
+}
+.nav-link:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+.nav-link.active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.nav-link em {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.76rem;
+  font-weight: 750;
+  font-style: normal;
+  text-align: center;
+}
+.nav-live {
+  margin-left: auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--good);
+}
+.nav-end {
+  margin-top: auto;
+}
+.topbar,
+.tabbar {
+  display: none;
+}
+
+/* Not much width: icons only, so the board keeps its size. */
+@media (max-width: 1240px) {
+  :root {
+    --nav-width: 72px;
+  }
+  .sidebar {
+    align-items: center;
+    padding: 16px 8px;
+  }
+  .sidebar .brand span,
+  .sidebar .nav-link span {
+    /* Still there for a screen reader. */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sidebar .brand {
+    padding: 4px 0 18px;
+  }
+  .sidebar .nav-link em {
+    position: absolute;
+    top: 1px;
+    right: -2px;
+    min-width: 18px;
+    padding: 0 5px;
+  }
+  .sidebar .nav-live {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+  }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --nav-width: 0px;
+  }
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .sidebar {
+    display: none;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar .brand {
+    padding: 0;
+    font-size: 1rem;
+  }
+  .topbar .logo {
+    width: 26px;
+    height: 26px;
+  }
+  .tabbar {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    padding: 4px 4px max(4px, env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  .tabbar .nav-link {
+    flex-direction: column;
+    gap: 1px;
+    padding: 6px 0;
+    font-size: 0.7rem;
+  }
+  .tabbar .nav-link.active {
+    background: none;
+  }
+  .tabbar .nav-link em,
+  .tabbar .nav-live {
+    position: absolute;
+    top: 0;
+    left: calc(50% + 7px);
+    margin: 0;
+  }
+  .tabbar .nav-link em {
+    min-width: 16px;
+    padding: 0 4px;
+    font-size: 0.64rem;
+  }
+}

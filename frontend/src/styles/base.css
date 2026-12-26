@@ -1,0 +1,133 @@
+/* The app's colours, type and spacing. Everything else is built from these names, so a theme is only this file. */
+
+:root {
+  --bg: #17131b;
+  --surface: #211b27;
+  --raised: #2c2433;
+  --hover: #382e41;
+  --line: #3e3447;
+  --text: #f4eee8;
+  --muted: #ada2b5;
+  /* Brass: what to do next, what's yours, what's chosen. */
+  --accent: #e6b450;
+  --accent-hover: #f1c569;
+  --accent-ink: #241a06;
+  --accent-soft: rgba(230, 180, 80, 0.15);
+  --accent-text: #ecc06a;
+  --good: #57bb89;
+  --good-soft: rgba(87, 187, 137, 0.15);
+  --bad: #ea6d64;
+  --bad-soft: rgba(234, 109, 100, 0.15);
+  --info: #7fb0ec;
+  --info-soft: rgba(127, 176, 236, 0.15);
+  --shadow: 0 10px 30px rgba(5, 2, 8, 0.38);
+  --radius: 14px;
+  --radius-small: 9px;
+  --nav-width: 208px;
+  --display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  color-scheme: dark;
+  font-family: 'Figtree Variable', system-ui, -apple-system, sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+}
+
+:root[data-theme='light'] {
+  --bg: #efecf3;
+  --surface: #ffffff;
+  --raised: #f5f2f8;
+  --hover: #ebe6f0;
+  --line: #d9d1e1;
+  --text: #251d2c;
+  --muted: #695f73;
+  --accent: #dda636;
+  --accent-hover: #cf972a;
+  --accent-ink: #241a06;
+  --accent-soft: rgba(221, 166, 54, 0.2);
+  --accent-text: #80590a;
+  --good: #22784e;
+  --good-soft: rgba(34, 120, 78, 0.12);
+  --bad: #b8362f;
+  --bad-soft: rgba(184, 54, 47, 0.1);
+  --info: #2c65ab;
+  --info-soft: rgba(44, 101, 171, 0.1);
+  --shadow: 0 8px 26px rgba(60, 40, 80, 0.13);
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 650;
+  line-height: 1.18;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+h1 {
+  font-size: 1.9rem;
+}
+h2 {
+  font-size: 1.28rem;
+}
+h3 {
+  font-size: 1.06rem;
+}
+p {
+  margin: 0;
+}
+a {
+  color: inherit;
+}
+.muted {
+  color: var(--muted);
+}
+.icon {
+  flex: none;
+}
+code {
+  background: var(--raised);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+@media (max-width: 760px) {
+  :root {
+    font-size: 16px;
+  }
+  h1 {
+    font-size: 1.6rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

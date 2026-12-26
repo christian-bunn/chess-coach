@@ -60,7 +60,8 @@ export interface Analysis {
   lines: { uci: string; san: string; eval: Eval; pv: string[] }[]
 }
 
-async function request<T>(path: string, body?: unknown, signal?: AbortSignal, method?: string): Promise<T> {
+/** Ask the backend for something. A `body` makes it a POST; what went wrong comes back as an Error to show. */
+export async function request<T>(path: string, body?: unknown, signal?: AbortSignal, method?: string): Promise<T> {
   const response = await fetch(`/api${path}`, {
     method: method ?? (body === undefined ? 'GET' : 'POST'),
     headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
@@ -262,10 +263,11 @@ export const api = {
   config: () => request<CoachConfig>('/config'),
   levels: () => request<Level[]>('/levels'),
   hint: (body: HintRequest, signal?: AbortSignal) => request<HintResult>('/hint', body, signal),
-  analyze: (moves: string[], signal?: AbortSignal) => request<Analysis>('/analyze', { moves }, signal),
-  grade: (moves: string[], signal?: AbortSignal) => request<MoveGrade>('/grade', { moves }, signal),
-  botMove: (moves: string[], level: string, signal?: AbortSignal) =>
-    request<MoveGrade>('/bot-move', { moves, level }, signal),
+  // `fen`: where the moves start from, if not the normal starting position.
+  analyze: (moves: string[], signal?: AbortSignal, fen?: string) => request<Analysis>('/analyze', { moves, fen }, signal),
+  grade: (moves: string[], signal?: AbortSignal, fen?: string) => request<MoveGrade>('/grade', { moves, fen }, signal),
+  botMove: (moves: string[], level: string, signal?: AbortSignal, fen?: string) =>
+    request<MoveGrade>('/bot-move', { moves, level, fen }, signal),
   openings: {
     featured: () => request<{ group: string; side: 'white' | 'black'; lines: OpeningLine[] }[]>('/openings/featured'),
     search: (q: string, signal?: AbortSignal) =>

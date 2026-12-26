@@ -1,0 +1,422 @@
+/* A page with a board: the board as big as the window allows, and a panel beside it. */
+
+.stage {
+  --panel-width: clamp(360px, 31vw, 520px);
+  /* What's above and below the board: the page's edges, the title, a row of taken pieces each side. */
+  --around: 156px;
+  --bar: 28px;
+  --board-size: clamp(
+    260px,
+    min(calc(100dvh - var(--around)), calc(100vw - var(--nav-width) - var(--panel-width) - var(--bar) - 84px)),
+    920px
+  );
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 16px 24px 20px;
+}
+.stage.timed {
+  --around: 250px;
+}
+.stage.no-eval {
+  --bar: 0px;
+}
+.stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 42px;
+}
+.stage-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  min-width: 0;
+}
+.stage-title h1 {
+  font-size: 1.4rem;
+}
+.stage-title .back-link {
+  margin: 0;
+}
+.stage-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--muted);
+}
+.stage-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.opening-name {
+  color: var(--accent-text);
+}
+.stage-body {
+  display: flex;
+  gap: 22px;
+  align-items: stretch;
+}
+.stage-board {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.board-column {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: var(--board-size);
+}
+.board-edge {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.stage-panel {
+  width: var(--panel-width);
+  /* As tall as the board and its edges; what doesn't fit scrolls inside. */
+  height: calc(100dvh - 90px);
+  max-height: calc(var(--board-size) + 68px);
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow-y: auto;
+}
+.stage.timed .stage-panel {
+  max-height: calc(var(--board-size) + 164px);
+}
+
+.board {
+  position: relative;
+  width: var(--board-size);
+  height: var(--board-size);
+  border-radius: 7px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  /* Dragging a piece shouldn't select the coordinates or flash a tap highlight on a phone. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.board-caption {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 92%;
+  background: rgba(23, 17, 28, 0.9);
+  color: #fff;
+  padding: 7px 14px;
+  border-radius: 9px;
+  font-size: 0.92rem;
+  text-align: center;
+  z-index: 5;
+  pointer-events: none;
+}
+/* A move's grade, on the corner of the piece that made it. */
+.square-badge {
+  position: absolute;
+  top: -12%;
+  right: -12%;
+  min-width: 42%;
+  height: 42%;
+  padding: 0 3px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: calc(var(--board-size) / 8 * 0.22);
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  z-index: 5;
+}
+.square-badge.edge-top {
+  top: 2px;
+}
+.square-badge.edge-right {
+  right: 2px;
+}
+.promotion {
+  position: absolute;
+  inset: 0;
+  background: rgba(14, 9, 18, 0.68);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  z-index: 10;
+}
+.promotion-choices {
+  display: flex;
+  gap: 8px;
+}
+.promotion-choices button {
+  width: calc(var(--board-size) / 7);
+  height: calc(var(--board-size) / 7);
+  padding: 4px;
+  background: #ecdac4;
+}
+.promotion-choices button:hover:not(:disabled) {
+  background: #f7e2ae;
+}
+.promotion .link {
+  color: #fff;
+}
+
+.eval-bar {
+  position: relative;
+  align-self: center;
+  width: 20px;
+  height: var(--board-size);
+  background: #3b3143;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+  display: flex;
+  flex-direction: column-reverse;
+}
+.eval-bar.flipped {
+  flex-direction: column;
+}
+.eval-white {
+  background: #f3ede6;
+  transition: height 0.45s ease;
+}
+.eval-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.eval-label.on-white {
+  bottom: 4px;
+  color: #3b3143;
+}
+.eval-label.on-black {
+  top: 4px;
+  color: #f3ede6;
+}
+.eval-bar.flipped .eval-label.on-white {
+  bottom: auto;
+  top: 4px;
+}
+.eval-bar.flipped .eval-label.on-black {
+  top: auto;
+  bottom: 4px;
+}
+
+.captures {
+  display: flex;
+  align-items: center;
+  /* There even when nothing has been taken, so the board doesn't jump on the first capture. */
+  height: 22px;
+}
+.taken-piece {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  /* Overlapped a little, so a row of eight pawns still fits beside a narrow board. */
+  margin-right: -5px;
+}
+:root[data-theme='dark'] .taken-piece {
+  /* Black pieces would vanish into the dark page. */
+  filter: drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.85)) drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.6));
+}
+.material-edge {
+  margin-left: 12px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-clock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  color: var(--muted);
+}
+.game-clock.to-move {
+  background: var(--raised);
+  color: var(--text);
+  border-color: var(--accent);
+}
+.game-clock.low.to-move {
+  border-color: var(--bad);
+}
+.game-clock.low .clock-time {
+  color: var(--bad);
+}
+.clock-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.clock-side {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--muted);
+}
+.clock-side.white {
+  background: #f3ede6;
+}
+.clock-side.black {
+  background: #1d1623;
+}
+.clock-time {
+  font-family: var(--display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.move-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  max-height: 168px;
+  flex: none;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.move-list li {
+  display: grid;
+  grid-template-columns: 36px 1fr 1fr;
+  padding: 1px 0;
+}
+.move-number {
+  color: var(--muted);
+}
+.move {
+  justify-self: start;
+  gap: 0;
+  padding: 1px 6px;
+  min-height: 0;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  font-weight: 500;
+}
+.move:disabled {
+  opacity: 1;
+}
+.move.current {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 680;
+}
+.move-list-empty {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.move-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.move-nav button {
+  flex: 1 0 auto;
+  padding: 0.4em 0.6em;
+}
+
+.badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 5px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+.badge.small {
+  min-width: 19px;
+  height: 19px;
+  font-size: 10.5px;
+  margin-right: 5px;
+}
+
+/* Too narrow for two columns: the panel goes under the board. */
+@media (max-width: 1000px) {
+  .stage,
+  .stage.timed {
+    --board-size: min(calc(100vw - var(--nav-width) - var(--bar) - 48px), 720px, calc(100dvh - 190px));
+    width: auto;
+  }
+  .stage-body {
+    flex-direction: column;
+    align-items: center;
+  }
+  .stage-panel,
+  .stage.timed .stage-panel {
+    width: 100%;
+    max-width: 760px;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+  }
+}
+@media (max-width: 760px) {
+  .stage,
+  .stage.timed {
+    --bar: 18px;
+    --board-size: min(calc(100vw - 20px - var(--bar)), calc(100dvh - 210px));
+    padding: 8px 10px 20px;
+    gap: 8px;
+  }
+  .stage.no-eval {
+    --bar: 0px;
+  }
+  .stage-body {
+    gap: 12px;
+  }
+  .stage-board {
+    gap: 4px;
+  }
+  .eval-bar {
+    width: 14px;
+  }
+  .eval-label {
+    font-size: 8px;
+  }
+  .stage-title h1 {
+    font-size: 1.15rem;
+  }
+  .stage-meta {
+    font-size: 0.86rem;
+  }
+  .stage-panel {
+    padding: 12px;
+  }
+  .move {
+    min-height: 34px;
+  }
+}

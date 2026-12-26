@@ -10,6 +10,9 @@
 # Your puzzles and other progress
 /progress/
 
+# A copy of progress/ to try things on (launch.json: backend-sandbox)
+/.sandbox/
+
 # Stockfish's results from growing a course (tools/grow_course.py --cache)
 backend/data/courses/seeds/engine-cache.json
 

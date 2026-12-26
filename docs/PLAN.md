@@ -1,0 +1,102 @@
+# The plan: one app that makes you a much stronger chess player
+
+## The idea
+
+Most chess apps give you a pile of features and leave you to work out what to do. This one should tell you what
+to do today, watch how you play, and aim the practice at what's costing you games:
+
+    play  ->  review  ->  practise what went wrong  ->  learn what's missing  ->  play again
+
+Everything below serves that loop. It runs on this Mac only, for one person, with no account and no ads.
+
+## Rules that don't change
+
+- **The engine decides what's true.** Stockfish does the chess and the coach puts it into words. Text written by
+  hand (course notes, lessons) is checked against the engine and marked as written.
+- **Local only.** Both servers listen on this computer. The one thing that goes online is importing your own
+  games, when you ask for it.
+- **Your progress is safe.** Changed file formats are migrated, never dropped. A backup from before this work is in
+  `progress/backups/2026-12-26/`.
+- **Its own look.** Original design, bots and names, not a copy of another chess site.
+
+## What you'll have
+
+### 1. Home: what to do today
+- A short daily plan built from what's due and what you're weak at, for example: 5 due reviews, 10 tactics on
+  forks, one course line, one game.
+- A day streak, a weekly goal and your ratings over time.
+- One button that starts the next thing.
+- A first-run setup: your rough level, minutes a day, and what you want to work on.
+
+### 2. Play
+- Bots from complete beginner to full Stockfish, each with a name, a style and a rating.
+- Low-rated bots that make human mistakes (missing a fork, grabbing a pawn) and not random ones.
+- Everything there now: coached, graded and unassisted games, clocks, hints, take-backs, sounds.
+- After a game: accuracy, the moments that mattered, and one thing to work on, linked to practice for it.
+
+### 3. Tactics
+- Thousands of real-game puzzles, with a rating for you that moves as you solve.
+- Practice by theme: forks, pins, skewers, discovered attacks, back rank, mates in 1, 2 and 3, and more.
+- **Survival** (keep going until three misses) and **Sprint** (as many as you can in three minutes).
+- Your own mistakes keep coming back on a schedule, as they do now.
+
+### 4. Learn
+- **Opening courses for beginners**, only the lines you'll actually meet: about 8 to 12 lines each, 6 to 9 moves
+  deep, with the plan in plain words.
+  - White: Ponziani (cut from 102 lines to the common ones), Italian Game, London System.
+  - Black: 1...e5 against 1.e4, and the Queen's Gambit Declined against 1.d4.
+- **Endgames**: the ones every player needs, played out against the engine until you can do them cold.
+- **Checkmates**: the classic patterns, then finding them in real positions.
+- **Fundamentals**: short lessons on principles, piece safety and the basic tactics.
+- **Board vision**: quick drills for squares, knight moves and spotting undefended pieces.
+- The opening explorer that's there now.
+
+### 5. Analyse
+- An analysis board: set up or paste a position or game, see the engine's lines, try moves.
+- Import your games from Chess.com, Lichess or a PGN file, analysed in the background.
+- Saved games, as now.
+
+### 6. Progress
+- Rating charts, accuracy over time, and results by opening and by phase of the game.
+- Your weaknesses in order, each with a button to practise it.
+- Milestones for real improvement.
+
+## How it's built
+
+**Foundation first, by one author.** Several agents can only work at once if they don't share files, so this step
+comes before the rest:
+- Backend: `main.py` split into one router per feature (`app/routes/`), with shared engine access and storage.
+- An activity log (`progress/activity.jsonl`): every puzzle, game, line and drill adds one record. Home and Progress
+  read it, so features don't need to know about each other.
+- Frontend: a sidebar shell with real page addresses, one folder per feature (`src/features/<name>/`), and a shared
+  design system (colours, cards, buttons, board layout).
+- Each feature is registered up front with a placeholder page, router and test file.
+
+**Then the features, in parallel,** each agent owning its own folder, router and tests:
+
+| Stream | Owns |
+|---|---|
+| Courses | trimmed Ponziani, new beginner courses, course pages |
+| Tactics | puzzle set, puzzle rating, themes, Survival, Sprint |
+| Endgames and checkmates | drills, positions, playing them out |
+| Fundamentals and vision | lessons, board drills |
+| Play | bots, human-like mistakes, end-of-game summary |
+| Analyse | analysis board, imports, background analysis, weaknesses |
+| Home and Progress | daily plan, streak, setup, charts, milestones |
+
+**Then one pass over the whole:** join it up, use every screen in a real browser at desktop and phone size, have
+separate agents review it for bugs, fix what they find.
+
+## Done means
+
+- Every section above works in the browser, not just in tests.
+- Your existing course progress and puzzles are still there.
+- Backend tests, typecheck and production build pass.
+- Every repertoire move, endgame result and lesson position is checked by the engine.
+- It starts with one command, and the README describes what's there.
+
+## Left out on purpose
+
+- Playing other people, accounts, and anything on the internet beyond importing games.
+- Chess variants.
+- AI-written commentary on your moves. It was tried before and was less reliable than the engine.
