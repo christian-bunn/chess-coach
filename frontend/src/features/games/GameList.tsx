@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, navigate, useRoute } from '../../router'
 import { Button, Empty, Icon, Tabs } from '../../ui'
+import { rememberList } from './lastList'
 import { SOURCES, day, type GameSummary, type Source } from './api'
 
 const OUTCOMES = { win: { letter: 'W', label: 'Won' }, draw: { letter: 'D', label: 'Drawn' }, loss: { letter: 'L', label: 'Lost' } }
@@ -25,6 +26,8 @@ export function GameList({ games, drawnTo = 0 }: { games: GameSummary[]; drawnTo
     else next.set(name, value)
     navigate(`/analyse/games${next.size ? `?${next}` : ''}`, { replace: true })
   }
+
+  useEffect(() => rememberList(query), [query])
 
   const found = useMemo(() => {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean)

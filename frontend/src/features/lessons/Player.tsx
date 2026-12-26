@@ -92,7 +92,7 @@ function Player({ lesson }: { lesson: Lesson }) {
                   const told = attempt.shown.includes(String(i))
                   return (
                     <button
-                      key={option.text} type="button" onClick={() => run.choose(i)} disabled={(picked && !right) || (phase === 'right' && !right)}
+                      key={option.text} type="button" onClick={() => run.choose(i)} disabled={picked || phase === 'right'}
                       className={`lessons-option ${right ? 'right' : picked ? 'wrong' : told ? 'told' : ''}`}
                     >
                       <span className="lessons-option-mark" aria-hidden>
@@ -144,13 +144,15 @@ function StepLine({ total, at }: { total: number; at: number }) {
   )
 }
 
-function Finished({ lesson, firstTry, onAgain }: { lesson: Lesson; firstTry: number; onAgain: () => void }) {
+function Finished({ lesson, firstTry, onAgain }: { lesson: Lesson; firstTry: number | null; onAgain: () => void }) {
   const total = lesson.steps.length
   return (
     <div className="lessons-finished">
       <Icon name="check" size={34} />
       <h2>Lesson done</h2>
-      <p className="muted">{firstTry === total ? 'Every step right at the first try.' : `${firstTry} of ${total} steps right at the first try.`}</p>
+      {firstTry !== null && (
+        <p className="muted">{firstTry === total ? 'Every step right at the first try.' : `${firstTry} of ${total} steps right at the first try.`}</p>
+      )}
       <blockquote>
         <span>To remember</span>
         {lesson.takeaway}

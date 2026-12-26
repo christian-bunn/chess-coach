@@ -166,6 +166,9 @@
   background: var(--bad-soft);
   border-color: var(--bad);
 }
+.lessons-option.right:disabled {
+  opacity: 1;
+}
 .lessons-option.right .lessons-option-mark {
   color: var(--good);
 }

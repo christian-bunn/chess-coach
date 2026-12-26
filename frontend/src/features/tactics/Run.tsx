@@ -12,6 +12,8 @@ const LIVES = 3
 const SPRINT_MS = 3 * 60 * 1000
 /** A solved puzzle stays up this long before the next one. */
 const PAUSE = 320
+/** The most a run can be said to have taken (seconds): what the server accepts. */
+const LONGEST = 24 * 60 * 60
 const BACK = { to: '/tactics', label: 'Tactics' }
 
 const ABOUT = {
@@ -33,6 +35,9 @@ interface Going {
   /** Solved or not, for each puzzle answered. */
   results: boolean[]
   started: number
+  /** How long the page has been open and in sight (ms). A Survival can be left and come back to, so the time since it
+   * started says nothing. */
+  spent?: number
   best: number | null
 }
 
@@ -58,7 +63,7 @@ export function Run({ mode }: { mode: RunMode }) {
       ({ puzzles, best }) => {
         setStarting(false)
         setOver(null)
-        setGoing({ puzzles, best, results: [], started: Date.now() })
+        setGoing({ puzzles, best, results: [], started: Date.now(), spent: 0 })
       },
       (e: Error) => {
         setStarting(false)
@@ -67,10 +72,10 @@ export function Run({ mode }: { mode: RunMode }) {
     )
   }
   const finish = (run: Going) => {
-    const now = Math.min(Date.now(), mode === 'sprint' ? run.started + SPRINT_MS : Infinity)
+    const ms = mode === 'sprint' ? Math.min(Date.now() - run.started, SPRINT_MS) : (run.spent ?? 0)
     setGoing(null)
     setOver({
-      score: run.results.filter(Boolean).length, seconds: Math.round((now - run.started) / 1000),
+      score: run.results.filter(Boolean).length, seconds: Math.min(LONGEST, Math.max(0, Math.round(ms / 1000))),
       puzzles: run.puzzles, results: run.results,
     })
   }
@@ -79,7 +84,7 @@ export function Run({ mode }: { mode: RunMode }) {
     return (
       <Running
         key={going.started} mode={mode} going={going} onFinish={finish}
-        onResult={(solved) => setGoing((run) => run && { ...run, results: [...run.results, solved] })}
+        onResult={(solved, spent) => setGoing((run) => run && { ...run, spent, results: [...run.results, solved] })}
       />
     )
   }
@@ -117,7 +122,7 @@ function Ready({ mode, onStart, starting, error }: { mode: RunMode; onStart: () 
 function Running({ mode, going, onResult, onFinish }: {
   mode: RunMode
   going: Going
-  onResult: (solved: boolean) => void
+  onResult: (solved: boolean, spent: number) => void
   onFinish: (run: Going) => void
 }) {
   // The puzzle on the board. A solved one stays for a moment after its result is in.
@@ -125,12 +130,25 @@ function Running({ mode, going, onResult, onFinish }: {
   const latest = useRef(going)
   latest.current = going
   const finished = useRef(false)
+  const spent = useRef(going.spent ?? 0)
+  useEffect(() => {
+    if (mode !== 'survival') return
+    let before = Date.now()
+    const tick = setInterval(() => {
+      const now = Date.now()
+      // A longer gap than a tick's means the computer was asleep.
+      if (!document.hidden) spent.current += Math.max(0, Math.min(now - before, 2000))
+      before = now
+      if (!finished.current) remember(mode, { ...latest.current, spent: spent.current })
+    }, 1000)
+    return () => clearInterval(tick)
+  }, [mode])
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
   const finish = () => {
     if (finished.current) return
     finished.current = true
-    onFinish(latest.current)
+    onFinish({ ...latest.current, spent: spent.current })
   }
 
   const misses = going.results.filter((solved) => !solved).length
@@ -139,7 +157,7 @@ function Running({ mode, going, onResult, onFinish }: {
   const solver = usePuzzle(puzzle, {
     pace: 'run',
     onAnswer: (answered, answer) => {
-      onResult(answer.solved)
+      onResult(answer.solved, spent.current)
       // The run goes on whether or not this arrives.
       tactics.result(answered.id, mode, answer).catch(() => {})
     },

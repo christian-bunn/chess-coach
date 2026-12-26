@@ -22,6 +22,8 @@ export function Story({ review, report, onRetry, onShow }: StoryProps) {
   if (typeof report === 'string') return <Failed error={report} onRetry={onRetry} />
   const focus = report?.focus
   const turn = report?.turning_point
+  // A mistake with no cause that shows on the board has nothing to practise it on: only the move itself to look at.
+  const quiet = focus?.id === 'quiet' && focus.ply !== null
   return (
     <section className="rev-story" aria-label="The story of the game" aria-busy={!report}>
       {review.result && <h2>{review.result}</h2>}
@@ -55,11 +57,13 @@ export function Story({ review, report, onRetry, onShow }: StoryProps) {
           <p>{focus.text}</p>
           <p className="muted">{focus.advice}</p>
           <div className="rev-buttons">
-            <Button variant="primary" icon="target" to={focus.practice}>
-              {focus.id === 'clean' ? 'Do some tactics' : focus.practice.startsWith('/play') ? 'Play a slower game' : 'Practise this'}
-            </Button>
+            {!quiet && (
+              <Button variant="primary" icon="target" to={focus.practice}>
+                {focus.id === 'clean' ? 'Do some tactics' : focus.practice.startsWith('/play') ? 'Play a slower game' : 'Practise this'}
+              </Button>
+            )}
             {focus.ply !== null && (
-              <Button icon="eye" onClick={() => onShow(focus.ply!, true)}>Show me</Button>
+              <Button variant={quiet ? 'primary' : 'plain'} icon="eye" onClick={() => onShow(focus.ply!, true)}>Show me</Button>
             )}
           </div>
         </div>

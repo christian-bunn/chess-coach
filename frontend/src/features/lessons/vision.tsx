@@ -98,8 +98,8 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
   const { phase, question, answered, result } = run
   const live = phase === 'running' || phase === 'right' || phase === 'wrong'
   useEffect(() => {
-    if (result) onFinished()
-  }, [result])
+    if (run.saves) onFinished()
+  }, [run.saves])
 
   const pick = (to: number) => {
     setLevel(to)
@@ -172,7 +172,12 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
               <div className="lessons-pair">
                 {options.map((option) => (
                   <button
-                    key={option} type="button" onClick={() => choose(option)}
+                    key={option} type="button"
+                    onClick={(e) => {
+                      // After a click, Enter is for going on. Someone going by Tab keeps their place.
+                      if (e.detail > 0) e.currentTarget.blur()
+                      choose(option)
+                    }}
                     className={phase !== 'running' && question.answer.includes(option) ? 'right' : answered.bad === option ? 'wrong' : ''}
                   >
                     {option[0].toUpperCase() + option.slice(1)}
@@ -201,7 +206,7 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
             <p className="muted">Time's up</p>
             <strong className="lessons-big" key={run.score}>{run.score}</strong>
             <p>{run.right} right, {run.wrong} wrong</p>
-            {run.error && <Failed error={run.error} />}
+            {run.unsaved && <Failed error={`Your score isn't saved yet. ${run.unsaved}`} onRetry={run.save} />}
             {result && (
               <>
                 {result.new_best ? <Chip tone="good"><Icon name="star" size={14} /> Your best at level {level}</Chip> : <p className="muted">Your best at level {level} is {result.best}.</p>}

@@ -30,6 +30,27 @@ const fresh = (prompt: string, hint: string): Attempt => ({
   prompt, hint, hinted: false, shown: [],
 })
 
+/** Which steps have been missed so far, and the step it's true up to. */
+interface Kept { step: number; missed: number[] }
+const storage = (id: string) => `chess-coach.lessons.missed.${id}`
+
+function recall(id: string): Kept | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(storage(id)) ?? 'null') as Kept | null
+  } catch {
+    return null
+  }
+}
+
+function remember(id: string, kept: Kept | null) {
+  try {
+    if (kept) sessionStorage.setItem(storage(id), JSON.stringify(kept))
+    else sessionStorage.removeItem(storage(id))
+  } catch {
+    // Then a lesson picked up again ends without a score.
+  }
+}
+
 /** Going through a lesson: one step at a time, marked by the server, picked up where it was left. */
 export function useLesson(lesson: Lesson) {
   const [index, setIndex] = useState(() => Math.min(lesson.progress.step, lesson.steps.length - 1))
@@ -38,12 +59,27 @@ export function useLesson(lesson: Lesson) {
   const [attempt, setAttempt] = useState(() => fresh(step.text, step.hint))
   const [finished, setFinished] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const missed = useRef(new Set<number>())
+  // Picked up half way with no record of how the first half went (another day, say), there's no score to give: null.
+  const [missed, setMissed] = useState<number[] | null>(() => {
+    const kept = recall(lesson.id)
+    return kept?.step === index ? kept.missed : index === 0 ? [] : null
+  })
+  const firstTry = missed && lesson.steps.length - missed.length
+  // What's been asked of the server. An answer that comes after the student has moved on isn't wanted any more.
+  const turn = useRef(0)
+  const finishing = useRef(false)
   const opened = useRef(Date.now())
   const timer = useRef(0)
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(() => () => {
+    turn.current++
+    window.clearTimeout(timer.current)
+  }, [])
+  useEffect(() => {
+    if (!finished) remember(lesson.id, missed && { step: index, missed })
+  }, [lesson.id, index, missed, finished])
 
   const go = (to: number) => {
+    turn.current++
     window.clearTimeout(timer.current)
     setIndex(to)
     setAttempt(fresh(lesson.steps[to].text, lesson.steps[to].hint))
@@ -56,9 +92,17 @@ export function useLesson(lesson: Lesson) {
   }
   const mark = (answer: string[], then: (result: StepResult) => void) => {
     setError(null)
-    lessonsApi.check(lesson.id, index, answer).then(then, fail)
+    const mine = ++turn.current
+    lessonsApi.check(lesson.id, index, answer).then(
+      (result) => {
+        if (turn.current === mine) then(result)
+      },
+      (e: Error) => {
+        if (turn.current === mine) fail(e)
+      },
+    )
   }
-  const wrong = () => missed.current.add(index)
+  const wrong = () => setMissed((all) => (all && !all.includes(index) ? [...all, index] : all))
 
   const tap = (square: string) => {
     if (attempt.phase === 'busy' || attempt.phase === 'right' || attempt.found.includes(square)) return
@@ -104,19 +148,41 @@ export function useLesson(lesson: Lesson) {
   const retry = () => setAttempt((a) => ({ ...a, phase: 'ask', line: a.settled, bad: null, refutation: null, message: '' }))
 
   const showMe = () => {
+    if (attempt.phase === 'busy' || attempt.phase === 'right') return
     wrong()
+    setError(null)
+    const mine = ++turn.current
     lessonsApi.solution(lesson.id, index, attempt.mine.length).then(
-      (shown) => setAttempt((a) => ({ ...a, phase: 'ask', line: a.settled, bad: null, refutation: null, message: '', shown })), fail,
+      (shown) => {
+        if (turn.current === mine) setAttempt((a) => ({ ...a, phase: 'ask', line: a.settled, bad: null, refutation: null, message: '', shown }))
+      },
+      (e: Error) => {
+        if (turn.current === mine) fail(e)
+      },
     )
   }
 
   const finish = () => {
+    if (finishing.current) return
+    finishing.current = true
+    setError(null)
+    const mine = ++turn.current
     // A lesson left open all afternoon didn't take all afternoon.
     const seconds = Math.min((Date.now() - opened.current) / 1000, 30 * 60)
-    lessonsApi.finish(lesson.id, lesson.steps.length - missed.current.size, seconds).then(() => {
-      play('end')
-      setFinished(true)
-    }, fail)
+    lessonsApi.finish(lesson.id, firstTry, seconds).then(
+      () => {
+        finishing.current = false
+        remember(lesson.id, null)
+        if (turn.current !== mine) return
+        play('end')
+        setFinished(true)
+      },
+      (e: Error) => {
+        finishing.current = false
+        // The step stays as it was, with its button there to try again.
+        if (turn.current === mine) setError(e.message)
+      },
+    )
   }
 
   const next = () => {
@@ -130,7 +196,7 @@ export function useLesson(lesson: Lesson) {
   }
 
   const restart = () => {
-    missed.current.clear()
+    setMissed([])
     opened.current = Date.now()
     setResumed(false)
     setFinished(false)
@@ -139,7 +205,7 @@ export function useLesson(lesson: Lesson) {
   }
 
   return {
-    step, index, attempt, finished, error, resumed, firstTry: lesson.steps.length - missed.current.size,
+    step, index, attempt, finished, error, resumed, firstTry,
     tap, choose, move, retry, showMe, next, restart, hint: () => change({ hinted: true }),
   }
 }

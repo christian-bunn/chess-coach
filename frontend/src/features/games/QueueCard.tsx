@@ -1,4 +1,4 @@
-import { Button, Card, ProgressBar } from '../../ui'
+import { Button, Card, Failed, ProgressBar } from '../../ui'
 import type { QueueState } from './useQueue'
 
 /** "about 4 minutes", from a rough guess in seconds. */
@@ -9,8 +9,14 @@ function about(seconds: number): string {
   return `about ${Math.round(minutes / 60)} hours`
 }
 
+/** Something asked of it that didn't get through. */
+export function QueueFailed({ failed }: { failed: NonNullable<QueueState['failed']> }) {
+  return <Failed error={failed.error} onRetry={failed.retry} />
+}
+
 /** How going over the games is coming along, while there's something to say about it. */
-export function QueueCard({ queue, change }: QueueState) {
+export function QueueCard({ queue, change, failed }: QueueState) {
+  if (failed) return <QueueFailed failed={failed} />
   if (!queue || (queue.waiting === 0 && queue.stopped === 0)) return null
   const { state, waiting, finished, stopped, current, seconds_left, problem } = queue
   if (waiting === 0) {

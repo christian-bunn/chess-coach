@@ -4,7 +4,7 @@ import { navigate } from '../../router'
 import { useApp } from '../../state'
 import { Button, Failed, Loading, Page } from '../../ui'
 import type { Answer, FullPuzzle, Recorded } from './api'
-import { MissedPuzzles, again } from './MissedPuzzles'
+import { MissedPuzzles, again, towards, type Restart } from './MissedPuzzles'
 import { PuzzlePanel } from './PuzzlePanel'
 import { RatingBadge, type OwnRating } from './RatingBadge'
 import { useKeys } from './useKeys'
@@ -26,7 +26,7 @@ const DOTS = 20
 
 /** One puzzle after another: the rated ones, a theme, or a set to go over again. With `count` it ends there, and with
  * `keep` a counted session is still where it was after a reload. */
-export function Trainer({ title, back = BACK, source, known = [], count, keep, rated, more = false, empty }: {
+export function Trainer({ title, back = BACK, source, known = [], count, keep, rated, more = false, restart, empty }: {
   title: string
   back?: { to: string; label: string }
   source: Source
@@ -37,6 +37,8 @@ export function Trainer({ title, back = BACK, source, known = [], count, keep, r
   rated?: OwnRating
   /** Whether another set like it can follow. */
   more?: boolean
+  /** The address of this very set, if it has one, and how to start it over. */
+  restart?: Restart
   empty: ReactNode
 }) {
   const [results, setResults] = useState<Result[]>(() => recall(keep))
@@ -61,7 +63,7 @@ export function Trainer({ title, back = BACK, source, known = [], count, keep, r
       setPuzzle(undefined)
       load()
     }
-    return <Finished title={title} back={back} results={results} onMore={more ? another : undefined} />
+    return <Finished title={title} back={back} results={results} onMore={more ? another : undefined} restart={restart} />
   }
   if (error || !puzzle) {
     return (
@@ -156,11 +158,12 @@ function Dots({ results, count }: { results: Result[]; count?: number }) {
   )
 }
 
-function Finished({ title, back, results, onMore }: {
+function Finished({ title, back, results, onMore, restart }: {
   title: string
   back: { to: string; label: string }
   results: Result[]
   onMore?: () => void
+  restart?: Restart
 }) {
   const { mistakes } = useApp()
   useEffect(() => mistakes.refresh(), [])
@@ -168,8 +171,9 @@ function Finished({ title, back, results, onMore }: {
   const helped = results.filter((r) => r.mark === 'half').length
   const missed = results.filter((r) => r.mark === 'bad').map((r) => r.puzzle)
   const share = right / results.length
+  const retry = towards(again(missed), restart)
   // Whatever the main button is.
-  useKeys(true, () => (missed.length ? navigate(again(missed)) : onMore ? onMore() : navigate('/')), { scrolls: true })
+  useKeys(true, () => (missed.length ? (retry.to !== undefined ? navigate(retry.to) : retry.onClick()) : onMore ? onMore() : navigate('/')), { scrolls: true })
   const words =
     share === 1 ? 'Every one at the first try. You’re ready for harder ones.'
       : share >= 0.7 ? 'That’s a good set. The ones you missed are worth another look.'
@@ -182,12 +186,12 @@ function Finished({ title, back, results, onMore }: {
         <p>solved at the first try{helped > 0 && <>, and {helped} with a hint</>}</p>
         <p className="muted">{words}</p>
         <div className="tactics-buttons">
-          {missed.length > 0 && <Button variant="primary" size="large" icon="refresh" to={again(missed)}>{missed.length === 1 ? 'Try the missed one again' : 'Try the missed ones again'}</Button>}
+          {missed.length > 0 && <Button variant="primary" size="large" icon="refresh" {...retry}>{missed.length === 1 ? 'Try the missed one again' : 'Try the missed ones again'}</Button>}
           {onMore && <Button variant={missed.length ? 'plain' : 'primary'} size="large" onClick={onMore}>Another {results.length}</Button>}
           <Button variant={missed.length || onMore ? 'plain' : 'primary'} size="large" to="/">Home</Button>
         </div>
       </div>
-      {missed.length > 0 && <MissedPuzzles puzzles={missed} />}
+      {missed.length > 0 && <MissedPuzzles puzzles={missed} restart={restart} />}
     </Page>
   )
 }

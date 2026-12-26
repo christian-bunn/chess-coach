@@ -18,6 +18,13 @@ export function DrillPage({ id }: { id: string }) {
   const [drill, setDrill] = useState<DrillDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [asked, setAsked] = useState(0)
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
   const open = (found: DrillDetail, replace: boolean) => {
     setDrill(found)
     navigate(`/learn/endgames/${id}?start=${encodeURIComponent(found.start.id)}`, { replace })
@@ -25,6 +32,7 @@ export function DrillPage({ id }: { id: string }) {
   useEffect(() => {
     if (drill && drill.start.id === start) return
     let current = true
+    setError(null)
     endgames.drill(id, start === null ? {} : { start }).then(
       (found) => current && open(found, true),
       (e: Error) => current && setError(e.message),
@@ -34,7 +42,7 @@ export function DrillPage({ id }: { id: string }) {
     }
   }, [start, asked])
 
-  if (!drill) {
+  if (!drill || error) {
     return (
       <Page title="Endgames" back={BACK}>
         {error ? (
@@ -49,7 +57,11 @@ export function DrillPage({ id }: { id: string }) {
       </Page>
     )
   }
-  const another = async () => open(await endgames.drill(id, { after: drill.start.id }), false)
+  const another = async () => {
+    const found = await endgames.drill(id, { after: drill.start.id })
+    // Somewhere else by now: don't bring them back.
+    if (alive.current) open(found, false)
+  }
   return <Run key={drill.start.id} drill={drill} onAnother={another} />
 }
 
@@ -86,6 +98,18 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
     }
   }, [])
 
+  /** The hint that's been asked for and isn't here yet. Once the position changes it's not wanted any more. */
+  const asking = useRef<object | null>(null)
+  const [waiting, setWaiting] = useState(false)
+  const dropHint = () => {
+    asking.current = null
+    setWaiting(false)
+    setHint(null)
+  }
+  /** This run's result is on its way or in: it counts once. */
+  const sent = useRef(run.recorded)
+  const leaving = useRef(false)
+
   const { moves } = run
   const game = useMemo(() => gameFrom(moves, drill.start.fen), [moves, drill.start.fen])
   const made = Math.ceil(moves.length / 2)
@@ -97,6 +121,11 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
     remember(key, { ...next, moves: turn })
   }
 
+  const record = (now: Kept, passed: boolean) => {
+    if (sent.current) return
+    sent.current = true
+    send(now, passed)
+  }
   const send = (now: Kept, passed: boolean) => {
     const clean = passed && now.slips === 0 && now.hints === 0
     const seconds = Math.min(86400, (Date.now() - now.began) / 1000)
@@ -110,7 +139,7 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
   const play = async (uci: string) => {
     const before = run
     const began = before.began || Date.now()
-    setHint(null)
+    dropHint()
     setBack(false)
     setFailed(null)
     setPhase('thinking')
@@ -129,11 +158,11 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
         setRun(now)
         remember(key, null)
         setPhase('reached')
-        if (!now.recorded) send(now, true)
+        record(now, true)
       } else if (found.status === 'out_of_moves' && !now.recorded) {
         change({ ...now, recorded: true })
         setPhase('spent')
-        send(now, false)
+        record(now, false)
       } else {
         change(now)
         setPhase('yours')
@@ -150,7 +179,8 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
     // A slip has been counted already.
     change({ ...run, moves: moves.slice(0, moves.length % 2 ? -1 : -2), slips: run.slips + (phase === 'slipped' ? 0 : 1) })
     setVerdict(null)
-    setHint(null)
+    setFailed(null)
+    dropHint()
     setBack(true)
     setPhase('yours')
   }
@@ -158,20 +188,29 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
   /** Leaving a run that went wrong counts as a try. */
   const leave = () => {
     remember(key, null)
-    if (!run.recorded && run.slips > 0 && phase !== 'reached') send(run, false)
+    dropHint()
+    if (run.slips > 0 && phase !== 'reached') record(run, false)
   }
   const again = () => {
+    // A move or a hint that didn't get through belongs to the run being left. A result that didn't can still be sent.
+    if (phase === 'yours') setFailed(null)
     leave()
+    sent.current = false
     setRun(fresh())
     setVerdict(null)
-    setHint(null)
     setBack(false)
     setRecorded(null)
     setPhase('ready')
   }
   const another = () => {
+    if (leaving.current) return
+    leaving.current = true
     leave()
-    onAnother().catch((e: Error) => alive.current && setFailed({ error: e.message, retry: another }))
+    onAnother()
+      .catch((e: Error) => alive.current && setFailed({ error: e.message, retry: another }))
+      .finally(() => {
+        leaving.current = false
+      })
   }
 
   const askHint = () => {
@@ -179,14 +218,25 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
       setHint({ ...hint, steps: 2 })
       return
     }
-    const asked = run
+    if (asking.current) return
+    const ask = {}
+    asking.current = ask
+    setWaiting(true)
+    setFailed(null)
+    // Anything that changes the run drops the hint, so if it's still wanted, `run` is still how things are.
+    const wanted = () => {
+      if (!alive.current || asking.current !== ask) return false
+      asking.current = null
+      setWaiting(false)
+      return true
+    }
     endgames.hint(drill.id, drill.start.id, moves).then(
       (found) => {
-        if (!alive.current) return
-        change({ ...asked, hints: asked.hints + 1 })
+        if (!wanted()) return
+        change({ ...run, hints: run.hints + 1 })
         setHint({ found, steps: 1 })
       },
-      (e: Error) => alive.current && setFailed({ error: e.message, retry: askHint }),
+      (e: Error) => wanted() && setFailed({ error: e.message, retry: askHint }),
     )
   }
 
@@ -316,7 +366,7 @@ function Run({ drill, onAnother }: { drill: DrillDetail; onAnother: () => Promis
 
         {yours && !intro && (
           <div className="endgames-buttons endgames-tools">
-            <Button size="small" icon="bulb" onClick={askHint} disabled={hint?.steps === 2} title="Hint (H)">
+            <Button size="small" icon="bulb" onClick={askHint} disabled={waiting || hint?.steps === 2} title="Hint (H)">
               {hint ? 'Show the move' : 'Hint'}
             </Button>
             {moves.length > 0 && <Button size="small" icon="back" onClick={takeBack}>Take back</Button>}

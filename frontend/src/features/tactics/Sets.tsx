@@ -1,6 +1,7 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Button, Empty } from '../../ui'
 import { tactics, type FullPuzzle } from './api'
+import { setOf } from './MissedPuzzles'
 import { Trainer, type Source } from './Trainer'
 
 /** A list of puzzles to go through, fetched once. */
@@ -24,10 +25,12 @@ function listSource(fetch: () => Promise<FullPuzzle[]>): Source {
 /** Particular puzzles again: the ones missed in a Survival, a Sprint or a set. */
 export function PuzzleSet({ ids }: { ids: string[] }) {
   const key = ids.join(',')
-  const source = useMemo(() => listSource(() => tactics.puzzles(key.split(',').filter(Boolean))), [key])
+  const [round, setRound] = useState(0)
+  const source = useMemo(() => listSource(() => tactics.puzzles(key.split(',').filter(Boolean))), [key, round])
   return (
     <Trainer
-      title="Another look" source={source}
+      key={`${key}#${round}`} title="Another look" source={source}
+      restart={{ to: setOf(ids), go: () => setRound((n) => n + 1) }}
       empty={
         <Empty icon="target" title="Nothing to go over" action={<Button variant="primary" to="/tactics">Back to Tactics</Button>}>
           Those puzzles aren’t in the set any more.

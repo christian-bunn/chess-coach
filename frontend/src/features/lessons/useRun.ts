@@ -33,39 +33,51 @@ export function useRun(drill: VisionDrill, level: number) {
   const [left, setLeft] = useState(drill.seconds)
   const [result, setResult] = useState<RunResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  /** Why the score isn't saved. */
+  const [unsaved, setUnsaved] = useState<string | null>(null)
+  /** How many scores have been saved. */
+  const [saves, setSaves] = useState(0)
+  /** The run being shown: a score that's saved after another has begun has nothing to show. */
+  const current = useRef<object | null>(null)
+  const saving = useRef(false)
   const timer = useRef(0)
-  const asking = useRef(false)
+  const asking = useRef<object | null>(null)
   const question: VisionQuestion | undefined = questions[at]
 
   const fetchMore = useCallback((fresh: boolean) => {
     if (asking.current) return
-    asking.current = true
+    const ask = {}
+    asking.current = ask
     visionApi.questions(drill.id, level, BATCH).then(
       (more) => {
+        if (asking.current !== ask) return // for another level
         setQuestions((q) => (fresh ? more : [...q, ...more]))
         setError(null)
       },
-      (e: Error) => setError(e.message),
+      (e: Error) => {
+        if (asking.current === ask) setError(e.message)
+      },
     ).finally(() => {
-      asking.current = false
+      if (asking.current === ask) asking.current = null
     })
   }, [drill.id, level])
 
   // The first batch is there before the student presses Start.
   useEffect(() => {
-    let current = true
+    let wanted = true
+    asking.current = null
     window.clearTimeout(timer.current)
     setPhase('ready')
     setQuestions([])
     setAt(0)
     setLeft(drill.seconds)
     visionApi.questions(drill.id, level, BATCH).then((q) => {
-      if (!current) return
+      if (!wanted) return
       setQuestions(q)
       setError(null)
-    }, (e: Error) => current && setError(e.message))
+    }, (e: Error) => wanted && setError(e.message))
     return () => {
-      current = false
+      wanted = false
       window.clearTimeout(timer.current)
     }
   }, [drill.id, level, drill.seconds])
@@ -75,8 +87,9 @@ export function useRun(drill: VisionDrill, level: number) {
     if (low) fetchMore(false)
   }, [low, at, fetchMore])
 
-  // The clock. It stands still while a mistake is being looked at, and when the page is out of sight.
-  const ticking = phase === 'running' || phase === 'right'
+  // The clock. It stands still while a mistake is being looked at, and when the page is out of sight
+  // or the next question isn't here yet.
+  const ticking = (phase === 'running' || phase === 'right') && question !== undefined
   useEffect(() => {
     if (!ticking) return
     let before = performance.now()
@@ -89,12 +102,29 @@ export function useRun(drill: VisionDrill, level: number) {
     return () => window.clearInterval(tick)
   }, [ticking])
 
+  const save = () => {
+    const run = current.current
+    if (saving.current || !run) return
+    saving.current = true
+    setUnsaved(null)
+    visionApi.finish(drill.id, { level, right, wrong, seconds: drill.seconds }).then(
+      (saved) => {
+        setSaves((n) => n + 1)
+        if (current.current === run) setResult(saved)
+      },
+      (e: Error) => {
+        if (current.current === run) setUnsaved(e.message)
+      },
+    ).finally(() => {
+      if (current.current === run) saving.current = false
+    })
+  }
   useEffect(() => {
     if (left > 0 || !ticking) return
     window.clearTimeout(timer.current)
     setPhase('over')
     play('end')
-    visionApi.finish(drill.id, { level, right, wrong, seconds: drill.seconds }).then(setResult, (e: Error) => setError(e.message))
+    save()
   }, [left, ticking])
 
   const start = () => {
@@ -102,6 +132,9 @@ export function useRun(drill: VisionDrill, level: number) {
     window.clearTimeout(timer.current)
     // Never the same questions twice in a row.
     if (phase === 'over') setQuestions((q) => q.slice(at + 1))
+    current.current = {}
+    saving.current = false
+    setUnsaved(null)
     setAt(0)
     setAnswered(NOTHING)
     setRight(0)
@@ -175,7 +208,7 @@ export function useRun(drill: VisionDrill, level: number) {
   }
 
   return {
-    phase, question, answered, right, wrong, streak, left, result, error, score: Math.max(0, right - wrong),
+    phase, question, answered, right, wrong, streak, left, result, error, unsaved, saves, save, score: Math.max(0, right - wrong),
     loading: questions.length === 0 && !error, start, next, answer, hop, retry: () => fetchMore(phase === 'ready'),
   }
 }

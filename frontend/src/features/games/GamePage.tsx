@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { BoardStage } from '../../board/BoardStage'
 import { gameFrom, sans, squaresOf } from '../../board/game'
 import { Moves, StepButtons } from '../../review/Moves'
@@ -8,9 +8,11 @@ import { navigate, useRoute } from '../../router'
 import { Button, Callout, Empty, Loading, Page, ProgressBar } from '../../ui'
 import { isTyping } from '../../ui/keys'
 import { SOURCES, day, games, type FullGame } from './api'
+import { lastList } from './lastList'
+import { QueueFailed } from './QueueCard'
 import { useQueue, type QueueState } from './useQueue'
 
-const BACK = { to: '/analyse/games', label: 'Your games' }
+const back = () => ({ to: lastList(), label: 'Your games' })
 
 /** One game: its review, or the game itself while the coach is still going over it. */
 export function GamePage({ id }: { id: string }) {
@@ -31,9 +33,23 @@ export function GamePage({ id }: { id: string }) {
   }, [load])
 
   if (error) {
+    const retry = () => {
+      setError(null)
+      void load()
+    }
     return (
-      <Page title="Game review" back={BACK}>
-        <Empty icon="search" title="We can't open that game" action={<Button variant="primary" to="/analyse/games">Your games</Button>}>{error}</Empty>
+      <Page title="Game review" back={back()}>
+        <Empty
+          icon="search" title="We can't open that game"
+          action={
+            <div className="games-row-buttons">
+              <Button variant="primary" to={lastList()}>Your games</Button>
+              <Button icon="refresh" onClick={retry}>Try again</Button>
+            </div>
+          }
+        >
+          {error}
+        </Empty>
       </Page>
     )
   }
@@ -46,7 +62,7 @@ export function GamePage({ id }: { id: string }) {
       review={game.snapshot}
       report={game.report}
       subtitle={subtitle}
-      back={BACK}
+      back={back()}
       start={Number(query.get('move')) || undefined}
       actions={<Delete id={id} />}
     />
@@ -56,14 +72,44 @@ export function GamePage({ id }: { id: string }) {
 /** Deleting can't be undone, so it takes a second click. */
 function Delete({ id }: { id: string }) {
   const [sure, setSure] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+  const remove = () => {
+    setBusy(true)
+    setFailed(null)
+    games.remove(id).then(
+      () => alive.current && navigate(lastList(), { replace: true }),
+      (e: Error) => {
+        if (!alive.current) return
+        setBusy(false)
+        setFailed(e.message)
+      },
+    )
+  }
   if (!sure) {
     return <Button variant="quiet" icon="trash" title="Delete this game" aria-label="Delete this game" onClick={() => setSure(true)} />
   }
   return (
-    <>
-      <Button size="small" variant="danger" onClick={() => void games.remove(id).then(() => navigate(BACK.to, { replace: true }))}>Delete</Button>
-      <Button size="small" onClick={() => setSure(false)}>Keep</Button>
-    </>
+    <span className="games-delete">
+      {failed && <span className="games-failed" role="alert">That didn't work. {failed}</span>}
+      <Button size="small" variant="danger" disabled={busy} onClick={remove}>{failed ? 'Try again' : 'Delete'}</Button>
+      <Button
+        size="small" disabled={busy}
+        onClick={() => {
+          setSure(false)
+          setFailed(null)
+        }}
+      >
+        Keep
+      </Button>
+    </span>
   )
 }
 
@@ -73,7 +119,7 @@ function Waiting({ game, subtitle, onDone }: { game: FullGame; subtitle: string;
   const queue = useQueue()
   const { change } = queue
   useEffect(() => {
-    void change({ first: game.id }).catch(() => {})
+    void change({ first: game.id })
   }, [change, game.id])
   // Each time the queue is heard from, see whether this one is done.
   const mine = queue.queue?.current?.id === game.id
@@ -94,7 +140,7 @@ function Waiting({ game, subtitle, onDone }: { game: FullGame; subtitle: string;
   return (
     <BoardStage
       title={`You and ${game.opponent}`}
-      back={BACK}
+      back={back()}
       meta={<><span>{subtitle}</span>{game.opening && <span className="opening-name">{game.opening}</span>}</>}
       actions={<Delete id={game.id} />}
       board={{
@@ -110,7 +156,8 @@ function Waiting({ game, subtitle, onDone }: { game: FullGame; subtitle: string;
   )
 }
 
-function Progress({ queue: { queue, change }, id }: { queue: QueueState; id: string }) {
+function Progress({ queue: { queue, change, failed }, id }: { queue: QueueState; id: string }) {
+  if (failed) return <QueueFailed failed={failed} />
   if (!queue) return <Loading what="One moment…" />
   if (queue.paused) {
     return (

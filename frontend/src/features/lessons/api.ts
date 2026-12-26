@@ -133,7 +133,8 @@ export const lessonsApi = {
   check: (id: string, step: number, answer: string[]) => request<StepResult>(`/lessons/${id}/steps/${step}/check?${many('answer', answer)}`),
   solution: (id: string, step: number, turn: number) => request<string[]>(`/lessons/${id}/steps/${step}/solution?turn=${turn}`),
   place: (id: string, step: number) => request<LessonProgress>(`/lessons/${id}/place`, { step }),
-  finish: (id: string, first_try: number, seconds: number) => request<LessonProgress>(`/lessons/${id}/finish`, { first_try, seconds }),
+  /** `first_try`: how many steps were right at the first try, or null when that isn't known. */
+  finish: (id: string, first_try: number | null, seconds: number) => request<LessonProgress>(`/lessons/${id}/finish`, { first_try, seconds }),
 }
 
 export const visionApi = {

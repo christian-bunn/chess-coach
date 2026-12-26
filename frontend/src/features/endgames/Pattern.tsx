@@ -14,7 +14,13 @@ const BEAT = 1000
 const PAUSE = 500
 
 /** How the exercises are going, kept in case the page is reloaded. */
-interface Kept { began: number; solved: number; missed: number }
+interface Kept {
+  began: number
+  solved: number
+  missed: number
+  /** The position that's been missed but not solved yet, from 0. */
+  missing?: number
+}
 
 /** One checkmate pattern: how it looks first, then the student's turn. The address says how far along they are. */
 export function PatternPage({ id }: { id: string }) {
@@ -77,10 +83,19 @@ function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
   const [phase, setPhase] = useState<Phase>('yours')
   const [tried, setTried] = useState<Tried | null>(null)
   const [hint, setHint] = useState<{ found: Hint; steps: number } | null>(null)
-  const [missed, setMissed] = useState(false)
   const [recorded, setRecorded] = useState<Recorded | null>(null)
   const [failed, setFailed] = useState<{ error: string; retry: () => void } | null>(null)
   const [kept, setKept] = useState<Kept>(() => recall<Kept>(pattern.id) ?? { began: Date.now(), solved: 0, missed: 0 })
+  const missed = kept.missing === index
+  const miss = () => {
+    const now = { ...kept, missing: index }
+    setKept(now)
+    remember(pattern.id, now)
+  }
+  /** The hint that's been asked for and isn't here yet. Once a move is made it's not wanted any more. */
+  const asking = useRef<object | null>(null)
+  const [waiting, setWaiting] = useState(false)
+  const finishing = useRef(false)
   const alive = useRef(true)
   useEffect(() => {
     alive.current = true
@@ -94,6 +109,8 @@ function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
 
   const play = async (uci: string) => {
     const before = moves
+    asking.current = null
+    setWaiting(false)
     setHint(null)
     setFailed(null)
     setPhase('thinking')
@@ -105,10 +122,10 @@ function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
       if (!alive.current) return
       setTried(found)
       if (found.status === 'wrong') {
-        setMissed(true)
+        miss()
         setPhase('wrong')
       } else if (found.status === 'solved') {
-        const now = { ...kept, solved: kept.solved + 1, missed: kept.missed + (missed ? 1 : 0) }
+        const now: Kept = { began: kept.began, solved: kept.solved + 1, missed: kept.missed + (missed ? 1 : 0) }
         setKept(now)
         remember(pattern.id, now)
         setPhase('solved')
@@ -135,28 +152,44 @@ function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
       setHint({ ...hint, steps: 2 })
       return
     }
+    if (asking.current) return
+    const ask = {}
+    asking.current = ask
+    setWaiting(true)
+    setFailed(null)
+    const wanted = () => {
+      if (!alive.current || asking.current !== ask) return false
+      asking.current = null
+      setWaiting(false)
+      return true
+    }
     endgames.mateHint(pattern.id, index, moves).then(
       (found) => {
-        if (!alive.current) return
-        setMissed(true)
+        if (!wanted()) return
+        miss()
         setHint({ found, steps: 1 })
       },
-      (e: Error) => alive.current && setFailed({ error: e.message, retry: askHint }),
+      (e: Error) => wanted() && setFailed({ error: e.message, retry: askHint }),
     )
   }
 
   const finish = () => {
+    if (finishing.current) return
+    finishing.current = true
     setFailed(null)
     // Positions skipped by going straight to an address weren't solved, so that isn't a clean run.
     const clean = kept.missed === 0 && kept.solved >= pattern.exercises.length
     endgames.mateResult(pattern.id, clean, Math.min(86400, (Date.now() - kept.began) / 1000)).then(
       (r) => {
-        if (!alive.current) return
         remember(pattern.id, null)
+        if (!alive.current) return
         setRecorded(r)
         setPhase('finished')
       },
-      (e: Error) => alive.current && setFailed({ error: e.message, retry: finish }),
+      (e: Error) => {
+        finishing.current = false
+        if (alive.current) setFailed({ error: e.message, retry: finish })
+      },
     )
   }
   const goOn = lastOne ? finish : () => navigate(address(pattern, index + 2))
@@ -254,7 +287,7 @@ function Solve({ pattern, index }: { pattern: PatternDetail; index: number }) {
         {failed && <Failed error={failed.error} onRetry={failed.retry} />}
         {phase === 'yours' && (
           <div className="endgames-buttons endgames-tools">
-            <Button size="small" icon="bulb" onClick={askHint} disabled={hint?.steps === 2} title="Hint (H)">
+            <Button size="small" icon="bulb" onClick={askHint} disabled={waiting || hint?.steps === 2} title="Hint (H)">
               {hint ? 'Show the move' : 'Hint'}
             </Button>
             <Button size="small" variant="quiet" to={address(pattern, 0)}>How to spot it</Button>
