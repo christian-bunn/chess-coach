@@ -1,0 +1,321 @@
+/* Endgame drills and checkmate patterns. */
+
+.endgames-small-board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  aspect-ratio: 1;
+  border-radius: 6px;
+  overflow: hidden;
+  flex: none;
+}
+.endgames-small-board > span {
+  position: relative;
+  aspect-ratio: 1;
+}
+.endgames-small-board > .marked::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(240, 186, 62, 0.5);
+}
+.endgames-small-board svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.endgames-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* What to do next, above the path */
+.endgames-next {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 16px 24px;
+}
+.endgames-total {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.9rem;
+}
+.endgames-total .progress-bar {
+  flex: 1;
+}
+
+/* The path: a line down the side, with a stop for each drill */
+.endgames-group > h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.endgames-group > h2 span {
+  font-family: 'Figtree Variable', system-ui, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.endgames-path {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.endgames-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 12px;
+}
+.endgames-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  height: 100%;
+  width: 2px;
+  background: var(--line);
+}
+.endgames-step.done:not(:last-child)::before {
+  background: var(--good);
+}
+.endgames-node {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid var(--line);
+  color: var(--bg);
+}
+.endgames-step.done .endgames-node {
+  background: var(--good);
+  border-color: var(--good);
+}
+.endgames-step.due .endgames-node,
+.endgames-step.next .endgames-node {
+  border-color: var(--accent);
+}
+.endgames-step.due .endgames-node {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.endgames-step.next .endgames-node {
+  box-shadow: inset 0 0 0 5px var(--bg), inset 0 0 0 13px var(--accent);
+}
+.endgames-step-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px 12px 12px;
+  min-width: 0;
+}
+.endgames-step.next .endgames-step-card {
+  border-color: var(--accent);
+}
+.endgames-step-card .endgames-small-board {
+  width: 92px;
+}
+.endgames-step-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.endgames-step-text strong {
+  font-family: var(--display);
+  font-size: 1.06rem;
+  line-height: 1.25;
+}
+.endgames-go {
+  color: var(--muted);
+}
+
+/* Checkmate cards */
+.endgames-mate-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+.endgames-mate-card.next {
+  border-color: var(--accent);
+}
+.endgames-mate-card strong {
+  font-family: var(--display);
+  font-size: 1.04rem;
+  line-height: 1.25;
+}
+
+/* The panel beside the board */
+.endgames-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.endgames-goal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+.endgames-goal + .progress-bar {
+  height: 5px;
+  margin-top: -6px;
+}
+.endgames-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+.endgames-steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 10px;
+}
+.endgames-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.endgames-status {
+  font-weight: 600;
+}
+.endgames-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.endgames-tools {
+  gap: 8px;
+}
+.endgames-buttons ~ .endgames-steps,
+.endgames-moves ~ .endgames-steps {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.endgames-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+  max-height: 104px;
+  overflow-y: auto;
+}
+.endgames-moves i {
+  font-style: normal;
+  opacity: 0.7;
+  margin-right: 3px;
+}
+.endgames-moves .latest {
+  color: var(--text);
+  font-weight: 650;
+}
+.endgames-dots {
+  display: flex;
+  gap: 7px;
+}
+.endgames-dots i {
+  flex: 1;
+  max-width: 54px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--raised);
+}
+.endgames-dots .now {
+  background: var(--accent);
+}
+.endgames-dots .done {
+  background: var(--good);
+}
+
+.endgames-moment {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 16px;
+  text-align: center;
+  background: var(--good-soft);
+  border-radius: var(--radius);
+}
+.endgames-moment h2 {
+  font-size: 1.5rem;
+}
+.endgames-moment-icon {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--good);
+  color: var(--surface);
+  animation: endgames-pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.endgames-moment-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.endgames-moment .endgames-buttons {
+  justify-content: center;
+}
+@keyframes endgames-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .endgames-mates .card-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .endgames-mate-card {
+    padding: 10px;
+  }
+  .endgames-next {
+    grid-template-columns: 1fr;
+  }
+  .endgames-next .btn {
+    justify-self: stretch;
+  }
+  .endgames-step {
+    gap: 10px;
+  }
+  .endgames-step-card {
+    gap: 12px;
+  }
+  .endgames-step-card .endgames-small-board {
+    width: 64px;
+  }
+}

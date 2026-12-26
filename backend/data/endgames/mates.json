@@ -1,0 +1,269 @@
+{
+ "patterns": [
+  {
+   "id": "back-rank",
+   "name": "Back-rank mate",
+   "tag": "backRankMate",
+   "spot": "The king is on its own back row, shut in by its own pawns. If nothing guards that row, a rook or queen landing on it is mate. It works against you too, so once the rooks are out, move one pawn in front of your king to give it some air.",
+   "example": {
+    "fen": "3r2k1/5ppp/8/8/8/8/3R1PPP/3R2K1 w - - 0 1",
+    "moves": "d2d8",
+    "note": "The rook takes on d8. The king's own pawns on f7, g7 and h7 leave it nowhere to go."
+   }
+  },
+  {
+   "id": "ladder",
+   "name": "Ladder mate",
+   "tag": null,
+   "spot": "Two rooks, or a queen and a rook, work side by side. One guards the row next to the king so it can't get away from the edge, and the other checks along the edge itself. You don't need your own king for it.",
+   "example": {
+    "fen": "8/5k2/R7/1R6/8/8/8/6K1 w - - 0 1",
+    "moves": "b5b7 f7e8 a6a8",
+    "note": "One rook checks and takes the seventh row. The king has to step back to the edge, and the other rook mates it there."
+   },
+   "practice": [
+    {
+     "fen": "4k3/7R/6R1/8/8/8/6PP/6K1 w - - 0 1",
+     "moves": "g6g8",
+     "note": "One rook already guards the row in front of the king, so the other mates on the edge."
+    },
+    {
+     "fen": "2k5/p6R/1p6/8/8/4Q3/5PPP/6K1 w - - 0 1",
+     "moves": "e3e8",
+     "note": "A queen and a rook do it just as well. The queen checks from two squares away, so the king can't take her."
+    },
+    {
+     "fen": "8/8/8/6k1/8/K7/4R3/5R2 w - - 0 1",
+     "moves": "e2g2 g5h4 f1h1",
+     "note": "Ladders work sideways too. The king is pushed to the side of the board, one column at a time."
+    },
+    {
+     "fen": "6k1/8/8/8/1r6/r7/5K2/8 b - - 0 1",
+     "moves": "b4b2 f2e1 a3a1",
+     "note": "The same ladder with Black, going down the board."
+    },
+    {
+     "fen": "6k1/7p/2R3p1/1R6/8/6P1/5P1P/6K1 w - - 0 1",
+     "moves": "b5b7 g8f8 c6c8",
+     "note": "No check on the first move. The rook quietly takes the seventh row, and the mate on the eighth can't be stopped."
+    }
+   ]
+  },
+  {
+   "id": "support",
+   "name": "Support mate",
+   "tag": null,
+   "spot": "The queen lands right next to the king with a friend guarding her. The king can't take her, and from that close she covers nearly every square around it. So look for a square beside the king that one of your other pieces already guards.",
+   "example": {
+    "fen": "5rk1/5ppp/8/7Q/8/3B4/5PPP/6K1 w - - 0 1",
+    "moves": "h5h7",
+    "note": "The bishop on d3 guards h7, so the queen can take the pawn there and the king can't take her."
+   },
+   "practice": [
+    {
+     "fen": "5rk1/5p1p/6pP/8/3Q4/8/5PP1/6K1 w - - 0 1",
+     "moves": "d4g7",
+     "note": "A pawn is enough of a friend. The one on h6 guards g7."
+    },
+    {
+     "fen": "5rk1/5pp1/8/6NQ/8/8/5PPP/6K1 w - - 0 1",
+     "moves": "h5h7",
+     "note": "The knight on g5 guards h7."
+    },
+    {
+     "fen": "3rkr2/pp2bppp/1q6/8/8/8/PPP1QPPP/4R1K1 w - - 0 1",
+     "moves": "e2e7",
+     "note": "The rook stands behind the queen on the same column, so she can take the bishop on e7."
+    },
+    {
+     "fen": "6k1/2p5/6K1/8/8/2Q5/8/8 w - - 0 1",
+     "moves": "c3g7",
+     "note": "Your king can be the friend. This is one of the ways a queen and king mate a lone king."
+    },
+    {
+     "fen": "6k1/1b3pp1/6q1/8/8/8/5PPP/3R1RK1 b - - 0 1",
+     "moves": "g6g2",
+     "note": "Black's bishop guards g2 from the far corner. Long diagonals are easy to miss, so check them."
+    },
+    {
+     "fen": "r4rk1/pp3p1p/1n3Pp1/8/8/8/PP1Q1PPP/6K1 w - - 0 1",
+     "moves": "d2h6 f8e8 h6g7",
+     "note": "The pawn on f6 already guards g7, so the queen just needs a way there. She walks in by h6, and nothing can stop her."
+    }
+   ]
+  },
+  {
+   "id": "scholars",
+   "name": "Scholar's mate, and how to stop it",
+   "tag": null,
+   "spot": "At the start of a game only the king guards the pawn on f7 (or f2, for White). A queen and a bishop both aim at it, and the queen takes it with mate. To stop it, block the queen's way or guard the pawn. A pawn to g6 or a knight to f6 is often enough, but check which one works against the queen you're facing.",
+   "example": {
+    "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
+    "moves": "h5f7",
+    "note": "The queen takes on f7, with the bishop on c4 guarding her. Black's knight on f6 attacks the queen on h5, but it doesn't guard f7."
+   },
+   "practice": [
+    {
+     "fen": "r1bqkbnr/ppp2ppp/2np4/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 0 4",
+     "moves": "f3f7",
+     "note": "The queen can come from f3 as well. Black missed what she and the bishop were both looking at."
+    },
+    {
+     "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3",
+     "moves": "g7g6",
+     "goal": "stop",
+     "note": "White threatens mate on f7. The pawn blocks the queen's way there and attacks her too, so she has to move."
+    },
+    {
+     "fen": "r1bqkbnr/pppp1p1p/2n3p1/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR b KQkq - 1 4",
+     "moves": "g8f6",
+     "goal": "stop",
+     "note": "The queen went back to f3 and threatens the same mate again. The knight blocks the column, on a square it likes anyway."
+    },
+    {
+     "fen": "rnb1k1nr/pppp1ppp/8/2b1p3/4P2q/2NP4/PPP2PPP/R1BQKBNR b KQkq - 0 4",
+     "moves": "h4f2",
+     "note": "Black can do it too, on f2."
+    },
+    {
+     "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR b KQkq - 3 3",
+     "moves": "g8f6",
+     "goal": "stop",
+     "note": "The knight steps in front of the queen and brings a piece out, both in one move."
+    }
+   ]
+  },
+  {
+   "id": "smothered",
+   "name": "Smothered mate",
+   "tag": "smotheredMate",
+   "spot": "The king is boxed in by its own pieces, and a knight gives the check. Nothing can block a knight's check, so if the knight can't be taken, that's mate. Often the queen gives herself up first, to make a rook fill the last gap.",
+   "example": {
+    "fen": "r4r1k/6pp/7N/8/2Q5/8/5PPP/6K1 w - - 0 1",
+    "moves": "c4g8 f8g8 h6f7",
+    "note": "The queen goes to g8, where the knight guards her, so the rook has to take. Now the king has no free square at all, and the knight mates."
+   }
+  },
+  {
+   "id": "opera",
+   "name": "Opera mate",
+   "tag": "operaMate",
+   "spot": "The king is still in the middle. A rook lands beside it on the back row, guarded by a bishop from far away. It's named after a game played at the Paris opera in 1858.",
+   "example": {
+    "fen": "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 1 16",
+    "moves": "b3b8 d7b8 d1d8",
+    "note": "This is the end of that game. The queen draws the knight away from d7, and that opens the column for the rook."
+   }
+  },
+  {
+   "id": "anastasia",
+   "name": "Anastasia's mate",
+   "tag": "anastasiaMate",
+   "spot": "The king is on the edge of the board with its own pawn beside it. A knight covers the two squares it could step to, and a rook or queen checks down the edge. Look for it when your knight reaches e7 (or e2, for Black) and a rook can swing across to the edge.",
+   "example": {
+    "fen": "5r1k/4N1pp/8/7Q/8/3R4/5PPP/6K1 w - - 0 1",
+    "moves": "h5h7 h8h7 d3h3",
+    "note": "The queen gives herself up to bring the king out onto the edge. The knight covers g8 and g6, the pawn blocks g7, and the rook swings across."
+   }
+  },
+  {
+   "id": "arabian",
+   "name": "Arabian mate",
+   "tag": "arabianMate",
+   "spot": "The king is in the corner. A rook lands right beside it, and one knight does two jobs: it guards the rook and covers the king's way out. Look for it when your knight reaches f6 (or f3, for Black).",
+   "example": {
+    "fen": "5r1k/R7/5N2/8/8/8/5PPP/6K1 w - - 0 1",
+    "moves": "a7h7",
+    "note": "The knight on f6 guards the rook on h7 and also covers g8."
+   }
+  },
+  {
+   "id": "hook",
+   "name": "Hook mate",
+   "tag": "hookMate",
+   "spot": "A chain of three: a rook checks from right beside the king, a knight guards the rook, and a pawn guards the knight. One of the king's own pawns blocks its last way out.",
+   "example": {
+    "fen": "R7/4kp2/5N2/4P3/8/8/5PPP/6K1 w - - 0 1",
+    "moves": "a8e8",
+    "note": "The pawn on e5 guards the knight on f6, and the knight guards the rook on e8. Black's own pawn blocks f7."
+   }
+  },
+  {
+   "id": "epaulette",
+   "name": "Epaulette mate",
+   "tag": "epauletteMate",
+   "spot": "The king has its own pieces standing on both sides, usually rooks, like the shoulder pads (epaulettes) on a uniform. They block its way out, and a queen in front of it, two squares off, covers the rest.",
+   "example": {
+    "fen": "3rkr2/pp4pp/8/8/8/7Q/5PPP/6K1 w - - 0 1",
+    "moves": "h3e6",
+    "note": "The queen covers all three squares in front of the king, and its own rooks block the two beside it."
+   }
+  },
+  {
+   "id": "dovetail",
+   "name": "Dovetail mate",
+   "tag": "dovetailMate",
+   "spot": "The queen checks from right beside the king, on the diagonal, with a friend guarding her. From there she covers every square around the king except two, and the king's own pieces stand on both of those.",
+   "example": {
+    "fen": "3r3r/pp1b1ppp/2pk4/8/3P4/8/PP2QPPP/2KR3R w - - 0 1",
+    "moves": "e2e5",
+    "note": "The pawn on d4 guards the queen. The only squares she doesn't cover are c6 and d7, and Black's own pawn and bishop are on them."
+   }
+  },
+  {
+   "id": "two-bishops",
+   "name": "Two bishops' mate",
+   "tag": "doubleBishopMate",
+   "spot": "Two bishops cover two long diagonals right next to each other. If the king is in the corner at the end of them, and one of its own pawns takes its last square, a bishop check is mate.",
+   "example": {
+    "fen": "r6k/p6p/8/8/2B5/1P6/P2B1PPP/6K1 w - - 0 1",
+    "moves": "d2c3",
+    "note": "One bishop covers g8, and the other checks along the long diagonal through g7. The pawn on h7 blocks the last square."
+   }
+  },
+  {
+   "id": "bodens",
+   "name": "Boden's mate",
+   "tag": "bodenMate",
+   "spot": "Two bishops again, but this time their diagonals cross. It usually catches a king that has castled on the queen's side, with its own pieces filling the squares next to it. Often a piece is given up first to open the diagonal.",
+   "example": {
+    "fen": "2kr3r/pp1n1ppp/2p1p3/8/5B2/2Q5/PPP1BPPP/2KR4 w - - 0 1",
+    "moves": "c3c6 b7c6 e2a6",
+    "note": "The queen gives herself up to pull the b-pawn away. Then the bishops cross: one covers b8 and c7, and the other checks from a6."
+   }
+  },
+  {
+   "id": "legals",
+   "name": "Légal's mate",
+   "tag": null,
+   "spot": "In the opening, a bishop pins your knight to your queen, and the knight moves anyway. If the bishop greedily takes the queen, three smaller pieces mate the king: a bishop check on f7, then a knight to d5. Count it out before you try it. It only works if both of those moves are there and nothing can simply take your knight.",
+   "example": {
+    "fen": "rn1qkbnr/ppp2p1p/3p2p1/4N3/2B1P3/2N5/PPPP1PPP/R1BbK2R w KQkq - 0 6",
+    "moves": "c4f7 e8e7 c3d5",
+    "note": "Black has just taken the queen on d1. The bishop checks, the king has one square to go to, and the knight mates it there."
+   },
+   "practice": [
+    {
+     "fen": "rn1qkbnr/ppp2pp1/3p3p/4N3/2B1P3/2N5/PPPP1PPP/R1BbK2R w KQkq - 0 6",
+     "moves": "c4f7 e8e7 c3d5",
+     "note": "Black spent a move on h6 and then took the queen. The mate is the same."
+    },
+    {
+     "fen": "r2qkbnr/ppp2ppp/2np4/4N3/2B1P3/2N4P/PPPP1PP1/R1BbK2R w KQkq - 0 7",
+     "moves": "c4f7 e8e7 c3d5",
+     "note": "Black's knight is out on c6 this time, but it can't help."
+    },
+    {
+     "fen": "rn1qkbnr/1pp2ppp/p2p4/4N3/2B1P3/2N5/PPPP1PPP/R1BbK2R w KQkq - 0 6",
+     "moves": "c4f7 e8e7 c3d5",
+     "note": "The bishop, then the knight. The other knight on e5 guards the bishop and covers d7."
+    },
+    {
+     "fen": "r1bBk2r/pppp1ppp/2n5/2b1p3/4n3/3P2P1/PPP2P1P/RN1QKBNR b KQkq - 0 5",
+     "moves": "c5f2 e1e2 c6d4",
+     "note": "The whole thing turned round. White took the queen on d8, and Black mates on the other side of the board."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,553 @@
+{
+ "groups": [
+  {
+   "name": "Basic mates",
+   "drills": [
+    {
+     "id": "two-rooks",
+     "title": "Two rooks: the ladder",
+     "side": "white", "goal": "win", "finish": "mate", "turns": "any", "budget": 20,
+     "idea": "Two rooks can mate a lone king without any help from yours. One rook guards a row so the king can't cross it, and the other checks on the next row. Rung by rung, the king runs out of board.",
+     "steps": [
+      "Put one rook on the row next to the king. That's a fence it can't cross.",
+      "Check with the other rook. The king has to step back a row.",
+      "Take turns, one row at a time, until it's on the edge. Columns work just as well as rows.",
+      "If the king walks up to a rook, slide that rook far away along the same row, then carry on."
+     ],
+     "positions": [
+      "8/8/8/5k2/8/1K6/6R1/7R w - - 0 1",
+      "8/8/2k5/8/8/2K5/8/2R3R1 w - - 0 1",
+      "8/8/8/8/4k3/8/R7/1K3R2 w - - 0 1",
+      "8/8/8/8/4k3/8/1R6/RK6 w - - 0 1",
+      "8/8/8/8/2k5/7K/5R2/1R6 w - - 0 1"
+     ]
+    },
+    {
+     "id": "queen-and-rook",
+     "title": "Queen and rook: a faster ladder",
+     "side": "white", "goal": "win", "finish": "mate", "turns": "any", "budget": 15,
+     "idea": "The same ladder with a queen in it. She covers diagonals too, so the king has a harder time getting near your pieces. The new danger is stalemate: if the king isn't in check but has no legal move, it's a draw.",
+     "steps": [
+      "Fence with one piece, check with the other, just as with two rooks.",
+      "Keep the queen out of the king's reach, or guarded by the rook.",
+      "Before a move that isn't check, make sure the king still has a square to go to."
+     ],
+     "positions": [
+      "8/8/8/8/2k5/8/8/K3QR2 w - - 0 1",
+      "8/8/3k4/8/8/8/R4Q2/K7 w - - 0 1",
+      "8/8/8/3k4/8/8/1Q4KR/8 w - - 0 1",
+      "8/8/8/5k2/8/8/3Q4/K1R5 w - - 0 1",
+      "8/8/8/5k2/8/8/K1R5/6Q1 w - - 0 1"
+     ]
+    },
+    {
+     "id": "queen",
+     "title": "Queen against king",
+     "side": "white", "goal": "win", "finish": "mate", "turns": "any", "budget": 25,
+     "idea": "The queen can't mate on her own, so there are two jobs: shut the king in at the edge, then walk your own king over to help. The danger is stalemate, when their king isn't in check but has no legal move. That's a draw.",
+     "steps": [
+      "Put the queen a knight's move away from the king. That shrinks its box without giving check.",
+      "When the king moves, copy its move with the queen. Soon it's on the edge.",
+      "Stop there. Leave the queen where the king can step between two squares, and bring your king up.",
+      "With your king close, mate right in front of theirs, or along the edge."
+     ],
+     "positions": [
+      "8/8/8/8/3k4/K7/8/4Q3 w - - 0 1",
+      "8/8/8/3k4/8/8/1Q6/7K w - - 0 1",
+      "8/8/3k4/8/8/8/8/3K3Q w - - 0 1",
+      "8/8/8/8/3k4/7K/8/4Q3 w - - 0 1",
+      "8/8/8/8/5k2/8/Q7/K7 w - - 0 1",
+      "8/8/8/4k3/8/8/4K3/6Q1 w - - 0 1"
+     ]
+    },
+    {
+     "id": "rook",
+     "title": "Rook against king",
+     "side": "white", "goal": "win", "finish": "mate", "turns": "any", "budget": 40,
+     "idea": "The rook makes a fence the king can't cross, but it can't push the king back alone. Your king does the pushing. When the two kings face each other with one square between them, a rook check from the side drives theirs back a row.",
+     "steps": [
+      "Use the rook to fence their king into part of the board.",
+      "Walk your king up to the fence.",
+      "When the kings face each other with one square between them, check from the side. Their king has to give up a row.",
+      "If they aren't facing yet, make a waiting move with the rook along the fence and let their king step into it."
+     ],
+     "positions": [
+      "8/8/4k3/8/8/8/K7/5R2 w - - 0 1",
+      "8/8/8/8/3k4/8/8/4K1R1 w - - 0 1",
+      "8/8/8/8/2k5/8/8/1R4K1 w - - 0 1",
+      "8/8/8/8/2k5/8/5R2/K7 w - - 0 1",
+      "8/8/8/4k3/8/8/8/R3K3 w - - 0 1"
+     ]
+    },
+    {
+     "id": "two-bishops",
+     "title": "Two bishops against king",
+     "side": "white", "goal": "win", "finish": "mate", "turns": "any", "budget": 45, "stretch": true,
+     "idea": "This one is a stretch, and it doesn't come up often, but it teaches your pieces to work together. Side by side, two bishops cover two diagonals next to each other, and a king can't cross that wall. With your king helping, the wall pushes theirs to the edge and then into a corner.",
+     "steps": [
+      "Bring the bishops side by side in the middle, so their diagonals make a wall.",
+      "Bring your king up beside them. They can't do it without it.",
+      "Shift the wall forward a bishop at a time, and keep your king close to theirs.",
+      "In the corner, look out for stalemate. Leave the king a square until the move that checks."
+     ],
+     "positions": [
+      "8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1",
+      "8/8/3k4/8/8/8/3BB3/4K3 w - - 0 1",
+      "8/8/8/2k5/8/8/6BB/6K1 w - - 0 1",
+      "8/8/4k3/8/8/2K5/8/2BB4 w - - 0 1"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "King and pawn",
+   "drills": [
+    {
+     "id": "square-rule",
+     "title": "Can the king catch it? The square",
+     "side": "white", "goal": "win", "finish": "convert", "turns": "sideways", "budget": 15,
+     "idea": "A pawn runs for the end and only their king can stop it. Do you need to count every move? No. Picture a square with one side running from the pawn to the last row. If their king can step into that square, it catches the pawn. If it can't, the pawn queens.",
+     "steps": [
+      "Draw the square from the pawn to the last row, and just as far across towards their king.",
+      "If their king will still be outside it after your move, run.",
+      "A pawn that hasn't moved can jump two squares, so start its square one row further on.",
+      "Don't stop on the way. Every other move lets their king come a step closer."
+     ],
+     "positions": [
+      "8/6k1/8/8/8/P7/3K4/8 w - - 0 1",
+      "8/8/8/8/1P6/4k3/7K/8 w - - 0 1",
+      "8/7k/8/8/2P5/8/8/7K w - - 0 1",
+      "8/6k1/8/8/8/8/P7/4K3 w - - 0 1",
+      "8/8/8/8/8/P6K/3k4/8 w - - 0 1",
+      "8/8/8/8/8/8/2P2k2/7K w - - 0 1"
+     ]
+    },
+    {
+     "id": "catch-pawn",
+     "title": "Catch the runaway pawn",
+     "side": "black", "goal": "draw", "finish": "hold", "turns": "sideways", "budget": 12,
+     "idea": "The same square from the other side. Now their pawn is running and you have only your king. Step into the square and you catch it. One step the wrong way and it's gone.",
+     "steps": [
+      "Draw the square from the pawn to its last row. A pawn that hasn't moved can jump two, so start one row further on.",
+      "Step into the square straight away.",
+      "Kings move diagonally as fast as straight, so go forwards and across at once.",
+      "If their king comes to help, get yours in front of the pawn."
+     ],
+     "positions": [
+      "8/8/7k/8/8/8/1P4K1/8 b - - 0 1",
+      "8/8/8/3P4/7k/8/8/4K3 b - - 0 1",
+      "8/6k1/8/8/8/2P3K1/8/8 b - - 0 1",
+      "7k/8/8/8/8/1P5K/8/8 b - - 0 1",
+      "8/8/8/8/5k2/8/1P3K2/8 b - - 0 1",
+      "8/8/8/8/6k1/P3K3/8/8 b - - 0 1"
+     ]
+    },
+    {
+     "id": "opposition",
+     "title": "King in front: the opposition",
+     "side": "white", "goal": "win", "finish": "convert", "turns": "sideways", "budget": 25,
+     "idea": "When two kings face each other with one square between them, whoever has to move must give way. That's called the opposition, and you want it to be their move. With your king in front of your pawn, you make their king step aside and walk through.",
+     "steps": [
+      "King first, pawn second. Keep your king in front.",
+      "Move so that the kings face each other with one square between, and it's their turn.",
+      "When their king steps to one side, step forward on the other side.",
+      "If the kings are facing but it's your move, a spare pawn move hands the turn back."
+     ],
+     "positions": [
+      "8/8/8/3k4/8/4K3/3P4/8 w - - 0 1",
+      "8/2k5/8/3K4/8/2P5/8/8 w - - 0 1",
+      "8/3k4/8/2K5/8/3P4/8/8 w - - 0 1",
+      "8/8/3k4/8/4K3/8/3P4/8 w - - 0 1",
+      "8/2k5/8/3K4/2P5/8/8/8 w - - 0 1",
+      "8/8/2k5/8/3K4/2P5/8/8 w - - 0 1"
+     ]
+    },
+    {
+     "id": "opposition-draw",
+     "title": "Hold the draw: step in front",
+     "side": "black", "goal": "draw", "finish": "hold", "turns": "sideways", "budget": 12,
+     "idea": "You're a pawn down with only kings left, and it can still be a draw. Get in front of the pawn, and when their king comes forward, face it with one square between. Do it right and the pawn either stops or ends in stalemate, a draw.",
+     "steps": [
+      "Stand in front of the pawn if you can.",
+      "If you have to step back, step straight back, not to the side.",
+      "When their king comes up beside the pawn, step across so the kings face each other.",
+      "On the last row, stalemate is your friend."
+     ],
+     "positions": [
+      "8/5k2/8/3PK3/8/8/8/8 b - - 0 1",
+      "8/8/2k5/8/3PK3/8/8/8 b - - 0 1",
+      "8/1k6/8/2KP4/8/8/8/8 b - - 0 1",
+      "3k4/8/3PK3/8/8/8/8/8 b - - 0 1",
+      "8/8/2k5/8/2PK4/8/8/8 b - - 0 1",
+      "8/3k4/8/2PK4/8/8/8/8 b - - 0 1"
+     ]
+    },
+    {
+     "id": "rook-pawn-draw",
+     "title": "The edge pawn: run to the corner",
+     "side": "black", "goal": "draw", "finish": "hold", "turns": "sideways", "budget": 12,
+     "idea": "A pawn on the edge of the board is the hardest one to win with. If your king reaches the corner where it wants to queen, nobody can chase it out. If their king gets there first, you can sometimes shut it in front of its own pawn instead.",
+     "steps": [
+      "Head for the corner the pawn is running to. Take the shortest way.",
+      "In the corner, just step out and back in.",
+      "If their king is stuck in front of its own pawn, stay close beside it and don't let it out."
+     ],
+     "positions": [
+      "8/8/4k3/2K5/8/P7/8/8 b - - 0 1",
+      "8/3K4/8/P7/3k4/8/8/8 b - - 0 1",
+      "8/8/3K4/8/4k3/P7/8/8 b - - 0 1",
+      "2k5/K7/8/P7/8/8/8/8 b - - 0 1",
+      "8/8/8/P7/4k3/8/2K5/8 b - - 0 1",
+      "3k4/8/3K4/8/P7/8/8/8 b - - 0 1"
+     ]
+    },
+    {
+     "id": "key-squares",
+     "title": "Key squares: get your king there first",
+     "side": "white", "goal": "win", "finish": "convert", "turns": "sideways", "budget": 30,
+     "idea": "Every pawn has key squares. Get your king onto one of them and, as long as the pawn can't simply be taken, it queens, whoever's turn it is. For a pawn on its second, third or fourth row (not one on the edge), they're the three squares two rows in front of it: straight ahead, and one to each side.",
+     "steps": [
+      "Find the three key squares, two rows in front of the pawn.",
+      "Leave the pawn alone and run your king to one of them.",
+      "Pick the one their king can't guard. It's often the one further away from it.",
+      "Once you're there, use the opposition to clear the way."
+     ],
+     "positions": [
+      "8/8/5k2/8/8/3P2K1/8/8 w - - 0 1",
+      "3k4/8/8/8/8/1P2K3/8/8 w - - 0 1",
+      "8/8/5k2/8/8/8/3P4/K7 w - - 0 1",
+      "8/1k6/8/8/8/3P4/6K1/8 w - - 0 1",
+      "8/3k4/8/8/8/8/3P2K1/8 w - - 0 1",
+      "8/1k6/8/8/8/2P1K3/8/8 w - - 0 1"
+     ]
+    },
+    {
+     "id": "outside-passer",
+     "title": "The far-away pawn",
+     "side": "white", "goal": "win", "finish": "convert", "turns": "sideways", "budget": 45,
+     "idea": "A passed pawn is one that no enemy pawn can stop. When it's far away from all the others, it works as bait. Their king has to go and deal with it, and while it's gone, your king eats the pawns on the other side.",
+     "steps": [
+      "Bring your king to the middle first.",
+      "Push the far-away pawn, and make their king go after it.",
+      "When it does, run your king to the other side and take the pawns there.",
+      "Then queen one of the pawns you have left."
+     ],
+     "positions": [
+      "8/5k2/5p1p/6p1/P5P1/4K2P/5P2/8 w - - 0 1",
+      "8/6pp/4k3/8/P2K4/6P1/7P/8 w - - 0 1",
+      "8/5ppp/4k3/8/P7/4K3/5PPP/8 w - - 0 1",
+      "8/6p1/3k3p/8/1P1K3P/6P1/8/8 w - - 0 1",
+      "8/5pp1/3k3p/1P6/3K4/7P/5PP1/8 w - - 0 1"
+     ]
+    },
+    {
+     "id": "breakthrough",
+     "title": "Breakthrough: give two, get a queen",
+     "side": "white", "goal": "win", "finish": "convert", "turns": "sideways", "budget": 20,
+     "idea": "Three pawns face three pawns, and the kings are too far away to help. It looks blocked, but your pawns are further up the board. Give up one, then another, and the third one runs through.",
+     "steps": [
+      "Check that your pawns are closer to queening than theirs, and that their king is too far away.",
+      "Push the middle pawn first, so they have to take it.",
+      "Whichever way they take, push the pawn on the other side.",
+      "Then run with the last one. Don't stop to take anything back."
+     ],
+     "positions": [
+      "7k/ppp5/8/PPP5/8/8/8/7K w - - 0 1",
+      "8/ppp5/8/PPP5/6k1/8/7K/8 w - - 0 1",
+      "8/1ppp4/8/1PPP4/7k/8/7K/8 w - - 0 1",
+      "8/ppp5/6k1/PPP5/8/8/8/6K1 w - - 0 1",
+      "7k/1ppp4/8/1PPP4/8/8/8/7K w - - 0 1"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Queen against pawn",
+   "drills": [
+    {
+     "id": "queen-v-pawn",
+     "title": "Queen against a pawn about to queen",
+     "side": "white", "goal": "win", "finish": "convert", "turns": "sideways", "budget": 35,
+     "idea": "Their pawn is one step from queening, with their king beside it, and yours is far away. Your queen can still stop it. She checks until their king has to stand in front of its own pawn. That blocks the pawn, and it gives your king one free step closer.",
+     "steps": [
+      "Bring the queen closer with checks. A quiet move at the wrong time lets the pawn queen.",
+      "Aim for a check that forces the king in front of its own pawn.",
+      "While the pawn is blocked, move your king one step nearer.",
+      "Do it again and again. When your king arrives, take the pawn or mate."
+     ],
+     "positions": [
+      "8/8/8/8/1K6/8/3pk3/7Q w - - 0 1",
+      "7Q/8/1K6/8/8/8/4p3/3k4 w - - 0 1",
+      "1K6/8/8/8/7Q/8/3pk3/8 w - - 0 1",
+      "8/1K6/8/8/8/6Q1/3p4/2k5 w - - 0 1",
+      "8/K7/8/8/8/8/1p5Q/2k5 w - - 0 1"
+     ]
+    },
+    {
+     "id": "bishop-pawn-draw",
+     "title": "Save it with stalemate: the bishop's pawn",
+     "side": "white", "goal": "draw", "finish": "hold", "turns": "sideways", "budget": 10,
+     "idea": "Now you're the one with the pawn, and they have the queen. Most pawns lose here if their king isn't near, but a pawn on a bishop's column has a trick. When the queen chases you, go into the corner. If she takes the pawn, you have no legal move and you're not in check. Stalemate, a draw.",
+     "steps": [
+      "Keep your king beside the pawn, so that it's always about to queen.",
+      "When you're checked next to the corner, step into the corner.",
+      "Let her take the pawn. That's stalemate.",
+      "Don't step in front of your own pawn if you can help it."
+     ],
+     "positions": [
+      "8/2PK4/8/8/6q1/2k5/8/8 w - - 0 1",
+      "8/2Pq4/1K6/8/8/8/8/3k4 w - - 0 1",
+      "1K6/2P5/1q6/8/8/3k4/8/8 w - - 0 1",
+      "8/1KP5/8/3q4/8/6k1/8/8 w - - 0 1",
+      "8/2PK4/8/7k/6q1/8/8/8 w - - 0 1"
+     ]
+    },
+    {
+     "id": "edge-pawn-draw",
+     "title": "Save it with stalemate: the edge pawn",
+     "side": "white", "goal": "draw", "finish": "hold", "turns": "sideways", "budget": 10,
+     "idea": "A pawn on the edge, one step from queening, can also hold a queen when their king is far away. If she drives your king into the corner in front of the pawn, you have no move left. She has to let you out or it's stalemate, so her king never gets the time to come closer.",
+     "steps": [
+      "Keep your king beside the pawn or in the corner in front of it.",
+      "If she checks, stay next to the pawn.",
+      "In the corner with no legal move, you're safe. If it's your turn, it's stalemate."
+     ],
+     "positions": [
+      "1K2q3/P7/8/8/7k/8/8/8 w - - 0 1",
+      "8/PK2q3/8/5k2/8/8/8/8 w - - 0 1",
+      "8/PK6/8/1q6/8/5k2/8/8 w - - 0 1",
+      "1K6/P7/8/5q2/5k2/8/8/8 w - - 0 1",
+      "8/P7/1K6/8/5q2/1k6/8/8 w - - 0 1"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Rook endings",
+   "drills": [
+    {
+     "id": "rook-v-pawn",
+     "title": "Rook against a running pawn",
+     "side": "white", "goal": "win", "finish": "convert", "turns": "sideways", "budget": 20,
+     "idea": "A pawn with its king beside it can hold off a rook, if your king is too far away. So there are two things to try. Hurry your king back, or use the rook to cut their king off from the pawn, so that the pawn has to go on alone.",
+     "steps": [
+      "Count first. Can your king get in front of the pawn or next to it in time?",
+      "If not, look for a rook move that keeps their king away from the pawn.",
+      "A check that pushes their king the wrong way wins time too.",
+      "When the pawn has run ahead of its king, go behind it and take it."
+     ],
+     "positions": [
+      "5K2/8/2k5/1p6/8/5R2/8/8 w - - 0 1",
+      "7R/8/7K/4k3/3p4/8/8/8 w - - 0 1",
+      "2K5/5R2/8/1p6/2k5/8/8/8 w - - 0 1",
+      "8/2K5/8/2k5/1p6/8/8/5R2 w - - 0 1",
+      "6K1/8/8/2kp4/8/8/8/R7 w - - 0 1"
+     ]
+    },
+    {
+     "id": "lucena",
+     "title": "Build a bridge (the Lucena position)",
+     "side": "white", "goal": "win", "finish": "convert", "turns": "sideways", "budget": 25,
+     "idea": "Your pawn is one step from queening, but your own king is standing on the square it needs, and their rook checks you every time you come out. The answer is to build a bridge: put your rook on the fourth row, so it can step in the way of a check.",
+     "steps": [
+      "Use the rook to push their king one column further from the pawn.",
+      "Put your rook on your fourth row.",
+      "Bring your king out. When the checks come, walk back towards your rook.",
+      "Block the last check with the rook. Now nothing stops the pawn."
+     ],
+     "positions": [
+      "3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1",
+      "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1",
+      "1K6/1P1k4/8/8/8/8/r7/2R5 w - - 0 1",
+      "2K5/2P1k3/8/8/8/8/1r6/3R4 w - - 0 1",
+      "4K3/4P1k1/8/8/8/8/3r4/5R2 w - - 0 1"
+     ]
+    },
+    {
+     "id": "philidor",
+     "title": "Hold the third row (the Philidor position)",
+     "side": "black", "goal": "draw", "finish": "hold", "turns": "sideways", "budget": 15,
+     "idea": "You're a pawn down with rooks on, and your king is in front of the pawn. Put your rook on the third row from your side of the board and their king can't come forward. When the pawn steps onto that row instead, their king has lost its shelter, so your rook goes to the far end and checks from behind.",
+     "steps": [
+      "Keep your king in front of the pawn.",
+      "Put your rook on the third row from your side, and slide it back and forth there.",
+      "Wait until the pawn moves onto that row.",
+      "Then take the rook all the way to the other end and keep checking from behind."
+     ],
+     "positions": [
+      "4k3/7R/r7/3KP3/8/8/8/8 b - - 0 1",
+      "3k4/7R/8/r7/3PK3/8/8/8 b - - 0 1",
+      "2k5/R7/8/3K4/2P5/8/8/7r b - - 0 1",
+      "3k4/R7/8/3PK3/8/8/8/1r6 b - - 0 1",
+      "4k3/R7/8/3KP3/8/8/8/6r1 b - - 0 1",
+      "3k4/7R/8/2PK4/6r1/8/8/8 b - - 0 1"
+     ]
+    },
+    {
+     "id": "cut-off",
+     "title": "Cut the king off",
+     "side": "white", "goal": "win", "finish": "convert", "turns": "sideways", "budget": 35,
+     "idea": "You're a pawn up with rooks on, and the big question is whether their king can get in front of the pawn. Don't let it. A rook on a column between their king and your pawn is a fence their king can't cross, and that's often worth more than pushing the pawn.",
+     "steps": [
+      "Put your rook on a column between their king and your pawn.",
+      "Leave it there, and bring your king up beside the pawn.",
+      "Push the pawn when your king can shelter it.",
+      "When your king is stuck in front of the pawn, build a bridge to get it out."
+     ],
+     "positions": [
+      "7r/4k3/8/8/1PK5/8/8/6R1 w - - 0 1",
+      "8/4k3/8/8/1KP5/7R/8/2r5 w - - 0 1",
+      "8/5k2/8/8/3P4/2K3R1/8/7r w - - 0 1",
+      "1r6/8/5k2/8/1P6/2K5/8/4R3 w - - 0 1",
+      "2r5/8/5k2/8/2P5/2K5/8/4R3 w - - 0 1",
+      "1r6/8/4k3/1P6/2K5/8/8/3R4 w - - 0 1"
+     ]
+    },
+    {
+     "id": "rook-behind",
+     "title": "Rooks belong behind passed pawns",
+     "side": "white", "goal": "win", "finish": "convert", "turns": "sideways", "budget": 60,
+     "idea": "You have an extra pawn far from the others, with rooks still on. Where does your rook go? Behind the pawn. From there it guards the pawn all the way up, and it gets more room with every step. Their rook has to stand in front, and it gets less.",
+     "steps": [
+      "Get your rook behind the passed pawn.",
+      "Push the pawn as far as it goes safely. Their rook gets stuck in front of it.",
+      "Bring your king over to help.",
+      "If their king comes across too, yours can go after the pawns it left behind."
+     ],
+     "positions": [
+      "6k1/6pp/1r6/8/P7/8/6PP/5RK1 w - - 0 1",
+      "5k2/5p2/6p1/7p/1P5P/2r3P1/5PK1/4R3 w - - 0 1",
+      "5k2/5ppp/8/P2r4/8/8/5PPP/1R4K1 w - - 0 1",
+      "8/5pk1/6p1/7p/P6P/2r3P1/5PK1/5R2 w - - 0 1",
+      "6k1/5pp1/8/P3r3/8/8/1R3PP1/6K1 w - - 0 1"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Bishop endings",
+   "drills": [
+    {
+     "id": "wrong-bishop",
+     "title": "The wrong bishop",
+     "side": "black", "goal": "draw", "finish": "hold", "turns": "sideways", "budget": 12,
+     "idea": "A bishop and a pawn up should be winning, but there's a famous exception. If the pawn is on the edge and the bishop can't cover the corner where it queens, you only have to get your king into that corner. They can never drive it out.",
+     "steps": [
+      "Look at the corner in front of the edge pawn. Is it the colour the bishop can't reach?",
+      "If so, run your king there. It's worth more than anything else on the board.",
+      "Once you're in or next to the corner, step in and out.",
+      "If they take away every square, it's stalemate, and that's a draw too."
+     ],
+     "positions": [
+      "8/3k4/8/P3B3/3K4/8/8/8 b - - 0 1",
+      "4k3/8/8/P7/3K4/4B3/8/8 b - - 0 1",
+      "3k4/8/3K4/8/P7/8/3B4/8 b - - 0 1",
+      "8/8/3K4/8/P1k5/4B3/8/8 b - - 0 1",
+      "8/8/3K4/8/2k5/P7/7B/8 b - - 0 1",
+      "8/2k5/8/PK6/8/4B3/8/8 b - - 0 1"
+     ]
+    },
+    {
+     "id": "opposite-bishops",
+     "title": "Opposite bishops: build a wall",
+     "side": "black", "goal": "draw", "finish": "hold", "turns": "sideways", "budget": 14,
+     "idea": "You're two pawns down, but your bishop and theirs run on different colours. So whatever your bishop guards, theirs can never fight for. Block the pawns on your bishop's colour, with your king helping, and even two extra pawns can't get through.",
+     "steps": [
+      "Find the squares in front of the pawns that your bishop covers. Theirs can't.",
+      "Put your king and bishop there to block the pawns.",
+      "Once they're stuck, move the bishop back and forth and keep the squares covered.",
+      "Watch for a pawn being given up to break the wall."
+     ],
+     "positions": [
+      "6b1/3k4/8/8/1KP5/3P2B1/8/8 b - - 0 1",
+      "7b/8/4k3/1P6/K1P5/1B6/8/8 b - - 0 1",
+      "1b6/3k4/8/8/4PP2/5BK1/8/8 b - - 0 1",
+      "8/8/3k4/8/2PP1b2/2K2B2/8/8 b - - 0 1",
+      "8/8/2k5/8/1PP1b3/2K1B3/8/8 b - - 0 1"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Winning won games",
+   "drills": [
+    {
+     "id": "queen-up",
+     "title": "A queen up: finish it",
+     "side": "white", "goal": "win", "finish": "mate", "turns": "sideways", "budget": 35,
+     "idea": "You're a queen ahead, or close to it. Games like this slip away through rushing: a queen left where she can be taken, or a stalemate. So go calmly. Pick off the loose pawns, keep your own king safe, then mate.",
+     "steps": [
+      "Before every move, ask what they want to do. It's the only way that you can lose this.",
+      "Take the pawns nobody guards. Checks that hit a pawn as well are the best way.",
+      "Bring your king up, or push a pawn, when the queen needs help.",
+      "When they've only a king left to move, make sure it always has a square until you mate."
+     ],
+     "positions": [
+      "8/5pk1/6pp/8/8/6P1/3Q1PKP/8 w - - 0 1",
+      "8/pp3kp1/5p1p/8/8/8/PPQ2PPP/6K1 w - - 0 1",
+      "6k1/5pp1/4b2p/8/8/8/3Q1PPP/6K1 w - - 0 1",
+      "6k1/5pp1/7p/8/8/1P6/P4PPP/3Q2K1 w - - 0 1",
+      "2n3k1/pp3pp1/7p/8/3Q4/8/PP3PPP/6K1 w - - 0 1"
+     ]
+    },
+    {
+     "id": "rook-up",
+     "title": "A rook up: turn it into a queen",
+     "side": "white", "goal": "win", "finish": "convert", "turns": "sideways", "budget": 40,
+     "idea": "A rook ahead with pawns on both sides. You don't have to hunt the king. Use the rook to win pawns, make a passed pawn, and queen it.",
+     "steps": [
+      "Take the rook to the seventh row, where the pawns are.",
+      "Attack pawns that can't be guarded, and take them.",
+      "Bring your king up too. It's a strong piece now that there's little left to hurt it.",
+      "Push a passed pawn, with the rook behind it."
+     ],
+     "positions": [
+      "6k1/pp3pp1/7p/8/8/8/PP3PPP/3R2K1 w - - 0 1",
+      "8/p4kpp/1p3p2/8/8/1P6/P4PPP/2R3K1 w - - 0 1",
+      "8/5ppk/7p/p7/8/8/P4PPP/1R4K1 w - - 0 1",
+      "6k1/1p3pp1/p6p/8/8/1P4P1/P4PKP/4R3 w - - 0 1",
+      "8/ppk3pp/2p2p2/8/8/2P5/PP3PPP/4R1K1 w - - 0 1"
+     ]
+    },
+    {
+     "id": "piece-up",
+     "title": "A knight or bishop up",
+     "side": "white", "goal": "win", "finish": "convert", "turns": "sideways", "budget": 50,
+     "idea": "One piece ahead with pawns on. The piece can't mate by itself, so you need a pawn to become a queen. That means your pawns are precious. Trade pieces if you can, but don't trade off all the pawns.",
+     "steps": [
+      "Bring your king to the middle.",
+      "Attack a pawn with both your king and your piece. They can only guard it with their king.",
+      "Win one pawn, then another, and keep a few of your own.",
+      "Make a passed pawn and walk it up with your king beside it."
+     ],
+     "positions": [
+      "6k1/pp3ppp/8/8/8/2N5/PP3PPP/6K1 w - - 0 1",
+      "6k1/p4pp1/1p5p/8/8/3B4/PP3PPP/6K1 w - - 0 1",
+      "8/pp2kppp/8/8/8/5N2/PP3PPP/6K1 w - - 0 1",
+      "8/5kpp/p4p2/1p6/8/2B5/PP3PPP/6K1 w - - 0 1",
+      "4k3/pp3p1p/6p1/8/8/3N4/PPP3PP/5K2 w - - 0 1"
+     ]
+    },
+    {
+     "id": "pawn-up",
+     "title": "One pawn up, kings only",
+     "side": "white", "goal": "win", "finish": "convert", "turns": "sideways", "budget": 50,
+     "idea": "One extra pawn, and nothing else but kings and pawns. In positions like these, that's a win. On the side where you have more pawns, you can make a passed pawn. Their king has to stop it, and yours goes for what's left.",
+     "steps": [
+      "King to the middle, first and always.",
+      "On the side where you have more pawns, start with the pawn that has no enemy pawn in front of it.",
+      "Make a passed pawn, and let it pull their king away.",
+      "Take the pawns on the other side, then queen."
+     ],
+     "positions": [
+      "8/pp3kpp/8/8/8/8/PPP2KPP/8 w - - 0 1",
+      "8/5kpp/p7/1p6/8/1P2K3/P1P3PP/8 w - - 0 1",
+      "8/6pp/3k4/1p6/3K4/1P6/2P3PP/8 w - - 0 1",
+      "8/pp4pp/3k4/8/3KP3/8/PP4PP/8 w - - 0 1",
+      "8/p5pp/1p2k3/8/3KP3/1P6/P5PP/8 w - - 0 1"
+     ]
+    }
+   ]
+  }
+ ]
+}
