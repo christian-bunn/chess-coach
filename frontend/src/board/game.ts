@@ -54,3 +54,11 @@ export function moveLabel(index: number, san: string): string {
 }
 
 export const other = (side: Side): Side => (side === 'white' ? 'black' : 'white')
+
+/** The game as PGN: `moves` in UCI, from the start or from `fen`, under whatever `headers` are known (White, Black,
+ * Date, Result, Event…). Headers with nothing in them are left out. */
+export function pgnOf(moves: string[], { fen, headers = {} }: { fen?: string; headers?: Record<string, string | null | undefined> } = {}): string {
+  const game = gameFrom(moves, fen)
+  for (const [name, value] of Object.entries(headers)) if (value) game.setHeader(name, value)
+  return game.pgn()
+}

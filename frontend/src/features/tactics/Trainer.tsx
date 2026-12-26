@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BoardStage } from '../../board/BoardStage'
+import { useMoveKeys, type Steps } from '../../board/useMoveKeys'
+import { StepButtons } from '../../review/Moves'
 import { navigate } from '../../router'
 import { useApp } from '../../state'
 import { Button, Failed, Loading, Page } from '../../ui'
@@ -8,7 +10,7 @@ import { MissedPuzzles, again, towards, type Restart } from './MissedPuzzles'
 import { PuzzlePanel } from './PuzzlePanel'
 import { RatingBadge, type OwnRating } from './RatingBadge'
 import { useKeys } from './useKeys'
-import { usePuzzle } from './usePuzzle'
+import { usePuzzle, type Solver } from './usePuzzle'
 import { useWhy } from './useWhy'
 
 type Mark = 'good' | 'half' | 'bad'
@@ -127,12 +129,14 @@ function Solving({ title, back, puzzle, source, known, count, rated, results, on
     onNext(mine.next, results.length)
   }, [wanted, mine])
   const lastOne = count !== undefined && results.length >= count
-  const flip = (step: number) => () => done && solver.look(solver.shown + step)
-  useKeys(done, go, { others: done ? { ArrowLeft: flip(-1), ArrowRight: flip(1) } : {} })
+  useKeys(done, go)
+  const steps = puzzleSteps(solver)
+  useMoveKeys(steps)
 
   return (
     <BoardStage
       title={title} back={back} board={solver.board} taken={false}
+      under={<StepButtons at={solver.shown} of={solver.reach} onStep={solver.look} />}
       meta={count !== undefined && <span>{Math.min(count, results.length + (done || solver.solved !== null ? 0 : 1))} of {count}</span>}
     >
       <div className="tactics-panel">
@@ -146,6 +150,16 @@ function Solving({ title, back, puzzle, source, known, count, rated, results, on
       </div>
     </BoardStage>
   )
+}
+
+/** Where the arrow keys go in a puzzle: back over the moves so far while it's being solved, anywhere once it's over. */
+export function puzzleSteps(solver: Solver): Steps {
+  return {
+    back: () => solver.look(solver.shown - 1),
+    forward: () => solver.look(solver.shown + 1),
+    first: () => solver.look(0),
+    last: () => solver.look(solver.reach),
+  }
 }
 
 /** The session so far, a dot for each puzzle. */

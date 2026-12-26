@@ -1,9 +1,9 @@
 import type { Chess, Square } from 'chess.js'
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
-import { Chessboard, defaultPieces, type Arrow } from 'react-chessboard'
+import { Chessboard, defaultArrowOptions, defaultPieces, type Arrow } from 'react-chessboard'
 import type { Classification } from '../api'
 import { GRADE_META } from './grades'
-import { boardColours, usePrefs } from '../prefs'
+import { GLIDE, boardColours, usePrefs } from '../prefs'
 import { playMove } from './sounds'
 
 /** A square picked out: a right or wrong answer, something to look at, or one the student has chosen. */
@@ -34,7 +34,6 @@ export interface BoardProps {
   coordinates?: boolean
 }
 
-const GLIDE_MS = 180
 const LAST_MOVE = 'rgba(240, 186, 62, 0.5)'
 const SELECTED = 'rgba(74, 134, 214, 0.55)'
 const MARKS: Record<Mark, string> = {
@@ -45,6 +44,14 @@ const MARKS: Record<Mark, string> = {
 }
 const MOVE_DOT = 'radial-gradient(circle, rgba(0, 0, 0, 0.18) 21%, transparent 23%)'
 const CAPTURE_RING = 'radial-gradient(circle, transparent 57%, rgba(0, 0, 0, 0.18) 59%)'
+/** What the student draws for themselves with the right mouse button: plain, and with Shift, Alt or Ctrl held. */
+const DRAWN = {
+  default: 'rgba(38, 140, 62, 0.82)',
+  shift: 'rgba(204, 58, 52, 0.82)',
+  alt: 'rgba(42, 118, 208, 0.82)',
+  ctrl: 'rgba(226, 164, 28, 0.86)',
+}
+const ARROW_OPTIONS = { ...defaultArrowOptions, colors: { ...defaultArrowOptions.colors, ...DRAWN, meta: DRAWN.ctrl } }
 const CHECK = 'radial-gradient(circle, rgba(255, 0, 0, 0.85) 0%, rgba(231, 0, 0, 0.5) 30%, transparent 75%)'
 
 export function Board({
@@ -68,12 +75,19 @@ export function Board({
   const id = useId()
   const [selected, setSelected] = useState<Square | null>(null)
   const [promotion, setPromotion] = useState<{ from: Square; to: Square } | null>(null)
+  // Circles the student has put on squares with the right mouse button. Like their arrows, they go when the position
+  // changes or the board is clicked.
+  const [rings, setRings] = useState<Record<string, string>>({})
+  const held = useRef<keyof typeof DRAWN>('default')
+  const noRings = () => setRings((now) => (Object.keys(now).length ? {} : now))
   const fen = game.fen()
+  const glide = GLIDE[prefs.speed]
 
   useEffect(() => {
     setSelected(null)
     setPromotion(null)
   }, [fen, interactive])
+  useEffect(noRings, [fen])
 
   // A move makes its sound here, the one place every mode's board comes through. Previews and stepping back
   // through a game arrive with the animation off and stay silent. `sounded` is what holds a move that lands
@@ -102,6 +116,10 @@ export function Board({
     const candidates = legalFrom(from).filter((m) => m.to === to)
     if (candidates.length === 0) return 'illegal'
     if (candidates.some((m) => m.promotion)) {
+      if (prefs.autoQueen) {
+        onMove(`${from}${to}q`)
+        return 'moved'
+      }
       setPromotion({ from, to })
       return 'promotion'
     }
@@ -150,8 +168,9 @@ export function Board({
           id,
           position: fen,
           boardOrientation: orientation,
-          showAnimations: animate,
-          animationDurationInMs: GLIDE_MS,
+          showAnimations: animate && glide > 0,
+          animationDurationInMs: glide,
+          arrowOptions: ARROW_OPTIONS,
           allowDragging: interactive && !onSquare,
           showNotation: coordinates ?? prefs.coordinates,
           arrows,
@@ -167,7 +186,16 @@ export function Board({
             if (!interactive || !targetSquare) return false
             return tryMove(sourceSquare as Square, targetSquare as Square) === 'moved'
           },
+          onSquareMouseDown: (_, e) => {
+            if (e.button === 2) held.current = e.shiftKey ? 'shift' : e.altKey ? 'alt' : e.ctrlKey || e.metaKey ? 'ctrl' : 'default'
+          },
+          onSquareRightClick: ({ square }) => {
+            setSelected(null)
+            const colour = DRAWN[held.current]
+            setRings(({ [square]: had, ...rest }) => (had === colour ? rest : { ...rest, [square]: colour }))
+          },
           onSquareClick: ({ square }) => {
+            noRings()
             if (onSquare) {
               onSquare(square)
               return
@@ -184,6 +212,7 @@ export function Board({
           squareRenderer: ({ square, children }) => (
             <div style={{ width: '100%', height: '100%', position: 'relative', ...squareStyles[square] }}>
               {children}
+              {rings[square] && <span className="square-ring" style={{ borderColor: rings[square] }} />}
               {badge?.square === square && (
                 <span
                   className={badgeClass(square)}

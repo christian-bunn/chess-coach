@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { setSoundsOn, soundsOn } from '../../board/sounds'
-import { BOARD_THEMES, setPrefs, usePrefs } from '../../prefs'
+import { BOARD_THEMES, setPrefs, usePrefs, type Speed } from '../../prefs'
 import { useApp } from '../../state'
 import { Page, Section, Tabs } from '../../ui'
 import { ProfileSettings } from '../home/ProfileSettings'
@@ -51,6 +51,23 @@ export default function SettingsPage() {
         </Row>
         <Row title="Coordinates" about="Letters and numbers along the edge of the board."><Switch label="Coordinates" on={prefs.coordinates} onChange={(coordinates) => setPrefs({ coordinates })} /></Row>
         <Row title="Show where a piece can go" about="Dots on the squares when you pick a piece up."><Switch label="Show where a piece can go" on={prefs.legalMoves} onChange={(legalMoves) => setPrefs({ legalMoves })} /></Row>
+        <Row title="Piece movement" about="How fast a piece glides to its square.">
+          <Tabs<Speed>
+            label="Piece movement" value={prefs.speed} onChange={(speed) => setPrefs({ speed })}
+            options={[{ id: 'off', label: 'Instant' }, { id: 'fast', label: 'Fast' }, { id: 'normal', label: 'Normal' }, { id: 'slow', label: 'Slow' }]}
+          />
+        </Row>
+        <Row title="Always promote to a queen" about="A pawn reaching the last rank becomes a queen without asking. Turn it off for the rare time a knight is better.">
+          <Switch label="Always promote to a queen" on={prefs.autoQueen} onChange={(autoQueen) => setPrefs({ autoQueen })} />
+        </Row>
+      </Section>
+      <Section title="Puzzles and games">
+        <Row title="Straight on to the next puzzle" about="After a puzzle you solve cleanly, the next one comes up by itself. After a miss it always waits, so you can see why.">
+          <Switch label="Straight on to the next puzzle" on={prefs.autoNext} onChange={(autoNext) => setPrefs({ autoNext })} />
+        </Row>
+        <Row title="Evaluation bar in games" about="The bar beside the board that shows who's ahead, in coached and graded games.">
+          <Switch label="Evaluation bar in games" on={prefs.evalBar} onChange={(evalBar) => setPrefs({ evalBar })} />
+        </Row>
       </Section>
       <Section title="Sound">
         <Row title="Board sounds"><Switch label="Board sounds" on={sounds} onChange={(on) => { setSoundsOn(on); setSounds(on) }} /></Row>

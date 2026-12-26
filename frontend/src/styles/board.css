@@ -127,6 +127,15 @@
   z-index: 5;
   pointer-events: none;
 }
+/* A circle the student has drawn on a square (right mouse button). */
+.square-ring {
+  position: absolute;
+  inset: 3%;
+  border: calc(var(--board-size, 480px) / 8 * 0.075) solid;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 3;
+}
 /* A move's grade, on the corner of the piece that made it. */
 .square-badge {
   position: absolute;
@@ -436,6 +445,32 @@
 .move-list-empty {
   padding: 8px 0;
   border-top: 1px solid var(--line);
+}
+/* Stepping through a line of moves, under the board. */
+.step-buttons {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+}
+.step-buttons button {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+.step-buttons button:hover:not(:disabled) {
+  background: var(--raised);
+}
+.step-buttons button:disabled {
+  opacity: 0.4;
+}
+.step-buttons button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent-text);
 }
 .move-nav {
   display: flex;

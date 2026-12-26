@@ -33,7 +33,7 @@ interface State {
   hinted: boolean
   /** The first answer: null until it's settled. */
   solved: boolean | null
-  /** Looking back at an earlier position, once it's done. */
+  /** Looking at another position than the one to play from: an earlier one while solving, any of them once it's done. */
   view: number | null
   /** With `view`: a different move from there, and the answer to it, in place of the solution's. */
   aside: Aside | null
@@ -62,13 +62,18 @@ export interface Solver {
   answers: number
   /** How many of the puzzle's moves are showing. */
   shown: number
+  /** How many of them can be shown: the ones played so far, or all of them once it's done. */
+  reach: number
   /** What's showing after them in place of the solution, if anything. */
   aside: Aside | null
+  /** Still solving, but looking back at an earlier position: the board waits until they come forward again. */
+  lookingBack: boolean
   play: (uci: string) => void
   /** The next step of the hint, starting at `from` (2 to go straight to the piece). */
   giveHint: (from?: number) => void
   showSolution: () => void
-  /** Once it's done: show the board after `ply` of the puzzle's moves, and then `aside`, if there is one. */
+  /** Show the board after `ply` of the puzzle's moves: any of them once it's done (and then `aside`, if there is one),
+   * and while solving only the ones played so far. */
   look: (ply: number, aside?: Aside) => void
 }
 
@@ -151,12 +156,12 @@ export function usePuzzle(
   const accept = (also: Partial<State> = {}) => {
     const ply = state.ply + 1
     const over = ply >= last
-    change({ tried: null, verdict: null, hint: 0, ...also, ply: also.tried ? state.ply : ply, status: over ? 'done' : 'replying' })
+    change({ tried: null, verdict: null, hint: 0, view: null, ...also, ply: also.tried ? state.ply : ply, status: over ? 'done' : 'replying' })
     if (over) settle(true)
   }
 
   const play = async (uci: string) => {
-    if (state.status !== 'solving') return
+    if (state.status !== 'solving' || state.view !== null) return
     if (uci === puzzle.moves[state.ply]) return accept()
     const game = position()
     game.move(toMove(uci))
@@ -193,18 +198,20 @@ export function usePuzzle(
   const giveHint = (from = 1) => {
     if (state.status !== 'solving' || state.hint >= 3) return
     const hint = Math.max(from, state.hint + 1)
-    change({ hint, hinted: true, verdict: null })
+    change({ hint, hinted: true, verdict: null, view: null })
     if (hint === 3) settle(false, true)
   }
 
   const showSolution = () => {
     if (state.status !== 'solving' && state.status !== 'refused') return
     settle(false)
-    change({ status: 'showing', tried: null, verdict: null, hint: 0 })
+    change({ status: 'showing', tried: null, verdict: null, hint: 0, view: null })
   }
 
   const look = (ply: number, aside?: Aside) => {
     if (state.status === 'done') change({ tried: null, view: Math.max(0, Math.min(last, ply)), aside: aside ?? null })
+    // While solving there's only the way they came: back as far as the start, and forward to where they are.
+    else if (state.status === 'solving') change({ view: ply >= state.ply ? null : Math.max(0, ply) })
   }
 
   const shown = state.view ?? state.ply
@@ -214,7 +221,8 @@ export function usePuzzle(
     [puzzle, shown, state.aside, state.tried],
   )
   const move = beyond.at(-1) ?? (shown > 0 ? puzzle.moves[shown - 1] : null)
-  const wanted = state.status === 'done' ? null : puzzle.moves[state.ply]
+  const lookingBack = state.status !== 'done' && state.view !== null
+  const wanted = state.status === 'done' || lookingBack ? null : puzzle.moves[state.ply]
   const revealed = pace === 'run' && state.status === 'showing'
   const marks: Record<string, Mark> = {}
   if (state.status === 'refused' && state.tried) marks[squaresOf(state.tried).to] = state.verdict?.result === 'wrong' ? 'bad' : 'info'
@@ -240,7 +248,9 @@ export function usePuzzle(
     answer: Math.max(0, Math.floor((state.ply - 1) / 2)),
     answers: last / 2,
     shown,
+    reach: state.status === 'done' ? last : state.ply,
     aside: state.aside,
+    lookingBack,
     play: (uci) => void play(uci),
     giveHint,
     showSolution,
@@ -248,7 +258,7 @@ export function usePuzzle(
     board: {
       game,
       orientation: puzzle.side,
-      interactive: state.status === 'solving',
+      interactive: state.status === 'solving' && !lookingBack,
       userColor: puzzle.side === 'white' ? 'w' : 'b',
       lastMove: move ? squaresOf(move) : null,
       badge: null,

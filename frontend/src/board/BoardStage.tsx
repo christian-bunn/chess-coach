@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Eval } from '../api'
 import { BackLink, Button } from '../ui'
+import { isTyping } from '../ui/keys'
 import { Board, type BoardProps } from './Board'
 import { Captures } from './Captures'
 import type { Clock } from './clock'
@@ -39,6 +40,16 @@ export function BoardStage({
 }: StageProps) {
   const [flipped, setFlipped] = useState(false)
   const [sounds, setSounds] = useState(soundsOn)
+  // F turns the board round, as it does on the big chess sites.
+  useEffect(() => {
+    const pressed = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'f' || isTyping(e) || e.repeat) return
+      e.preventDefault()
+      setFlipped((f) => !f)
+    }
+    window.addEventListener('keydown', pressed)
+    return () => window.removeEventListener('keydown', pressed)
+  }, [])
   const facing: Side = flipped ? other(board.orientation) : board.orientation
   const material = taken ? captures(board.game) : null
   const edge = (side: Side) => (
@@ -58,7 +69,7 @@ export function BoardStage({
         <div className="stage-tools">
           {actions}
           <Button
-            variant="quiet" icon="flip" title="Flip the board" aria-label="Flip the board" onClick={() => setFlipped((f) => !f)}
+            variant="quiet" icon="flip" title="Flip the board (F)" aria-label="Flip the board" onClick={() => setFlipped((f) => !f)}
           />
           <Button
             variant="quiet" icon={sounds ? 'sound' : 'mute'} aria-pressed={sounds} aria-label="Board sounds"

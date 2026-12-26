@@ -7,7 +7,19 @@ export interface Prefs {
   coordinates: boolean
   /** Dots on the squares a chosen piece can go to. */
   legalMoves: boolean
+  /** How fast a piece glides to its square. */
+  speed: Speed
+  /** A pawn reaching the last rank becomes a queen without asking. */
+  autoQueen: boolean
+  /** After a puzzle solved cleanly, go on to the next one without waiting to be asked. */
+  autoNext: boolean
+  /** The evaluation bar beside the board in a game where the coach shows it. */
+  evalBar: boolean
 }
+
+export type Speed = 'off' | 'fast' | 'normal' | 'slow'
+/** The glide in milliseconds; 0 is no glide at all. */
+export const GLIDE: Record<Speed, number> = { off: 0, fast: 110, normal: 180, slow: 320 }
 
 export type BoardTheme = 'rosewood' | 'slate' | 'maple' | 'dusk'
 export const BOARD_THEMES: { id: BoardTheme; name: string; light: string; dark: string }[] = [
@@ -18,12 +30,13 @@ export const BOARD_THEMES: { id: BoardTheme; name: string; light: string; dark: 
 ]
 
 const KEY = 'chess-coach.prefs'
-const DEFAULTS: Prefs = { theme: 'dark', board: 'rosewood', coordinates: true, legalMoves: true }
+const DEFAULTS: Prefs = { theme: 'dark', board: 'rosewood', coordinates: true, legalMoves: true, speed: 'normal', autoQueen: false, autoNext: false, evalBar: true }
 
 function load(): Prefs {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>
     const prefs = { ...DEFAULTS, ...saved }
+    if (!(prefs.speed in GLIDE)) prefs.speed = DEFAULTS.speed
     return BOARD_THEMES.some((t) => t.id === prefs.board) ? prefs : { ...prefs, board: DEFAULTS.board }
   } catch {
     return DEFAULTS

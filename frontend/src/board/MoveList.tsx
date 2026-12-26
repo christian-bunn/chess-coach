@@ -14,9 +14,18 @@ interface MoveListProps {
 
 export function MoveList({ plies, showGrades = true, current = plies.length - 1, onSelect }: MoveListProps) {
   const list = useRef<HTMLOListElement>(null)
+  // The move on the board is kept in view: the newest as the game goes on, an earlier one while looking back.
   useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight })
-  }, [plies.length])
+    const box = list.current
+    const move = box?.querySelector<HTMLElement>('.move.current')
+    if (!box) return
+    if (!move || current >= plies.length - 1) {
+      box.scrollTo({ top: box.scrollHeight })
+      return
+    }
+    const top = move.offsetTop - box.offsetTop
+    if (top < box.scrollTop + 8 || top > box.scrollTop + box.clientHeight - 40) box.scrollTo({ top: top - box.clientHeight / 2 })
+  }, [current, plies.length])
 
   const rows: [Ply, Ply | undefined][] = []
   for (let i = 0; i < plies.length; i += 2) rows.push([plies[i], plies[i + 1]])

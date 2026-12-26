@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { GRADE_META } from '../board/grades'
 import type { Ply } from '../board/game'
-import { Icon, type IconName } from '../ui'
 
 interface MovesProps {
   plies: Pick<Ply, 'san' | 'grade'>[]
@@ -54,22 +53,4 @@ export function Moves({ plies, current, onSelect, start = { move: 1, black: fals
   )
 }
 
-/** Step through a game. Under the board, so it's there on a phone without scrolling. */
-export function StepButtons({ at, of, onStep }: { at: number; of: number; onStep: (ply: number) => void }) {
-  return (
-    <div className="rev-steps" role="group" aria-label="Step through the game">
-      <StepButton icon="first" label="Start" onClick={() => onStep(0)} disabled={at === 0} />
-      <StepButton icon="left" label="Previous move (←)" onClick={() => onStep(at - 1)} disabled={at === 0} />
-      <StepButton icon="right" label="Next move (→)" onClick={() => onStep(at + 1)} disabled={at >= of} />
-      <StepButton icon="last" label="Last move" onClick={() => onStep(of)} disabled={at >= of} />
-    </div>
-  )
-}
-
-function StepButton({ icon, label, onClick, disabled }: { icon: IconName; label: string; onClick: () => void; disabled: boolean }) {
-  return (
-    <button type="button" onClick={onClick} disabled={disabled} title={label} aria-label={label}>
-      <Icon name={icon} />
-    </button>
-  )
-}
+export { StepButtons } from '../board/StepButtons'
