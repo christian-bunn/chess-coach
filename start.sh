@@ -7,10 +7,12 @@ page="http://127.0.0.1:8000"
 
 say() { printf '\n%s\n' "$1"; }
 running() { curl -fs --max-time 2 "$page/api/health" >/dev/null 2>&1; }
+# COACH_NO_BROWSER=1 starts it without opening a window (for trying it out from a script).
+show() { [ -n "${COACH_NO_BROWSER:-}" ] || open "$page" 2>/dev/null || xdg-open "$page" 2>/dev/null || say "Open $page"; }
 
 if running; then
   say "Chess Coach is already running."
-  open "$page" 2>/dev/null || xdg-open "$page" 2>/dev/null || say "Open $page"
+  show
   exit 0
 fi
 
@@ -49,5 +51,5 @@ for _ in $(seq 1 60); do
 done
 running || { say "The coach didn't start in time. The lines above may say why."; exit 1; }
 say "Chess Coach is running at $page. Close this window or press Ctrl+C to stop it."
-open "$page" 2>/dev/null || xdg-open "$page" 2>/dev/null || true
+show
 wait "$server"

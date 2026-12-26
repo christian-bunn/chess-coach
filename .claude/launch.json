@@ -10,6 +10,16 @@
       "port": 8000
     },
     {
+      "name": "backend-sandbox",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "COACH_PROGRESS_DIR=.sandbox/progress",
+        "node",
+        "backend.mjs"
+      ],
+      "port": 8000
+    },
+    {
       "name": "frontend",
       "runtimeExecutable": "npm",
       "runtimeArgs": [

@@ -100,3 +100,23 @@ separate agents review it for bugs, fix what they find.
 - Playing other people, accounts, and anything on the internet beyond importing games.
 - Chess variants.
 - AI-written commentary on your moves. It was tried before and was less reliable than the engine.
+
+## Where it stands (26 December 2026)
+
+All of it is built, on the `full-app` branch. Checked at the end:
+
+- 905 backend tests pass (one skipped: it needs the optional voice model). Typecheck and production build pass.
+- Every page was opened in the browser on the production build, at desktop and phone size, with no errors and
+  nothing running off the side. The launcher starts it from a double-click.
+- On a copy of the real `progress/` folder, all 11 mistake puzzles and both learned Ponziani lines were still
+  there, the lines now in the new, shorter course.
+- Three independent reviews (backend, frontend, how the features talk to each other) were done and their
+  findings fixed.
+
+Small things known and left:
+
+- "Solved today" on the Tactics page counts second tries at a puzzle as well as first ones.
+- The skill settings of seven of the thirteen bots were set between measured neighbours and not measured
+  themselves, so their ratings are the least certain.
+- Board-vision drills that ask for squares need a mouse or a finger; there's no keyboard way to answer them.
+- A few routes the page no longer calls are still in the API.
