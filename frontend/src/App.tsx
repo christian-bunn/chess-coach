@@ -3,7 +3,7 @@ import { SAVED, api } from './api'
 import { Link, useRoute } from './router'
 import { useApp } from './state'
 import { JustDone, TodayCount, useToday } from './today'
-import { Button, Failed, Icon, Loading, type IconName } from './ui'
+import { Button, Icon, Loading, type IconName } from './ui'
 
 type PageComponent = LazyExoticComponent<ComponentType>
 
@@ -56,7 +56,7 @@ function Logo() {
 
 export default function App() {
   const { parts } = useRoute()
-  const { offline, reconnect, mistakes, coach } = useApp()
+  const { offline, connection, mistakes, coach } = useApp()
   const { address, Page } = pageFor(parts)
   const section = `/${parts[0] ?? ''}`
 
@@ -102,13 +102,13 @@ export default function App() {
       </div>
       <main className="content">
         {offline && (
-          <Failed
-            error={`The chess engine isn't answering (${offline}). Start the app again with ./dev.sh in the project folder.`}
-            onRetry={reconnect}
-          />
+          <div className="offline" role="status">
+            <strong>Waiting for the coach</strong>
+            <span>It's still starting, or it's been closed. If it's closed, open Chess Coach again; this page will carry on by itself.</span>
+          </div>
         )}
         <Suspense fallback={<Loading />}>
-          <Page key={address} />
+          <Page key={`${address} ${connection}`} />
         </Suspense>
       </main>
       {today.justDone && section !== '/' && <JustDone done={today.justDone} onClose={today.dismiss} />}

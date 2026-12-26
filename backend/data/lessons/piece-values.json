@@ -1,0 +1,155 @@
+{
+ "id": "piece-values",
+ "title": "What the pieces are worth",
+ "why": "Every capture is a deal. A simple price list tells you whether it's a good one.",
+ "minutes": 4,
+ "takeaway": "Before any trade, add up what you give and what you get.",
+ "steps": [
+  {
+   "type": "read",
+   "fen": "r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQ1RK1 w - - 2 7",
+   "text": "A pawn is worth 1 point. Knights and bishops are worth 3, a rook 5 and a queen 9. The king has no price: lose it and the game is over. When pieces come off, compare what you gave with what you got."
+  },
+  {
+   "type": "squares",
+   "fen": "r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9",
+   "text": "Tap every Black piece that's worth more than a bishop.",
+   "rule": "worth_more:black:3",
+   "answer": [
+    "a8",
+    "d8",
+    "f8"
+   ],
+   "hint": "A bishop is worth 3, the same as a knight. What costs more?",
+   "right": "Both rooks and the queen. A bishop and a knight are worth the same, 3 points each."
+  },
+  {
+   "type": "choice",
+   "fen": "3r2k1/pp3pp1/2p1bn1p/8/8/1P3N1P/P4PP1/3RR1K1 w - - 0 20",
+   "text": "Add up both sides. Who has more on the board?",
+   "options": [
+    {
+     "text": "White, by 1 point",
+     "reply": "Right. White's two rooks, knight and five pawns make 18. Black's rook, bishop, knight and six pawns make 17.",
+     "value": 1
+    },
+    {
+     "text": "Nobody, it's level",
+     "reply": "Close, but count again. White has 18: two rooks, a knight and five pawns. Black has 17.",
+     "value": 0
+    },
+    {
+     "text": "Black, by 1 point",
+     "reply": "Black has more pieces to look at, but White's second rook is worth 5. White has 18 and Black has 17.",
+     "value": -1
+    }
+   ],
+   "answer": 0,
+   "check": {
+    "value": "material"
+   },
+   "hint": "Do the big pieces first, then count the pawns. White has five pawns and Black has six."
+  },
+  {
+   "type": "choice",
+   "fen": "r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4",
+   "text": "White takes the knight on c6 with the bishop, and Black takes back with a pawn. Who has come out ahead?",
+   "options": [
+    {
+     "text": "White, by 3 points",
+     "reply": "White took a knight, but the bishop was taken straight back. That's 3 points each.",
+     "value": 3
+    },
+    {
+     "text": "Nobody, it's an even trade",
+     "reply": "Right: a bishop for a knight, 3 points each. Even trades are fine when they suit you.",
+     "value": 0
+    },
+    {
+     "text": "Black, by 3 points",
+     "reply": "Black took a bishop, but had just lost a knight. That's 3 points each.",
+     "value": -3
+    }
+   ],
+   "answer": 1,
+   "check": {
+    "value": "exchange:Bxc6"
+   },
+   "hint": "What did each side lose?"
+  },
+  {
+   "type": "move",
+   "fen": "r1bq1rk1/pp3ppp/2n1pn2/3p4/3P4/B1PBP3/P4PPP/R2QK1NR w KQ - 0 10",
+   "turns": [
+    {
+     "prompt": "White to move. There's a very good deal on the board. Find it.",
+     "accept": [
+      "Bxf8"
+     ],
+     "hint": "Follow the long diagonal from your bishop on a3. What's at the other end?",
+     "right": "A bishop for a rook. Black takes back, but you gave 3 points and got 5.",
+     "shows": [
+      "wins:2"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r4rk1/pp1bpp1p/1qnp1np1/5N2/2P1P3/2N4P/PP1QBPP1/2R2RK1 b - - 6 14",
+   "turns": [
+    {
+     "prompt": "Black to move. You can take the knight on f5 in two ways. Which is better?",
+     "accept": [
+      "gxf5"
+     ],
+     "hint": "The knight on f5 is guarded, so whatever takes it may be taken back. What would you rather lose?",
+     "right": "If White takes back, you've given a pawn for a knight. When you have a choice, take with the cheapest piece.",
+     "wrong": {
+      "Bxf5": "That's only a swap: after Bxf5 exf5 you've given a bishop for a knight. Can something cheaper take it?"
+     },
+     "shows": [
+      "wins:2"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "choice",
+   "fen": "r1bq1rk1/ppp2ppp/2np1n2/2b1p1N1/2B1P3/3P4/PPP2PPP/RNBQ1RK1 w - - 0 7",
+   "text": "White can play Nxf7 Rxf7 Bxf7+ Kxf7. That's a knight and a bishop (6 points) for a rook and a pawn (6 points). Should White do it?",
+   "options": [
+    {
+     "text": "Yes, 6 for 6 is fair",
+     "reply": "The points match, but White's two best pieces are gone and the rooks aren't doing anything yet. Black comes out better.",
+     "move": "Nxf7"
+    },
+    {
+     "text": "No, keep the pieces and play c3",
+     "reply": "Right. The points are a guide, not a law. Early in the game, two busy pieces usually do more than a rook and a pawn.",
+     "move": "c3"
+    }
+   ],
+   "answer": 1,
+   "check": {
+    "moves": "best"
+   },
+   "hint": "The points are level. Which side's pieces would be doing something in the next few moves?",
+   "claims": [
+    {
+     "expr": "win",
+     "between": [
+      0,
+      45
+     ],
+     "after": [
+      "Nxf7",
+      "Rxf7",
+      "Bxf7+",
+      "Kxf7"
+     ]
+    }
+   ]
+  }
+ ]
+}

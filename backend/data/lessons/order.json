@@ -1,0 +1,8 @@
+{
+ "parts": [
+  {"title": "Stop losing pieces", "lessons": ["piece-values", "safe-or-not", "before-every-move", "first-ten-moves"]},
+  {"title": "Win material", "lessons": ["forks", "pins", "skewers", "discovered-attacks", "removing-the-guard", "back-rank", "loose-pieces"]},
+  {"title": "Make better plans", "lessons": ["when-to-trade", "king-safety", "rooks", "good-and-bad-pieces", "pawns"]},
+  {"title": "Finish and fight back", "lessons": ["winning-a-won-game", "defending", "learn-from-a-loss"]}
+ ]
+}

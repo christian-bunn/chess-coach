@@ -1,0 +1,161 @@
+{
+ "id": "back-rank",
+ "title": "The back row",
+ "why": "A castled king behind three pawns feels safe. If no rook is home, one check on the back row can end the game.",
+ "minutes": 5,
+ "takeaway": "Before your last rook leaves the back row, give your king a way out.",
+ "themes": [
+  "backRankMate"
+ ],
+ "steps": [
+  {
+   "type": "read",
+   "fen": "3R2k1/pp3ppp/2p5/8/2b5/1P3N2/P1r2PPP/6K1 b - - 1 24",
+   "text": "White's rook has reached Black's back row, and it's checkmate. The king can't step forward, because its own pawns are in the way.",
+   "arrows": [
+    "d8g8"
+   ],
+   "marks": [
+    "f7",
+    "g7",
+    "h7"
+   ],
+   "side": "white",
+   "claims": [
+    {
+     "expr": "is_mate",
+     "is": true
+    }
+   ]
+  },
+  {
+   "type": "squares",
+   "fen": "3R2k1/pp3pp1/2p2n1p/8/8/1P3N2/P4PPP/6K1 b - - 0 25",
+   "text": "Same check, but Black has already moved the h-pawn. Tap the square the king can go to.",
+   "rule": "destinations:g8",
+   "answer": [
+    "h7"
+   ],
+   "hint": "The pawn on h6 has left a gap behind it.",
+   "right": "The king slips out to h7. One small pawn move made all the difference."
+  },
+  {
+   "type": "move",
+   "fen": "2r3k1/1p3ppp/p1p5/8/3Q4/1P4P1/P1q2P1P/3R2K1 w - - 0 26",
+   "turns": [
+    {
+     "prompt": "White to move. Which row is Black's king stuck on?",
+     "accept": [
+      "Qd8+"
+     ],
+     "hint": "Your queen and rook are lined up on the d-file. Where does that file lead?",
+     "right": "Black has to take, and that pulls the rook into place.",
+     "reply": "Rxd8",
+     "shows": [
+      "check",
+      "mate:2"
+     ]
+    },
+    {
+     "prompt": "Finish it.",
+     "accept": [
+      "Rxd8#"
+     ],
+     "hint": "The rook takes back.",
+     "right": "Checkmate on the back row. The queen was worth giving up.",
+     "shows": [
+      "mate:1"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "3r2k1/pp3ppp/2p1bn2/8/8/1P3N2/P4PPP/3RR1K1 w - - 0 20",
+   "turns": [
+    {
+     "prompt": "White to move. The rook on d8 is the only guard of Black's back row.",
+     "accept": [
+      "Rxd8+"
+     ],
+     "hint": "Take the guard.",
+     "right": "The knight can block, but not for long.",
+     "reply": "Ne8",
+     "shows": [
+      "check",
+      "mate:2"
+     ]
+    },
+    {
+     "prompt": "And now?",
+     "accept": [
+      "Rdxe8#"
+     ],
+     "hint": "Your rook on d8 is still attacking along the row.",
+     "right": "Checkmate. Two rooks against a bare back row are very hard to stop.",
+     "shows": [
+      "mate:1"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "3r2k1/p4ppp/1p6/3n4/8/5N2/r4PPP/2RR2K1 w - - 0 27",
+   "turns": [
+    {
+     "prompt": "White to move. The knight on d5 is guarded by the rook on d8. But can that rook leave the back row?",
+     "accept": [
+      "Rxd5"
+     ],
+     "hint": "If the rook on d8 takes back, which check do you have?",
+     "right": "A free knight. If Rxd5, then Rc8+ and it's mate on the back row in two more moves.",
+     "shows": [
+      "wins:3"
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "expr": "mate_in",
+     "is": 2,
+     "after": [
+      "Rxd5",
+      "Rxd5"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "choice",
+   "fen": "3r2k1/5ppp/p3pn2/1p6/8/1P2PN2/R4PPP/6K1 w - - 0 26",
+   "text": "Now it's your king that's stuck. White to move. Which one is safe?",
+   "options": [
+    {
+     "text": "Rxa6, winning a pawn",
+     "reply": "Then Rd1+ comes. Your knight can block, but the rook takes it and it's checkmate.",
+     "move": "Rxa6"
+    },
+    {
+     "text": "h3, giving the king a way out",
+     "reply": "Right. The king can now step up to h2, so a check on the back row isn't the end.",
+     "move": "h3"
+    }
+   ],
+   "answer": 1,
+   "check": {
+    "moves": "best"
+   },
+   "hint": "If your rook leaves, what can Black's rook do?",
+   "claims": [
+    {
+     "expr": "mate_in",
+     "is": 2,
+     "after": [
+      "Rxa6"
+     ]
+    }
+   ]
+  }
+ ]
+}

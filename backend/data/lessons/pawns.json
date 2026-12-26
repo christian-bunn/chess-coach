@@ -1,0 +1,157 @@
+{
+ "id": "pawns",
+ "title": "Pawns worth pushing, and pawns worth leaving",
+ "why": "Pawns can't go backwards. Every push is a promise, so it helps to know which ones are good.",
+ "minutes": 5,
+ "takeaway": "Push passed pawns. Think twice before you push the pawns in front of your king.",
+ "themes": [
+  "advancedPawn",
+  "promotion"
+ ],
+ "steps": [
+  {
+   "type": "read",
+   "fen": "8/5pk1/6p1/P6p/7P/6P1/5PK1/8 w - - 0 40",
+   "text": "White's a-pawn is a passed pawn: no Black pawn can block it or take it on the way up. If it gets to the last row, it becomes a queen.",
+   "arrows": [
+    "a5a8"
+   ],
+   "marks": [
+    "a5"
+   ],
+   "claims": [
+    {
+     "expr": "squares:passed:white",
+     "is": [
+      "a5"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "squares",
+   "fen": "4r1k1/p4pp1/1p5p/2pP4/P1P5/1P4P1/5P1P/3R2K1 w - - 0 28",
+   "text": "Tap White's passed pawn.",
+   "rule": "passed:white",
+   "answer": [
+    "d5"
+   ],
+   "hint": "Look for a pawn with no Black pawn in front of it, on its own file or on the files next to it.",
+   "right": "The pawn on d5. The rook behind it is in just the right place."
+  },
+  {
+   "type": "move",
+   "fen": "8/8/8/P3k3/8/8/6K1/8 w - - 0 50",
+   "turns": [
+    {
+     "prompt": "White to move. It's a race between your pawn and Black's king.",
+     "accept": [
+      "a6"
+     ],
+     "hint": "Every move counts. Can your pawn outrun the king if it goes now?",
+     "right": "It gets there. Wait one move and the king would catch it."
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "rn1qrk2/4bppB/bpP2n1p/p2p4/3P4/P3PN2/2Q2PPP/RNBR2K1 w - - 3 16",
+   "turns": [
+    {
+     "prompt": "White to move. A passed pawn is dangerous long before it reaches the end.",
+     "accept": [
+      "c7"
+     ],
+     "hint": "What would the pawn attack one step further on?",
+     "right": "One step, and it attacks the queen and the knight together.",
+     "shows": [
+      "fork:b8,d8",
+      "wins:2"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "squares",
+   "fen": "r2q1rk1/pp3ppp/2n2n2/3p4/8/2N1PN2/PP3PPP/R2Q1RK1 w - - 0 13",
+   "text": "A pawn with no friendly pawn on the files next to it is called isolated. Other pawns can never guard it. Tap Black's.",
+   "rule": "isolated:black",
+   "answer": [
+    "d5"
+   ],
+   "hint": "Check the files on both sides of each Black pawn.",
+   "right": "The pawn on d5. Only pieces can guard it, which keeps them busy, so it makes a good target."
+  },
+  {
+   "type": "choice",
+   "fen": "r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N1P/PPP2PP1/R1BQ1RK1 w - - 0 8",
+   "text": "White to move. Which pawn move is best left alone?",
+   "options": [
+    {
+     "text": "g4",
+     "reply": "Right. It opens holes around your own king, and it can never go back.",
+     "value": "g4"
+    },
+    {
+     "text": "a3",
+     "reply": "That's harmless. It gives the bishop on c4 a safe square to step back to.",
+     "value": "a3"
+    }
+   ],
+   "answer": 0,
+   "check": {
+    "value": "worst:g4,a3"
+   },
+   "hint": "Which pawn is part of the king's shelter?"
+  },
+  {
+   "type": "move",
+   "fen": "8/ppp5/8/PPP5/8/7k/8/7K w - - 0 45",
+   "turns": [
+    {
+     "prompt": "White to move. Three pawns face three pawns, and Black's king is far away. Break through.",
+     "accept": [
+      "b6"
+     ],
+     "hint": "Give up one pawn to clear the way for another. Start in the middle.",
+     "right": "Black has to take, and whichever way it does, another pawn gets through.",
+     "reply": "cxb6"
+    },
+    {
+     "prompt": "Black took towards the b-file. Again!",
+     "accept": [
+      "a6"
+     ],
+     "hint": "Which push opens a road that Black can't close?",
+     "right": "One of your pawns will be a queen. This idea is called a breakthrough."
+    }
+   ],
+   "claims": [
+    {
+     "expr": "win",
+     "between": [
+      85,
+      100
+     ],
+     "after": [
+      "b6",
+      "axb6",
+      "c6"
+     ]
+    },
+    {
+     "expr": "win",
+     "between": [
+      85,
+      100
+     ],
+     "after": [
+      "b6",
+      "cxb6",
+      "a6"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,202 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { play } from '../../board/sounds'
+import { visionApi, type RunResult, type VisionDrill, type VisionQuestion } from './api'
+
+const BATCH = 40
+/** Fetch more when this few are left. */
+const RUNNING_LOW = 12
+/** How long a finished question stays up before the next. */
+const ON_AFTER = { square: 130, choice: 130, route: 320, squares: 380, moves: 380 }
+/** The quick drills go on by themselves after a mistake too. */
+const LOOK_FOR = 1500
+
+export type RunPhase = 'ready' | 'running' | 'right' | 'wrong' | 'over'
+
+/** What's been answered of the question in front of the student. */
+interface Answered {
+  found: string[]
+  bad: string | null
+  message: string
+}
+const NOTHING: Answered = { found: [], bad: null, message: '' }
+
+/** A timed run of a drill. Questions come in batches with their answers, so there's never a wait, and the clock stops
+ * while the student looks at what went wrong. */
+export function useRun(drill: VisionDrill, level: number) {
+  const [phase, setPhase] = useState<RunPhase>('ready')
+  const [questions, setQuestions] = useState<VisionQuestion[]>([])
+  const [at, setAt] = useState(0)
+  const [answered, setAnswered] = useState(NOTHING)
+  const [right, setRight] = useState(0)
+  const [wrong, setWrong] = useState(0)
+  const [streak, setStreak] = useState(0)
+  const [left, setLeft] = useState(drill.seconds)
+  const [result, setResult] = useState<RunResult | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const timer = useRef(0)
+  const asking = useRef(false)
+  const question: VisionQuestion | undefined = questions[at]
+
+  const fetchMore = useCallback((fresh: boolean) => {
+    if (asking.current) return
+    asking.current = true
+    visionApi.questions(drill.id, level, BATCH).then(
+      (more) => {
+        setQuestions((q) => (fresh ? more : [...q, ...more]))
+        setError(null)
+      },
+      (e: Error) => setError(e.message),
+    ).finally(() => {
+      asking.current = false
+    })
+  }, [drill.id, level])
+
+  // The first batch is there before the student presses Start.
+  useEffect(() => {
+    let current = true
+    window.clearTimeout(timer.current)
+    setPhase('ready')
+    setQuestions([])
+    setAt(0)
+    setLeft(drill.seconds)
+    visionApi.questions(drill.id, level, BATCH).then((q) => {
+      if (!current) return
+      setQuestions(q)
+      setError(null)
+    }, (e: Error) => current && setError(e.message))
+    return () => {
+      current = false
+      window.clearTimeout(timer.current)
+    }
+  }, [drill.id, level, drill.seconds])
+
+  const low = phase !== 'ready' && phase !== 'over' && questions.length - at < RUNNING_LOW
+  useEffect(() => {
+    if (low) fetchMore(false)
+  }, [low, at, fetchMore])
+
+  // The clock. It stands still while a mistake is being looked at, and when the page is out of sight.
+  const ticking = phase === 'running' || phase === 'right'
+  useEffect(() => {
+    if (!ticking) return
+    let before = performance.now()
+    const tick = window.setInterval(() => {
+      const now = performance.now()
+      const passed = document.hidden ? 0 : (now - before) / 1000
+      before = now
+      setLeft((l) => Math.max(0, l - passed))
+    }, 100)
+    return () => window.clearInterval(tick)
+  }, [ticking])
+
+  useEffect(() => {
+    if (left > 0 || !ticking) return
+    window.clearTimeout(timer.current)
+    setPhase('over')
+    play('end')
+    visionApi.finish(drill.id, { level, right, wrong, seconds: drill.seconds }).then(setResult, (e: Error) => setError(e.message))
+  }, [left, ticking])
+
+  const start = () => {
+    if (questions.length === 0) return
+    window.clearTimeout(timer.current)
+    // Never the same questions twice in a row.
+    if (phase === 'over') setQuestions((q) => q.slice(at + 1))
+    setAt(0)
+    setAnswered(NOTHING)
+    setRight(0)
+    setWrong(0)
+    setStreak(0)
+    setResult(null)
+    setError(null)
+    setLeft(drill.seconds)
+    setPhase('running')
+    play('start')
+  }
+
+  const next = useCallback(() => {
+    window.clearTimeout(timer.current)
+    setAt((i) => i + 1)
+    setAnswered(NOTHING)
+    setPhase('running')
+  }, [])
+
+  const good = (found: string[]) => {
+    if (!question) return
+    setAnswered({ found, bad: null, message: '' })
+    setRight((n) => n + 1)
+    setStreak((n) => n + 1)
+    setPhase('right')
+    play('move')
+    timer.current = window.setTimeout(next, ON_AFTER[question.kind])
+  }
+  const mistake = (found: string[], bad: string, message: string) => {
+    if (!question) return
+    setAnswered({ found, bad, message })
+    setWrong((n) => n + 1)
+    setStreak(0)
+    setPhase('wrong')
+    if (question.kind === 'square' || question.kind === 'choice') timer.current = window.setTimeout(next, LOOK_FOR)
+  }
+
+  /** An answer, or part of one: a square, an option or a move. `message` says what's wrong with it, if it is. */
+  const answer = (given: string, message: string) => {
+    if (phase !== 'running' || !question || answered.found.includes(given)) return
+    if (!question.answer.includes(given)) {
+      mistake(answered.found, given, message)
+      return
+    }
+    const found = [...answered.found, given]
+    const all = question.kind === 'square' || question.kind === 'choice' || found.length === question.answer.length
+    if (all) good(found)
+    else {
+      setAnswered({ found, bad: null, message: '' })
+      play('move')
+    }
+  }
+
+  /** A step of the knight's: any shortest route counts, so it's marked by how far there is still to go. */
+  const hop = (square: string) => {
+    if (phase !== 'running' || !question?.start || !question.target || question.moves === null) return
+    const route = [question.start, ...answered.found]
+    const here = route[route.length - 1]
+    if (!isKnightMove(here, square)) return // not a jump; probably a slip of the finger
+    const found = [...answered.found, square]
+    if (question.avoid.includes(square)) {
+      mistake(answered.found, square, `${square} is one of the squares to stay off.`)
+    } else if (found.length + (distance(square, question.target, question.avoid) ?? Infinity) > question.moves) {
+      const best = question.answer.join(' – ')
+      mistake(found, square, `From ${square} it takes too long. It can be done in ${question.moves}: ${best}.`)
+    } else if (square === question.target) good(found)
+    else {
+      setAnswered({ found, bad: null, message: '' })
+      play('move')
+    }
+  }
+
+  return {
+    phase, question, answered, right, wrong, streak, left, result, error, score: Math.max(0, right - wrong),
+    loading: questions.length === 0 && !error, start, next, answer, hop, retry: () => fetchMore(phase === 'ready'),
+  }
+}
+
+const file = (square: string) => square.charCodeAt(0) - 97
+const rank = (square: string) => Number(square[1]) - 1
+
+export function isKnightMove(from: string, to: string): boolean {
+  const [x, y] = [Math.abs(file(from) - file(to)), Math.abs(rank(from) - rank(to))]
+  return x * y === 2
+}
+
+/** The fewest knight moves between two squares, staying off `avoid`; null if there's no way. */
+export function distance(from: string, to: string, avoid: string[]): number | null {
+  const all = Array.from({ length: 64 }, (_, i) => `${'abcdefgh'[i % 8]}${Math.floor(i / 8) + 1}`)
+  const seen = new Set([from, ...avoid])
+  let edge = [from]
+  for (let n = 0; edge.length > 0; n++) {
+    if (edge.includes(to)) return n
+    edge = all.filter((s) => !seen.has(s) && edge.some((e) => isKnightMove(e, s)))
+    edge.forEach((s) => seen.add(s))
+  }
+  return null
+}

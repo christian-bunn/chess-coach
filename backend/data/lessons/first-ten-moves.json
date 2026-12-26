@@ -1,0 +1,142 @@
+{
+ "id": "first-ten-moves",
+ "title": "The first ten moves",
+ "why": "You don't need to memorise openings to start well. Three simple jobs cover most of it.",
+ "minutes": 4,
+ "takeaway": "Take a share of the centre, bring out your knights and bishops, and castle.",
+ "steps": [
+  {
+   "type": "read",
+   "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+   "text": "The four marked squares are the centre. Pieces near it reach more of the board. In the first ten moves, do three things: put a pawn in the centre, bring your knights and bishops out, and castle to tuck your king away.",
+   "marks": [
+    "d4",
+    "e4",
+    "d5",
+    "e5"
+   ]
+  },
+  {
+   "type": "choice",
+   "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+   "text": "White to move. Which of these gets a piece out and does something useful too?",
+   "options": [
+    {
+     "text": "Qh5",
+     "reply": "The queen attacks a pawn, but Black guards it with a knight and then chases the queen around, getting pieces out for free.",
+     "move": "Qh5"
+    },
+    {
+     "text": "Nf3",
+     "reply": "Right. The knight comes out, attacks the pawn on e5, and helps you castle soon.",
+     "move": "Nf3"
+    },
+    {
+     "text": "h4",
+     "reply": "That pawn does nothing for the centre, and it doesn't let any of your knights or bishops out.",
+     "move": "h4"
+    }
+   ],
+   "answer": 1,
+   "check": {
+    "moves": "best"
+   },
+   "hint": "Which move brings out a knight or a bishop?"
+  },
+  {
+   "type": "squares",
+   "fen": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 1 5",
+   "text": "Tap the White knights and bishops that haven't moved yet.",
+   "rule": "undeveloped:white",
+   "answer": [
+    "b1",
+    "c1"
+   ],
+   "hint": "Look along White's back row.",
+   "right": "These two still have a job to do. Try to have all four out by about move ten."
+  },
+  {
+   "type": "choice",
+   "fen": "rnb1kbnr/ppp1pppp/8/3q4/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3",
+   "text": "Black's queen has come out early. Which move makes the most of that?",
+   "options": [
+    {
+     "text": "Nc3",
+     "reply": "Right. Your knight comes out and the queen has to move again, so you've gained a free move.",
+     "move": "Nc3"
+    },
+    {
+     "text": "Qf3",
+     "reply": "That offers a trade, but it uses your queen and doesn't bring out a knight or a bishop.",
+     "move": "Qf3"
+    },
+    {
+     "text": "Bd3",
+     "reply": "The bishop comes out, but now Qxg2 takes a pawn and attacks your rook.",
+     "move": "Bd3"
+    }
+   ],
+   "answer": 0,
+   "check": {
+    "moves": "best"
+   },
+   "hint": "Can you bring a piece out and attack the queen at once?"
+  },
+  {
+   "type": "move",
+   "fen": "rnb1k2r/pp2qppp/1b2p3/3P4/P5n1/1N4P1/1P2PPBP/RNBQK2R w KQkq - 1 10",
+   "turns": [
+    {
+     "prompt": "White to move. Black's bishop and knight are both staring at f2, right next to your king. What's the best answer?",
+     "accept": [
+      "O-O"
+     ],
+     "hint": "One move gets the king out of the middle and brings a rook over to guard f2.",
+     "right": "Castled. The king is safer and the rook guards f2, all in one move."
+    }
+   ]
+  },
+  {
+   "type": "choice",
+   "fen": "r1bqkbnr/pppp1ppp/8/4p3/2BnP3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+   "text": "Black has moved the same knight twice and left a pawn on e5. Should White take it?",
+   "options": [
+    {
+     "text": "Yes, Nxe5",
+     "reply": "It looks free, but Qg5 attacks the knight on e5 and the pawn on g2 at the same time. White has gone from clearly better to slightly worse.",
+     "move": "Nxe5"
+    },
+    {
+     "text": "No, Nxd4",
+     "reply": "Right. You swap off Black's one active piece, after Black has spent two moves on it.",
+     "move": "Nxd4"
+    }
+   ],
+   "answer": 1,
+   "check": {
+    "moves": "best"
+   },
+   "hint": "Before you take something free, look at what Black would do next.",
+   "claims": [
+    {
+     "expr": "win",
+     "between": [
+      40,
+      49
+     ],
+     "after": [
+      "Nxe5",
+      "Qg5"
+     ]
+    },
+    {
+     "expr": "win",
+     "between": [
+      57,
+      80
+     ]
+    }
+   ]
+  }
+ ]
+}

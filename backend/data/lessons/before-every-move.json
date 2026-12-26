@@ -1,0 +1,140 @@
+{
+ "id": "before-every-move",
+ "title": "Before every move: checks, captures, threats",
+ "why": "Most chances and most disasters are only one move away. A short routine helps you see both.",
+ "minutes": 5,
+ "takeaway": "Before you move, look at every check, every capture and every threat, yours and then theirs.",
+ "themes": [
+  "mateIn1"
+ ],
+ "steps": [
+  {
+   "type": "read",
+   "fen": "r1bq1r1k/1pppn1p1/p4p1p/3Pp3/1bP4P/1BPQBN2/P4PP1/R3K2R w KQ - 0 16",
+   "text": "Before every move, ask three questions. What checks are there? What can be taken? What is being threatened? Ask them for yourself, then again for your opponent. These are the moves that change a game quickly."
+  },
+  {
+   "type": "squares",
+   "fen": "rq4k1/1p3ppp/6r1/p1pN3n/2P1P3/4BP1b/PPQ3P1/R2R2K1 w - - 7 26",
+   "text": "White to move. Start with the checks. Tap every square where a White piece could land and give check.",
+   "rule": "checks",
+   "answer": [
+    "f6",
+    "e7"
+   ],
+   "hint": "Only one White piece can give check. Try each of its jumps.",
+   "right": "Both checks come from the knight on d5."
+  },
+  {
+   "type": "move",
+   "fen": "rq4k1/1p3ppp/6r1/p1pN3n/2P1P3/4BP1b/PPQ3P1/R2R2K1 w - - 7 26",
+   "turns": [
+    {
+     "prompt": "One of those checks also attacks something valuable. Play it.",
+     "accept": [
+      "Ne7+"
+     ],
+     "hint": "From e7, what else does the knight attack besides the king?",
+     "right": "The king has to move, so you'll have time to take the rook.",
+     "reply": "Kh8",
+     "wrong": {
+      "Nf6+": "That's check, but Black just takes the knight: gxf6 or Nxf6."
+     },
+     "shows": [
+      "check",
+      "fork:g8,g6"
+     ]
+    },
+    {
+     "prompt": "Now collect.",
+     "accept": [
+      "Nxg6+"
+     ],
+     "hint": "The rook on g6 is still there.",
+     "right": "A whole rook, found by looking at two checks.",
+     "shows": [
+      "wins:2"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "squares",
+   "fen": "r1bq1r1k/1pppn1p1/p4p1p/3Pp3/1bP4P/1BPQBN2/P4PP1/R3K2R w KQ - 0 16",
+   "text": "White to move. Now captures. Tap everything White could take, good idea or not.",
+   "rule": "capturable:black",
+   "answer": [
+    "b4",
+    "e5",
+    "h6"
+   ],
+   "hint": "Look at what each White piece and pawn touches. There are three.",
+   "right": "Three captures. Two of those are guarded pawns, and one is a free bishop."
+  },
+  {
+   "type": "move",
+   "fen": "r1bq1r1k/1pppn1p1/p4p1p/3Pp3/1bP4P/1BPQBN2/P4PP1/R3K2R w KQ - 0 16",
+   "turns": [
+    {
+     "prompt": "Make the capture that costs you nothing.",
+     "accept": [
+      "cxb4"
+     ],
+     "hint": "Is the bishop on b4 guarded by anything?",
+     "right": "A bishop for nothing. Looking at every capture is how you notice it.",
+     "shows": [
+      "wins:3"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "choice",
+   "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3",
+   "text": "Black to move. White's queen and bishop both point at f7. Which move is safe?",
+   "options": [
+    {
+     "text": "Nf6, attacking the queen",
+     "reply": "It attacks the queen, but White doesn't have to move it away: Qxf7# is checkmate.",
+     "move": "Nf6"
+    },
+    {
+     "text": "d6, guarding e5",
+     "reply": "That guards the e5 pawn, but the real threat is Qxf7#, checkmate.",
+     "move": "d6"
+    },
+    {
+     "text": "g6, attacking the queen",
+     "reply": "Right. It blocks the queen's way to f7 and attacks it as well.",
+     "move": "g6"
+    }
+   ],
+   "answer": 2,
+   "check": {
+    "moves": "best"
+   },
+   "hint": "What would White play next if Black did nothing?",
+   "arrows": [
+    "h5f7",
+    "c4f7"
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r3r1k1/1pp2p2/5p2/p2p3p/P1P1b2P/8/1P3PP1/R4KR1 b - - 0 25",
+   "turns": [
+    {
+     "prompt": "Black to move. You could win a pawn on c4. Do your checks first.",
+     "accept": [
+      "Bd3#"
+     ],
+     "hint": "Only your bishop can give check. Where can White's king go?",
+     "right": "Checkmate. The rook on e8 covers the e-file, so the king has nowhere to go.",
+     "shows": [
+      "mate:1"
+     ]
+    }
+   ]
+  }
+ ]
+}

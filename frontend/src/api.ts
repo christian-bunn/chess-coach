@@ -63,6 +63,12 @@ export interface Analysis {
 /** Sent to the window when something of the student's may have been saved: a puzzle solved, a line learned. The day's
  * plan and the counts beside the sections listen for it. */
 export const SAVED = 'coach:saved'
+/** Sent to the window when nothing answers. The app then waits for the coach to come back, and carries on. */
+export const UNREACHABLE = 'coach:unreachable'
+function unreachable(): Error {
+  window.dispatchEvent(new Event(UNREACHABLE))
+  return new Error("The coach isn't answering just now.")
+}
 // Questions for the engine are POSTs too, but save nothing.
 const ONLY_ASKING = /^\/(analyze|grade|hint|bot-move|speech|openings)\b/
 
@@ -76,12 +82,13 @@ export async function request<T>(path: string, body?: unknown, signal?: AbortSig
   }).catch((e: unknown) => {
     // Called off (the page moved on), which callers look for; anything else means nothing answered.
     if (signal?.aborted) throw e
-    throw new Error("The coach isn't answering. Check that it's still running.")
+    throw unreachable()
   })
   if (!response.ok) {
     const detail = await response.json().then((j) => j.detail, () => null)
     if (typeof detail === 'string') throw new Error(detail)
-    throw new Error(response.status >= 500 ? "The coach isn't answering. Check that it's still running." : `That didn't go through (${response.status}).`)
+    if (response.status >= 500) throw unreachable()
+    throw new Error(`That didn't go through (${response.status}).`)
   }
   if ((method ?? (body === undefined ? 'GET' : 'POST')) !== 'GET' && !ONLY_ASKING.test(path)) window.dispatchEvent(new Event(SAVED))
   return response.json() as Promise<T>

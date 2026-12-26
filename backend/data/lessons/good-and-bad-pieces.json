@@ -1,0 +1,119 @@
+{
+ "id": "good-and-bad-pieces",
+ "title": "Good pieces and bad pieces",
+ "why": "Two knights can both be worth 3 points and still be worlds apart. A piece is only as good as the squares it can reach.",
+ "minutes": 4,
+ "takeaway": "Find your worst piece and give it a better square.",
+ "steps": [
+  {
+   "type": "read",
+   "fen": "r1bqk2r/pp1n1ppp/2n1p3/2ppP3/3P4/2PB1N2/PP3PPP/RNBQ1RK1 w kq - 0 8",
+   "text": "Compare the two marked bishops. White's looks along an open diagonal, all the way to h7. Black's is shut in behind its own pawn on e6. Same price, very different pieces.",
+   "arrows": [
+    "d3h7"
+   ],
+   "marks": [
+    "c8",
+    "d3"
+   ]
+  },
+  {
+   "type": "squares",
+   "fen": "r1bqk2r/pp1n1ppp/2n1p3/2ppP3/3P4/2PB1N2/PP3PPP/RNBQ1RK1 w kq - 0 8",
+   "text": "Black's bishop on c8 only ever moves on light squares. Tap the Black pawns that stand on its colour.",
+   "rule": "colour_of:c8",
+   "answer": [
+    "d5",
+    "e6",
+    "b7",
+    "f7",
+    "h7"
+   ],
+   "hint": "Light squares only. There are five.",
+   "right": "Pawns on the bishop's own colour get in its way. That's why this kind of bishop is called bad.",
+   "marks": [
+    "c8"
+   ]
+  },
+  {
+   "type": "choice",
+   "fen": "r1bqk2r/pp1n1ppp/2n1p3/2ppP3/3P4/2PB1N2/PP3PPP/RNBQ1RK1 w kq - 0 8",
+   "text": "How many squares can White's bishop on d3 go to right now?",
+   "options": [
+    {
+     "text": "4",
+     "reply": "There are more. Did you count both long diagonals, and the capture on h7?",
+     "value": 4
+    },
+    {
+     "text": "9",
+     "reply": "Right. Black's bishop on c8 can't move at all at the moment.",
+     "value": 9
+    },
+    {
+     "text": "13",
+     "reply": "A bishop in the middle of an empty board has that many. Here some pieces are in the way.",
+     "value": 13
+    }
+   ],
+   "answer": 1,
+   "check": {
+    "value": "count:destinations:d3"
+   },
+   "hint": "Count along all four diagonals until something is in the way. Taking a piece counts too.",
+   "claims": [
+    {
+     "expr": "count:destinations:c8",
+     "is": 0
+    }
+   ]
+  },
+  {
+   "type": "choice",
+   "fen": "r1bq1rk1/ppp1bppp/2n2n2/3pp3/N7/3P1NP1/PPP1PPBP/R1BQ1RK1 w - - 0 8",
+   "text": "A knight in the middle of the board can reach eight squares. How many can White's knight on a4 go to here?",
+   "options": [
+    {
+     "text": "3",
+     "reply": "Right. On the edge a knight loses at least half its jumps. Keep yours near the middle.",
+     "value": 3
+    },
+    {
+     "text": "6",
+     "reply": "A knight on the edge never gets that many. Half of its jumps would be off the board.",
+     "value": 6
+    },
+    {
+     "text": "8",
+     "reply": "That's a knight in the middle. On the edge, half of those jumps are off the board.",
+     "value": 8
+    }
+   ],
+   "answer": 0,
+   "check": {
+    "value": "count:destinations:a4"
+   },
+   "hint": "Its jumps from the edge are b2, b6, c3 and c5. One of those has a White pawn on it.",
+   "marks": [
+    "a4"
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r3k2r/1pq1bppp/p1npbn2/4p3/B1P1P3/2N1QN2/PP3PPP/R1BR2K1 w kq - 6 12",
+   "turns": [
+    {
+     "prompt": "White to move. There's a wonderful square in the middle for your knight on c3. Where?",
+     "accept": [
+      "Nd5"
+     ],
+     "hint": "Look for a square in Black's half that no Black pawn can attack, and that also hits something.",
+     "right": "No pawn can chase it away, and it attacks the queen on c7. A knight like that is worth more than its 3 points.",
+     "shows": [
+      "attacks:c7"
+     ]
+    }
+   ]
+  }
+ ]
+}

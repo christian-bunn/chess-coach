@@ -1,0 +1,145 @@
+{
+ "id": "defending",
+ "title": "Defending a bad position",
+ "why": "Everybody gets bad positions. The players who save them stay calm and make it hard work for the other side.",
+ "minutes": 5,
+ "takeaway": "Don't give up early. Find the real threat, answer it, and make your opponent prove the win.",
+ "themes": [
+  "defensiveMove"
+ ],
+ "steps": [
+  {
+   "type": "read",
+   "fen": "r3k2r/1Q2bpp1/2p3qp/p3p3/4PB2/P2P4/1P2BPPP/5RK1 b kq - 1 22",
+   "text": "White's queen has got in among Black's pieces and attacks the rook on a8. When you're under pressure, first name the real threat. Then look for a move that answers it and improves your position too.",
+   "arrows": [
+    "b7a8"
+   ],
+   "marks": [
+    "a8"
+   ],
+   "side": "black"
+  },
+  {
+   "type": "move",
+   "fen": "r3k2r/1Q2bpp1/2p3qp/p3p3/4PB2/P2P4/1P2BPPP/5RK1 b kq - 1 22",
+   "turns": [
+    {
+     "prompt": "Black to move. The rook on a8 is attacked. Which move guards it and helps your king?",
+     "accept": [
+      "O-O"
+     ],
+     "hint": "Your king hasn't moved yet, and neither has the rook on h8.",
+     "right": "The rooks guard each other now, the king is safe, and White's bishop on f4 is still under attack."
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "5rk1/5p1p/p7/1p5Q/8/1P5P/q5P1/7K w - - 0 34",
+   "turns": [
+    {
+     "prompt": "White to move. You're a rook down. But Black's king has no shelter. Start checking.",
+     "accept": [
+      "Qg5+"
+     ],
+     "hint": "Which check leaves the king only the corner?",
+     "right": "Keep it going.",
+     "reply": "Kh8",
+     "shows": [
+      "check"
+     ]
+    },
+    {
+     "prompt": "And again.",
+     "accept": [
+      "Qf6+"
+     ],
+     "hint": "Stay close to the king, on the long diagonal.",
+     "right": "The king has to go back.",
+     "reply": "Kg8",
+     "shows": [
+      "check"
+     ]
+    },
+    {
+     "prompt": "Do you see where this is going?",
+     "accept": [
+      "Qg5+"
+     ],
+     "hint": "The same check as before.",
+     "right": "The checks never end, so it's a draw. That's called perpetual check, and it has saved many lost games.",
+     "shows": [
+      "check"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "8/5ppk/8/5b2/8/4q2p/7P/Q6K w - - 0 45",
+   "turns": [
+    {
+     "prompt": "White to move. You're losing badly, but look: your king has no legal move, and neither does your pawn. How can that help?",
+     "accept": [
+      "Qxg7+"
+     ],
+     "hint": "If your queen were gone, would you have any legal move left?",
+     "right": "Black's king has to take the queen, and then White has no legal move: stalemate, a draw."
+    }
+   ],
+   "claims": [
+    {
+     "expr": "stalemate:Kxg7",
+     "is": true,
+     "after": [
+      "Qxg7+"
+     ]
+    },
+    {
+     "expr": "count:destinations:h1",
+     "is": 0
+    }
+   ]
+  },
+  {
+   "type": "choice",
+   "fen": "rnbqkb1r/pppp1ppp/8/4p2Q/2B1n3/2N5/PPPP1PPP/R1B1K1NR b KQkq - 1 4",
+   "text": "Black to move. White threatens checkmate on f7, and Black's knight on e4 is attacked too. Which move holds everything?",
+   "options": [
+    {
+     "text": "Nd6",
+     "reply": "Right. The knight guards f7 and steps out of danger, all in one move.",
+     "move": "Nd6"
+    },
+    {
+     "text": "g6",
+     "reply": "That blocks the queen's path, but Qxe5+ comes with check and White wins material.",
+     "move": "g6"
+    },
+    {
+     "text": "Nf6",
+     "reply": "It attacks the queen, but Qxf7# is checkmate.",
+     "move": "Nf6"
+    }
+   ],
+   "answer": 0,
+   "check": {
+    "moves": "best"
+   },
+   "hint": "Stop the mate first, and see whether you can save the knight with the same move.",
+   "claims": [
+    {
+     "expr": "win",
+     "between": [
+      80,
+      100
+     ],
+     "after": [
+      "g6"
+     ]
+    }
+   ]
+  }
+ ]
+}

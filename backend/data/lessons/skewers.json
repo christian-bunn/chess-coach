@@ -1,0 +1,166 @@
+{
+ "id": "skewers",
+ "title": "Skewers: the big piece moves, the next one falls",
+ "why": "Two pieces on one line is a target. If the big one has to move, you take the one behind.",
+ "minutes": 4,
+ "takeaway": "When two pieces stand on one line, look for a bishop, rook or queen that can attack along it.",
+ "themes": [
+  "skewer"
+ ],
+ "steps": [
+  {
+   "type": "read",
+   "fen": "r7/5ppp/p7/3k4/8/1P3B2/P4PPP/6K1 b - - 0 28",
+   "text": "White's bishop is checking the king on d5. The king has to move, and then the bishop takes the rook on a8. A skewer is like a pin turned round: the big piece is in front.",
+   "arrows": [
+    "f3a8"
+   ],
+   "marks": [
+    "d5",
+    "a8"
+   ],
+   "side": "white",
+   "claims": [
+    {
+     "expr": "in_check",
+     "is": true
+    },
+    {
+     "expr": "lined_up:f3,d5,a8",
+     "is": "skewer"
+    }
+   ]
+  },
+  {
+   "type": "choice",
+   "fen": "rn1qkbnr/ppp2ppp/3p4/4p3/3PP1b1/5N2/PPP2PPP/RNBQKB1R w KQkq - 1 4",
+   "text": "Black's bishop on g4 attacks the knight on f3, with the queen on d1 behind it. Is that a pin or a skewer?",
+   "options": [
+    {
+     "text": "A pin",
+     "reply": "Right. The smaller piece is in front, and moving it would lose the queen behind.",
+     "value": "pin"
+    },
+    {
+     "text": "A skewer",
+     "reply": "It would be if the queen were in front. Here the smaller piece is in front, so it's a pin.",
+     "value": "skewer"
+    }
+   ],
+   "answer": 0,
+   "check": {
+    "value": "lined_up:g4,f3,d1"
+   },
+   "hint": "Which of the two is worth more, the one in front or the one behind?",
+   "arrows": [
+    "g4d1"
+   ],
+   "side": "black"
+  },
+  {
+   "type": "move",
+   "fen": "r7/1k5p/5pp1/p3p3/2B1P2P/8/PP1B4/5K2 w - - 5 45",
+   "turns": [
+    {
+     "prompt": "White to move. Black's king and rook are on the same diagonal.",
+     "accept": [
+      "Bd5+"
+     ],
+     "hint": "Which bishop can check the king from the front?",
+     "right": "The king has to step off the line.",
+     "reply": "Kb8",
+     "shows": [
+      "check",
+      "skewer:b7,a8"
+     ]
+    },
+    {
+     "prompt": "Take the prize.",
+     "accept": [
+      "Bxa8"
+     ],
+     "hint": "The rook on a8 is still in the corner.",
+     "right": "A whole rook. Black takes back, so it's a bishop for a rook: 3 points for 5.",
+     "shows": [
+      "wins:2"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r5k1/1b1p1rp1/3Bp1qp/p4p2/R3n3/4P2P/1PP1BPP1/3Q1RK1 w - - 0 23",
+   "turns": [
+    {
+     "prompt": "White to move. Black's queen and one of the rooks are on the same diagonal.",
+     "accept": [
+      "Bh5"
+     ],
+     "hint": "You need a bishop on the diagonal that runs through g6 and f7.",
+     "right": "The queen has to move, and then your bishop takes the rook on f7.",
+     "shows": [
+      "skewer:g6,f7",
+      "wins:2"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "8/pp5p/8/1r2k3/8/1P6/P4P1P/6RK w - - 0 40",
+   "turns": [
+    {
+     "prompt": "White to move. Rooks can do it too, along a row or a file.",
+     "accept": [
+      "Rg5+"
+     ],
+     "hint": "Black's king and rook are both on the fifth row.",
+     "right": "Check, and the rook is stuck behind the king.",
+     "reply": "Kd4",
+     "shows": [
+      "check",
+      "skewer:e5,b5"
+     ]
+    },
+    {
+     "prompt": "And collect.",
+     "accept": [
+      "Rxb5"
+     ],
+     "hint": "The king has stepped aside.",
+     "right": "A free rook. Kings and rooks on the same line are always worth a look.",
+     "shows": [
+      "wins:5"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "R7/P4k2/8/8/8/6K1/8/r7 w - - 0 60",
+   "turns": [
+    {
+     "prompt": "White to move. Your pawn can't promote while your own rook is in the way. Set a trap.",
+     "accept": [
+      "Rh8"
+     ],
+     "hint": "If Black's rook takes on a7, where will the king and the rook be?",
+     "right": "Now the pawn is ready to promote, so Black has to take it.",
+     "reply": "Rxa7"
+    },
+    {
+     "prompt": "Black's king and rook are on the same row.",
+     "accept": [
+      "Rh7+"
+     ],
+     "hint": "Check the king along that row.",
+     "right": "The king moves, and you take the rook. This trick is worth knowing in every rook ending.",
+     "shows": [
+      "check",
+      "skewer:f7,a7"
+     ]
+    }
+   ]
+  }
+ ]
+}

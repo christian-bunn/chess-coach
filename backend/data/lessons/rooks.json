@@ -1,0 +1,117 @@
+{
+ "id": "rooks",
+ "title": "Rooks need open files",
+ "why": "Rooks start in the corners behind pawns, and many beginners leave them there. They win games once they have a road.",
+ "minutes": 4,
+ "takeaway": "Put rooks on files without pawns, aim for the seventh row, and put them behind passed pawns.",
+ "steps": [
+  {
+   "type": "read",
+   "fen": "4r1k1/pp3ppp/8/3p4/8/1P2P3/P4PPP/2R3K1 w - - 0 25",
+   "text": "A file with no pawns on it is called open. White's rook on c1 has one: nothing stands between it and the other end of the board.",
+   "arrows": [
+    "c1c8"
+   ],
+   "marks": [
+    "c2",
+    "c3",
+    "c4",
+    "c5",
+    "c6",
+    "c7",
+    "c8"
+   ],
+   "claims": [
+    {
+     "expr": "count:rooks_on_open_files:white",
+     "is": 1
+    }
+   ]
+  },
+  {
+   "type": "squares",
+   "fen": "r2r2k1/pp3ppp/2n1pn2/8/8/2N1PN2/PP3PPP/2R2RK1 w - - 0 14",
+   "text": "Tap the White rook that's on an open file.",
+   "rule": "rooks_on_open_files:white",
+   "answer": [
+    "c1"
+   ],
+   "hint": "Which rook has no pawns of either colour in its way, all the way up?",
+   "right": "The rook on c1. The other one is stuck behind its own pawn, so it should look for a file too."
+  },
+  {
+   "type": "move",
+   "fen": "4r1k1/pp3ppp/8/3p4/8/1P2P3/P4PPP/2R3K1 w - - 0 25",
+   "turns": [
+    {
+     "prompt": "White to move. Use the open file.",
+     "accept": [
+      "Rc7"
+     ],
+     "hint": "How far up can the rook go, and what would it attack there?",
+     "right": "The seventh row is where pawns that haven't moved are sitting. The rook attacks the pawn on b7 straight away.",
+     "shows": [
+      "attacks:b7"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "8/5pk1/6p1/P6p/7P/6P1/3r1PK1/7R w - - 0 40",
+   "turns": [
+    {
+     "prompt": "White to move. Your a-pawn wants to run. Where does the rook help it most?",
+     "accept": [
+      "Ra1"
+     ],
+     "hint": "Get behind the pawn, not beside it.",
+     "right": "From behind, the rook guards the pawn all the way up, and gains space every time it moves."
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r4rk1/1R2R1pp/8/5p2/8/6P1/5PKP/8 w - - 0 32",
+   "turns": [
+    {
+     "prompt": "White to move. Two rooks on the seventh row are a monster. Start with a check.",
+     "accept": [
+      "Rxg7+"
+     ],
+     "hint": "Take the pawn next to the king. Your other rook has it covered.",
+     "right": "The king can't take, because the other rook guards g7.",
+     "reply": "Kh8",
+     "shows": [
+      "check",
+      "mate:3"
+     ]
+    },
+    {
+     "prompt": "Keep going.",
+     "accept": [
+      "Rxh7+"
+     ],
+     "hint": "The next pawn along.",
+     "right": "Same again.",
+     "reply": "Kg8",
+     "shows": [
+      "check",
+      "mate:2"
+     ]
+    },
+    {
+     "prompt": "And finish.",
+     "accept": [
+      "Rbg7#"
+     ],
+     "hint": "Bring the other rook across.",
+     "right": "Checkmate, with two rooks working side by side.",
+     "shows": [
+      "mate:1"
+     ]
+    }
+   ]
+  }
+ ]
+}

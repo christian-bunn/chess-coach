@@ -1,0 +1,126 @@
+{
+ "id": "winning-a-won-game",
+ "title": "Winning a won game",
+ "why": "Getting ahead is only half of it. This is how to finish without giving it back.",
+ "minutes": 5,
+ "takeaway": "When you're winning, keep it simple: trade pieces, stay safe, and check for stalemate before every quiet move.",
+ "themes": [
+  "mateIn2"
+ ],
+ "steps": [
+  {
+   "type": "read",
+   "fen": "7k/8/5K2/8/p5Q1/P7/8/8 w - - 0 60",
+   "text": "White has a queen and Black has a king and one stuck pawn. White wins easily, with one way to spoil it: if Black isn't in check and has no legal move, that's stalemate, and the game is a draw."
+  },
+  {
+   "type": "choice",
+   "fen": "7k/8/5K2/8/p5Q1/P7/8/8 w - - 0 60",
+   "text": "White to move. One of these throws the win away. Which?",
+   "options": [
+    {
+     "text": "Qg7#",
+     "reply": "That's checkmate. The king on f6 guards the queen.",
+     "move": "Qg7#"
+    },
+    {
+     "text": "Qg6",
+     "reply": "Right. The king has no squares and isn't in check, and the pawn on a4 is stuck. It's a draw.",
+     "move": "Qg6"
+    },
+    {
+     "text": "Kf7",
+     "reply": "The king can step to h7, so it isn't stalemate, and White mates next move.",
+     "move": "Kf7"
+    }
+   ],
+   "answer": 1,
+   "check": {
+    "moves": "stalemate"
+   },
+   "hint": "After each move, ask whether Black's king is in check, and whether it has a square to go to.",
+   "claims": [
+    {
+     "expr": "mate_in",
+     "is": -1,
+     "after": [
+      "Kf7"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "8/5P1k/5K2/8/8/8/8/8 w - - 0 60",
+   "turns": [
+    {
+     "prompt": "White to move. Promoting to a queen would be stalemate. What wins instead?",
+     "accept": [
+      "f8=R"
+     ],
+     "hint": "You can choose what your pawn becomes.",
+     "right": "A rook leaves the king one square, so the game goes on.",
+     "reply": "Kh6",
+     "shows": [
+      "mate:2"
+     ]
+    },
+    {
+     "prompt": "Finish it.",
+     "accept": [
+      "Rh8#"
+     ],
+     "hint": "The king is on the edge, with yours close by.",
+     "right": "Checkmate. It pays to look before you promote.",
+     "shows": [
+      "mate:1"
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "expr": "stalemate:f8=Q",
+     "is": true
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "3q2k1/pp3pp1/7p/8/8/P3P3/1P1Q1PPP/6K1 w - - 0 30",
+   "turns": [
+    {
+     "prompt": "White to move. You're a pawn up. Keep it simple.",
+     "accept": [
+      "Qxd8+"
+     ],
+     "hint": "What's the biggest piece you could trade?",
+     "right": "With the queens gone, there's far less that can go wrong, and your extra pawn decides the game."
+    }
+   ],
+   "claims": [
+    {
+     "expr": "material",
+     "is": 1
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "6k1/5ppp/8/8/1R6/8/R4PPP/6K1 w - - 0 35",
+   "turns": [
+    {
+     "prompt": "White to move. You have two extra rooks. Finish quickly.",
+     "accept": [
+      "Ra8#",
+      "Rb8#"
+     ],
+     "hint": "Black's king can't step forward.",
+     "right": "Checkmate. When you're far ahead, look for the short way before you go collecting pawns.",
+     "shows": [
+      "mate:1"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,127 @@
+{
+ "id": "safe-or-not",
+ "title": "Is that piece safe?",
+ "why": "A piece given away for nothing is hard to win back. A few seconds of counting stops it happening.",
+ "minutes": 4,
+ "takeaway": "Count attackers and defenders, and remember that a cheap attacker beats any number of guards.",
+ "themes": [
+  "hangingPiece"
+ ],
+ "steps": [
+  {
+   "type": "read",
+   "fen": "r1bqkbnr/pppp1ppp/2n5/8/3NP3/8/PPP2PPP/RNBQKB1R b KQkq - 0 4",
+   "text": "The knight on d4 is attacked once, by the knight on c6. It's guarded once, by the queen on d1. If Black takes it, White takes back: 3 points each. So it's safe.",
+   "arrows": [
+    "c6d4",
+    "d1d4"
+   ],
+   "marks": [
+    "d4"
+   ],
+   "claims": [
+    {
+     "expr": "count:attackers:black:d4",
+     "is": 1
+    },
+    {
+     "expr": "count:attackers:white:d4",
+     "is": 1
+    },
+    {
+     "expr": "count:in_danger:white",
+     "is": 0
+    }
+   ]
+  },
+  {
+   "type": "squares",
+   "fen": "r1bq1rk1/pp3ppp/2n2n2/2bp4/8/2N2NP1/PP2PPBP/R1BQ1RK1 w - - 0 10",
+   "text": "Tap every White piece that attacks the pawn on d5.",
+   "rule": "attackers:white:d5",
+   "answer": [
+    "d1",
+    "c3"
+   ],
+   "hint": "Look along the lines from the queen and the bishop, and at where the knights jump. Is anything in the way?",
+   "right": "The knight on c3 and the queen. The bishop on g2 would join in, but its own knight is in the way.",
+   "marks": [
+    "d5"
+   ]
+  },
+  {
+   "type": "choice",
+   "fen": "r1bq1rk1/pp3ppp/2n2n2/2bp4/8/2N2NP1/PP2PPBP/R1BQ1RK1 w - - 0 10",
+   "text": "White attacks d5 twice. Black guards it twice, with the knight on f6 and the queen on d8. What happens if White plays Nxd5?",
+   "options": [
+    {
+     "text": "White wins a pawn",
+     "reply": "Only for a moment. Nxd5 Nxd5 costs White the knight.",
+     "value": 1
+    },
+    {
+     "text": "White loses a knight for a pawn",
+     "reply": "Right. After Nxd5 Nxd5, taking again with the queen would lose it to Black's queen. Two attackers aren't enough against two guards here.",
+     "value": -2
+    },
+    {
+     "text": "It's an even trade",
+     "reply": "Count it: Nxd5 wins 1 point, and Nxd5 back costs White 3.",
+     "value": 0
+    }
+   ],
+   "answer": 1,
+   "check": {
+    "value": "exchange:Nxd5"
+   },
+   "hint": "Play it out in your head: Nxd5, then Black takes back. Would you want to take again with your queen?",
+   "marks": [
+    "d5"
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r1bqkb1r/ppp1pppp/2n5/3n4/2B5/2N5/PPPP1PPP/R1BQK1NR w KQkq - 2 5",
+   "turns": [
+    {
+     "prompt": "White to move. Count the attackers and guards of the knight on d5.",
+     "accept": [
+      "Bxd5",
+      "Nxd5"
+     ],
+     "hint": "You attack it with the knight on c3 and the bishop on c4. Only the queen on d8 guards it.",
+     "right": "Two attackers against one guard wins a piece. If Black's queen takes back, you take the queen.",
+     "shows": [
+      "wins:3"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "squares",
+   "fen": "rnbqk2r/1p3pbp/p2p1np1/4p3/3NP3/2N5/PPP1BPPP/R1BQ1R1K w kq - 0 9",
+   "text": "Black's pawn has just moved to e5. One White piece is now in real danger. Tap it.",
+   "rule": "in_danger:white",
+   "answer": [
+    "d4"
+   ],
+   "hint": "Being guarded doesn't help much against a cheap attacker.",
+   "right": "The knight on d4. It's guarded by the queen, but a pawn attacks it, and a knight for a pawn is a bad deal."
+  },
+  {
+   "type": "move",
+   "fen": "rnbqk2r/1p3pbp/p2p1np1/4p3/3NP3/2N5/PPP1BPPP/R1BQ1R1K w kq - 0 9",
+   "turns": [
+    {
+     "prompt": "Now save the knight.",
+     "accept": [
+      "Nb3",
+      "Nf3"
+     ],
+     "hint": "Find a square where nothing cheap can take it.",
+     "right": "Safe. When a pawn attacks a piece, the piece nearly always has to move."
+    }
+   ]
+  }
+ ]
+}

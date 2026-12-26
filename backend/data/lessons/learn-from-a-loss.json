@@ -1,0 +1,186 @@
+{
+ "id": "learn-from-a-loss",
+ "title": "How to learn from a lost game",
+ "why": "A lost game shows you exactly what to work on. It takes a few minutes, if you know where to look.",
+ "minutes": 5,
+ "takeaway": "Find the first big mistake, not the last one. Ask what you missed, and practise that.",
+ "steps": [
+  {
+   "type": "read",
+   "fen": "r1b2rk1/pppq1ppp/2np4/4p1B1/2B1P1nN/2PP2K1/PP2QbP1/RN2R3 w - - 8 14",
+   "text": "White resigned here. The king has been dragged out and Black is about to win everything. It's tempting to blame the last few moves. Let's find where the game really turned.",
+   "side": "white",
+   "claims": [
+    {
+     "expr": "win",
+     "between": [
+      0,
+      10
+     ]
+    }
+   ]
+  },
+  {
+   "type": "choice",
+   "fen": "r1b2rk1/pppq1ppp/2np4/4p1B1/2B1P1nN/2PP2K1/PP2QbP1/RN2R3 w - - 8 14",
+   "text": "Here's how it went from White's 7th move: Re1 Ng4, h3 Nxf2, Qe2 Nxh3+, Kh2 Nf2, Bg5 Qd7, Nh4 Ng4+, Kg3 Bf2+. Which White move cost the most?",
+   "options": [
+    {
+     "text": "h3, attacking the knight on move 8",
+     "reply": "Right. Before that move the game was level. After it, Black was winning."
+    },
+    {
+     "text": "Kh2, on move 10",
+     "reply": "By then White was already in deep trouble. Look further back."
+    },
+    {
+     "text": "Nh4, on move 12",
+     "reply": "It didn't help, but the game was already lost by then. Look further back."
+    }
+   ],
+   "answer": 0,
+   "check": {
+    "slips": {
+     "moves": [
+      "e4",
+      "e5",
+      "Nf3",
+      "Nc6",
+      "Bc4",
+      "Nf6",
+      "O-O",
+      "Bc5",
+      "d3",
+      "d6",
+      "c3",
+      "O-O",
+      "Re1",
+      "Ng4",
+      "h3",
+      "Nxf2",
+      "Qe2",
+      "Nxh3+",
+      "Kh2",
+      "Nf2",
+      "Bg5",
+      "Qd7",
+      "Nh4",
+      "Ng4+",
+      "Kg3",
+      "Bf2+"
+     ],
+     "at": [
+      14,
+      18,
+      22
+     ]
+    }
+   },
+   "hint": "It's usually earlier than it feels. When did Black first win something?",
+   "side": "white"
+  },
+  {
+   "type": "squares",
+   "fen": "r1bq1rk1/ppp2ppp/2np4/2b1p3/2B1P1n1/2PP1N2/PP3PPP/RNBQR1K1 w - - 3 8",
+   "text": "This is the position before h3. Black's knight has just come to g4. Tap the Black pieces that are aimed at f2.",
+   "rule": "attackers:black:f2",
+   "answer": [
+    "g4",
+    "c5"
+   ],
+   "hint": "One jumped in on the last move. The other has been looking down a diagonal the whole time.",
+   "right": "The knight and the bishop. Two attackers, and only the king guards f2. That was the warning.",
+   "marks": [
+    "f2"
+   ],
+   "claims": [
+    {
+     "expr": "squares:attackers:white:f2",
+     "is": [
+      "g1"
+     ]
+    },
+    {
+     "expr": "win",
+     "between": [
+      42,
+      60
+     ]
+    },
+    {
+     "expr": "win",
+     "between": [
+      0,
+      20
+     ],
+     "after": [
+      "h3"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r1bq1rk1/ppp2ppp/2np4/2b1p3/2B1P1n1/2PP1N1P/PP3PP1/RNBQR1K1 b - - 0 8",
+   "turns": [
+    {
+     "prompt": "Now sit in Black's chair. White has just played h3. What did White miss?",
+     "accept": [
+      "Nxf2"
+     ],
+     "hint": "The knight is attacked. Does it have to go backwards?",
+     "right": "The knight takes on f2 and attacks the queen. White was thinking about their own idea and didn't check Black's captures.",
+     "wrong": {
+      "Bxf2+": "That's strong too, but the knight does even better there. What would it attack?"
+     },
+     "shows": [
+      "attacks:d1"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r1bq1rk1/ppp2ppp/2np4/2b1p3/2B1P1n1/2PP1N2/PP3PPP/RNBQR1K1 w - - 3 8",
+   "turns": [
+    {
+     "prompt": "Back to the turning point, as White. What should have been played here?",
+     "accept": [
+      "Rf1",
+      "Re2"
+     ],
+     "hint": "What does the pawn on f2 need?",
+     "right": "The rook and the king both guard f2 now, so the threat is gone and the game goes on.",
+     "wrong": {
+      "Be3": "That blocks the bishop, and it isn't bad, but the knight can take it. Can you simply guard f2 again?",
+      "h3": "That's what happened in the game: Nxf2, and White's position falls apart."
+     }
+    }
+   ]
+  },
+  {
+   "type": "choice",
+   "fen": "r1bq1rk1/ppp2ppp/2np4/2b1p3/2B1P1n1/2PP1N1P/PP3PP1/RNBQR1K1 b - - 0 8",
+   "text": "What's the best thing to take away from this game?",
+   "options": [
+    {
+     "text": "Never play h3",
+     "reply": "h3 is often a good move. The trouble was what it ignored."
+    },
+    {
+     "text": "Before each move, check what your opponent can take",
+     "reply": "Right. One small habit, and you can practise it in every game you play."
+    },
+    {
+     "text": "Learn more opening moves",
+     "reply": "The opening was fine. The game turned on a threat that was there to be seen."
+    }
+   ],
+   "answer": 1,
+   "check": {
+    "written": "advice about how to study, not a chess fact"
+   },
+   "hint": "Which one would have changed the result, and will come up again?"
+  }
+ ]
+}

@@ -1,0 +1,129 @@
+{
+ "id": "discovered-attacks",
+ "title": "Discovered attacks: move one, attack with two",
+ "why": "One piece steps aside and the piece behind it attacks. The piece that moved gets a free turn.",
+ "minutes": 4,
+ "takeaway": "When your pieces are lined up, ask what the front one could do if it moved with a threat.",
+ "themes": [
+  "discoveredAttack",
+  "doubleCheck"
+ ],
+ "steps": [
+  {
+   "type": "read",
+   "fen": "rnbqkb1r/pppp1ppp/2N2n2/8/8/8/PPPPQPPP/RNB1KB1R b KQkq - 3 5",
+   "text": "White's knight has just jumped from e5 to c6. That uncovers a check from the queen on e2, and the knight attacks Black's queen at the same time. Black can only answer the check.",
+   "arrows": [
+    "e2e8",
+    "c6d8"
+   ],
+   "side": "white",
+   "claims": [
+    {
+     "expr": "in_check",
+     "is": true
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "rnb1k2r/pp3ppp/4pn2/8/1b1q4/2NB2P1/PP3P1P/R1BQK1NR w KQkq - 0 9",
+   "turns": [
+    {
+     "prompt": "White to move. Your bishop on d3 stands between your queen and theirs. Move it so that Black has no time to save the queen.",
+     "accept": [
+      "Bb5+"
+     ],
+     "hint": "The bishop needs to give check when it moves.",
+     "right": "Check from the bishop, and your queen now attacks theirs. Black has to deal with the check, and the queen is lost.",
+     "shows": [
+      "check",
+      "discovered:d4",
+      "wins:5"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "squares",
+   "fen": "r2qkb1r/pb1n1ppp/1pp5/8/4N3/5N2/PPP2PPP/R1BQR1K1 w kq - 0 12",
+   "text": "White to move. Which White piece could move and uncover a check from the piece behind it?",
+   "rule": "uncovers",
+   "answer": [
+    "e4"
+   ],
+   "hint": "Look along the e-file, from the rook on e1 to Black's king.",
+   "right": "The knight on e4. When it moves, the rook on e1 gives check."
+  },
+  {
+   "type": "move",
+   "fen": "r2qkb1r/pb1n1ppp/1pp5/8/4N3/5N2/PPP2PPP/R1BQR1K1 w kq - 0 12",
+   "turns": [
+    {
+     "prompt": "Now make it a double check: the rook and the knight at once.",
+     "accept": [
+      "Nf6#",
+      "Nd6#"
+     ],
+     "hint": "Move the knight somewhere it gives check too.",
+     "right": "Checkmate. In a double check, blocking or taking one piece doesn't help. The king has to move, and here it can't.",
+     "shows": [
+      "mate:1",
+      "double_check"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "rnb2b1r/pp2kp2/1q1p1npp/2pPp3/4P3/3B1P2/PPP1N1PP/RNBQ1RK1 b - - 1 9",
+   "turns": [
+    {
+     "prompt": "Black to move. Your queen on b6 looks down the diagonal at White's king, but your own pawn is in the way.",
+     "accept": [
+      "c4+"
+     ],
+     "hint": "Push the pawn with a threat of its own.",
+     "right": "The queen gives check and the pawn attacks the bishop on d3. White can't answer both.",
+     "shows": [
+      "check",
+      "discovered:g1",
+      "attacks:d3",
+      "wins:2"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r2q1rk1/ppp3pp/1n2Pnb1/2b3B1/P1B3P1/2N4P/1P3P2/R2QR1K1 w - - 1 17",
+   "turns": [
+    {
+     "prompt": "White to move. Your bishop on c4 is aimed at Black's king, with your own pawn in between.",
+     "accept": [
+      "e7+"
+     ],
+     "hint": "Push the pawn. What does it attack from there?",
+     "right": "Check from the bishop, and the pawn attacks the queen and the rook.",
+     "reply": "Nxc4",
+     "shows": [
+      "check",
+      "discovered:g8",
+      "fork:d8,f8"
+     ]
+    },
+    {
+     "prompt": "Black took the bishop to stop the check. Choose your prize.",
+     "accept": [
+      "exd8=Q"
+     ],
+     "hint": "Which is worth more, the queen or the rook?",
+     "right": "You've won the queen, and your pawn became one too.",
+     "shows": [
+      "wins:7"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -34,6 +34,7 @@ export interface BoardProps {
   coordinates?: boolean
 }
 
+const GLIDE_MS = 180
 const LAST_MOVE = 'rgba(240, 186, 62, 0.5)'
 const SELECTED = 'rgba(74, 134, 214, 0.55)'
 const MARKS: Record<Mark, string> = {
@@ -109,7 +110,10 @@ export function Board({
   }
 
   const mover = userColor === 'both' ? game.turn() : userColor
-  const ownsPiece = (pieceType: string | undefined) => interactive && !onSquare && pieceType?.[0] === mover
+  // Asked of the game, not of the drawn board: while a piece glides, the library still has the position before the
+  // move, and a quick player's next click would land on that.
+  const ownsPiece = (square: string | null | undefined) =>
+    interactive && !onSquare && !!square && game.get(square as Square)?.color === mover
 
   const squareStyles: Record<string, CSSProperties> = {}
   const style = (square: string, extra: CSSProperties) => {
@@ -147,6 +151,7 @@ export function Board({
           position: fen,
           boardOrientation: orientation,
           showAnimations: animate,
+          animationDurationInMs: GLIDE_MS,
           allowDragging: interactive && !onSquare,
           showNotation: coordinates ?? prefs.coordinates,
           arrows,
@@ -155,14 +160,14 @@ export function Board({
           alphaNotationStyle: { fontSize: 'calc(var(--board-size) / 8 * 0.17)', fontWeight: 600 },
           numericNotationStyle: { fontSize: 'calc(var(--board-size) / 8 * 0.17)', fontWeight: 600 },
           lightSquareStyle: { backgroundColor: colours.light },
-          canDragPiece: ({ piece }) => ownsPiece(piece.pieceType),
+          canDragPiece: ({ square }) => ownsPiece(square),
           onPieceDrag: ({ square }) => setSelected(square as Square | null),
           onPieceDrop: ({ sourceSquare, targetSquare }) => {
             setSelected(null)
             if (!interactive || !targetSquare) return false
             return tryMove(sourceSquare as Square, targetSquare as Square) === 'moved'
           },
-          onSquareClick: ({ piece, square }) => {
+          onSquareClick: ({ square }) => {
             if (onSquare) {
               onSquare(square)
               return
@@ -170,7 +175,7 @@ export function Board({
             if (!interactive) return
             if (selected && tryMove(selected, square as Square) !== 'illegal') {
               setSelected(null)
-            } else if (ownsPiece(piece?.pieceType) && square !== selected) {
+            } else if (ownsPiece(square) && square !== selected) {
               setSelected(square as Square)
             } else {
               setSelected(null)

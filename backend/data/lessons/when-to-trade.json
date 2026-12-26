@@ -1,0 +1,123 @@
+{
+ "id": "when-to-trade",
+ "title": "When to trade",
+ "why": "The same trade can win a game for one side and lose it for the other. It depends on who's ahead.",
+ "minutes": 4,
+ "takeaway": "Ahead? Trade pieces. Behind, or attacking? Keep them on.",
+ "steps": [
+  {
+   "type": "read",
+   "fen": "4rk2/5ppp/p7/8/1P6/P7/5PPP/4R1K1 w - - 0 30",
+   "text": "White has one more pawn. That matters more and more as the pieces come off, because there's less left to stop it. So when you're ahead, trade pieces. When you're behind, keep them on.",
+   "marks": [
+    "a3",
+    "b4"
+   ],
+   "claims": [
+    {
+     "expr": "material",
+     "is": 1
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "4rk2/5ppp/p7/8/1P6/P7/5PPP/4R1K1 w - - 0 30",
+   "turns": [
+    {
+     "prompt": "White to move. You're a pawn up. What would help most?",
+     "accept": [
+      "Rxe8+"
+     ],
+     "hint": "Which trade leaves only kings and pawns?",
+     "right": "With the rooks gone, your extra pawn can't be stopped for long. The engine agrees this is much the best move."
+    }
+   ],
+   "claims": [
+    {
+     "expr": "win",
+     "between": [
+      80,
+      100
+     ],
+     "after": [
+      "Rxe8+",
+      "Kxe8"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "choice",
+   "fen": "4rk2/5ppp/p7/8/1P6/P7/5PPP/4RK2 b - - 0 30",
+   "text": "Now you're Black, a pawn behind. Should you trade rooks?",
+   "options": [
+    {
+     "text": "Yes, Rxe1+",
+     "reply": "That's what White wants. Without the rooks, there's nothing left to stop the extra pawn.",
+     "move": "Rxe1+"
+    },
+    {
+     "text": "No, keep the rook with Rc8",
+     "reply": "Right. Your rook can attack White's pawns and make things hard. You keep good chances of a draw.",
+     "move": "Rc8"
+    }
+   ],
+   "answer": 1,
+   "check": {
+    "moves": "best"
+   },
+   "hint": "Which side does a simple king-and-pawn ending help?"
+  },
+  {
+   "type": "choice",
+   "fen": "rnb2rk1/p4ppp/2p5/3n4/1qP5/8/PP2BPPP/RNBQK2R w KQ - 1 13",
+   "text": "White to move. You're a pawn up and in check. Which way out also gets you a useful trade?",
+   "options": [
+    {
+     "text": "Kf1",
+     "reply": "That gets out of check, but the king can't castle any more and the queens stay on.",
+     "move": "Kf1"
+    },
+    {
+     "text": "Qd2",
+     "reply": "Right. You block the check and offer the queens. You're ahead, so that suits you.",
+     "move": "Qd2"
+    },
+    {
+     "text": "Nc3",
+     "reply": "That blocks the check too, but the queens stay on, and Black can answer Nxc3.",
+     "move": "Nc3"
+    }
+   ],
+   "answer": 1,
+   "check": {
+    "moves": "best"
+   },
+   "hint": "Which move puts your queen in front of theirs?"
+  },
+  {
+   "type": "move",
+   "fen": "5rk1/pp2R1pp/8/2p3P1/2n2q1P/2Q1R3/PP3n2/2K5 b - - 1 30",
+   "turns": [
+    {
+     "prompt": "Black to move. You're ahead, but White threatens checkmate on g7. Stop it in the way that suits you best.",
+     "accept": [
+      "Qd4"
+     ],
+     "hint": "Which queen move guards g7 and offers a trade?",
+     "right": "The queen guards g7 and offers itself for White's queen. Without queens, White's attack is over."
+    }
+   ],
+   "claims": [
+    {
+     "expr": "mate:Qxg7#",
+     "is": true,
+     "after": [
+      "a6"
+     ]
+    }
+   ]
+  }
+ ]
+}

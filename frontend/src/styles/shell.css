@@ -80,6 +80,17 @@
   border-radius: 50%;
   background: var(--good);
 }
+.offline {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 11px 24px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
 .nav-gap {
   flex: 1;
 }

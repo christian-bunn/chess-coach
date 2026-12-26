@@ -1,0 +1,117 @@
+{
+ "id": "king-safety",
+ "title": "Keep your king safe",
+ "why": "It doesn't matter how many pieces you've won if your king gets caught. A few habits keep it safe.",
+ "minutes": 4,
+ "takeaway": "Castle early, leave the pawns in front of your king alone, and open lines near theirs.",
+ "themes": [
+  "exposedKing"
+ ],
+ "steps": [
+  {
+   "type": "read",
+   "fen": "r1bqk2r/ppp2ppp/2np1n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQ1RK1 w kq - 0 6",
+   "text": "White's king has castled and has three pawns in front of it. Black's king is still in the middle, where files tend to open. Castling takes one move, and it's nearly always worth it.",
+   "marks": [
+    "f2",
+    "g2",
+    "h2"
+   ],
+   "side": "white"
+  },
+  {
+   "type": "squares",
+   "fen": "r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N1P/PPP2PP1/R1BQ1RK1 w - - 0 8",
+   "text": "Tap the White pawns that shelter the king.",
+   "rule": "shield:white",
+   "answer": [
+    "f2",
+    "g2",
+    "h3"
+   ],
+   "hint": "Look at the pawns right in front of the king, and the ones next to them.",
+   "right": "These three are the king's front door. Every one that moves leaves a gap that can't be filled again."
+  },
+  {
+   "type": "choice",
+   "fen": "r1bq1rk1/ppp2pp1/2np1n1p/2b1p3/2B1P2B/2NP1N2/PPP2PPP/R2Q1RK1 b - - 1 8",
+   "text": "You're Black. White's bishop on h4 is annoying your knight on f6. Should you chase it with your g-pawn?",
+   "options": [
+    {
+     "text": "Yes, push g5",
+     "reply": "White can play Nxg5, and after hxg5 Bxg5 your king has lost its shelter and the knight on f6 is stuck. White has the better of it.",
+     "move": "g5"
+    },
+    {
+     "text": "No, play Be6",
+     "reply": "Right. Bring out another piece and leave the pawns by your king alone. The bishop on h4 isn't winning anything yet.",
+     "move": "Be6"
+    }
+   ],
+   "answer": 1,
+   "check": {
+    "moves": "best"
+   },
+   "hint": "Count what's left in front of your king if White gives up a knight for two pawns.",
+   "claims": [
+    {
+     "expr": "win",
+     "between": [
+      60,
+      100
+     ],
+     "after": [
+      "g5",
+      "Nxg5",
+      "hxg5",
+      "Bxg5"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r1b2r1k/1p3ppp/p2b4/2n5/8/2N1BB1q/PPP1QP1P/R3K2R w KQ - 6 19",
+   "turns": [
+    {
+     "prompt": "White to move. Your king is stuck in the middle and the pawn in front of g1 has gone. Where should the king go?",
+     "accept": [
+      "O-O-O"
+     ],
+     "hint": "There are two ways to castle. Which side still has its pawns?",
+     "right": "The king goes to the side with three pawns, and the rook lands on the open d-file."
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r4rk1/1pp2ppp/p7/7n/Q1pP1q2/2N4P/PP6/3R1BKR b - - 1 22",
+   "turns": [
+    {
+     "prompt": "Black to move. White's king has lost its shelter. Start with a check.",
+     "accept": [
+      "Qe3+"
+     ],
+     "hint": "Find the check that keeps your queen close to the king.",
+     "right": "The king has nowhere good to go.",
+     "reply": "Kh2",
+     "shows": [
+      "check",
+      "mate:2"
+     ]
+    },
+    {
+     "prompt": "And finish.",
+     "accept": [
+      "Qg3#"
+     ],
+     "hint": "Your knight on h5 guards a very useful square.",
+     "right": "Checkmate. With no pawns in front, the king had nowhere to hide.",
+     "shows": [
+      "mate:1"
+     ]
+    }
+   ]
+  }
+ ]
+}

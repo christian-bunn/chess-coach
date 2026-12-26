@@ -1,0 +1,104 @@
+{
+ "id": "removing-the-guard",
+ "title": "Remove the guard",
+ "why": "A guarded piece is only as safe as its guard. Take the guard, or chase it away, and the piece falls.",
+ "minutes": 4,
+ "takeaway": "When a target is guarded, look at the guard. Can you take it, or chase it away?",
+ "themes": [
+  "capturingDefender",
+  "deflection"
+ ],
+ "steps": [
+  {
+   "type": "read",
+   "fen": "r2q1rk1/pbp2ppp/1pn5/1B2b3/8/2P1BN2/PP2QPPP/R4RK1 w - - 0 14",
+   "text": "White would like to take the bishop on e5, but the knight on c6 guards it. So look at the guard. White's bishop on b5 can take that knight.",
+   "arrows": [
+    "c6e5",
+    "b5c6"
+   ],
+   "marks": [
+    "e5"
+   ],
+   "claims": [
+    {
+     "expr": "count:attackers:black:e5",
+     "is": 1
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r2q1rk1/pbp2ppp/1pn5/1B2b3/8/2P1BN2/PP2QPPP/R4RK1 w - - 0 14",
+   "turns": [
+    {
+     "prompt": "Remove the guard.",
+     "accept": [
+      "Bxc6"
+     ],
+     "hint": "Take the piece that guards the bishop on e5.",
+     "right": "Now nothing guards the bishop on e5, and Black also has to take back on c6. There isn't time for both.",
+     "wrong": {
+      "Nxe5": "The knight on c6 takes back, so that's an even trade. Deal with the knight first."
+     },
+     "shows": [
+      "guard_gone:e5",
+      "wins:2"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "squares",
+   "fen": "r2q1rk1/pp2bppp/2p1bn2/3p2B1/3P4/2NQ4/PPB2PPP/R4RK1 w - - 0 15",
+   "text": "White's queen and bishop are both aimed at h7. Tap the Black pieces that guard it.",
+   "rule": "attackers:black:h7",
+   "answer": [
+    "f6",
+    "g8"
+   ],
+   "hint": "One is a king. The other is a piece White can take.",
+   "right": "The king and the knight on f6. The king can't take a queen that's guarded by the bishop on c2, so the knight is doing the real work.",
+   "marks": [
+    "h7"
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r2q1rk1/pp2bppp/2p1bn2/3p2B1/3P4/2NQ4/PPB2PPP/R4RK1 w - - 0 15",
+   "turns": [
+    {
+     "prompt": "White to move. Take away the guard that matters.",
+     "accept": [
+      "Bxf6"
+     ],
+     "hint": "Which White piece attacks the knight on f6?",
+     "right": "If Black takes back with Bxf6, then Qxh7# is checkmate. Black has to stop that, and you stay a piece ahead.",
+     "shows": [
+      "guard_gone:h7",
+      "wins:3"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r2q1rk1/ppp2ppp/2n3n1/5b2/1b1P4/1QN1BN2/PP2BPPP/3R1RK1 w - - 0 14",
+   "turns": [
+    {
+     "prompt": "White to move. Your queen attacks the bishop on b4. The knight on c6 guards it, and you can't take the knight. What else can you do to it?",
+     "accept": [
+      "d5"
+     ],
+     "hint": "Pawns are good at chasing knights.",
+     "right": "The knight has to move, and then nothing guards the bishop on b4. If the bishop goes, the pawn takes the knight.",
+     "shows": [
+      "attacks:c6",
+      "guard_gone:b4",
+      "wins:2"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { api, type CoachConfig, type Level } from './api'
+import { UNREACHABLE, api, type CoachConfig, type Level } from './api'
 import type { Side } from './board/game'
 import { usePuzzles } from './features/mistakes/usePuzzles'
 import { useCoachGame, type Assistance } from './features/play/useCoachGame'
@@ -18,9 +18,10 @@ export interface PlayFromRequest {
 
 interface AppState {
   levels: Level[]
-  /** Why the backend can't be reached, or null. */
-  offline: string | null
-  reconnect: () => void
+  /** Nothing is answering: the coach isn't running, or is still starting. It's asked again until it does. */
+  offline: boolean
+  /** Goes up each time the coach comes back, so pages that failed to load start again. */
+  connection: number
   voiceAvailable: boolean
   /** The game in Play. It's kept here so it's still there after a look at another page. */
   coach: ReturnType<typeof useCoachGame>
@@ -48,16 +49,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const coach = useCoachGame(mistakes.refresh, parts[0] !== 'play')
   const [levels, setLevels] = useState<Level[]>([])
   const [config, setConfig] = useState<CoachConfig>({ voice: false })
-  const [offline, setOffline] = useState<string | null>(null)
+  const [offline, setOffline] = useState(false)
+  const [connection, setConnection] = useState(0)
   const [pending, setPending] = useState<PlayFromRequest | null>(null)
 
   const connect = () => {
     api.levels().then(
       (found) => {
         setLevels(found)
-        setOffline(null)
+        setOffline(false)
       },
-      (e: Error) => setOffline(e.message),
+      () => setOffline(true),
     )
     api.config().then(
       (c) => {
@@ -68,13 +70,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     )
   }
   useEffect(connect, [])
+  useEffect(() => {
+    const lost = () => setOffline(true)
+    window.addEventListener(UNREACHABLE, lost)
+    return () => window.removeEventListener(UNREACHABLE, lost)
+  }, [])
+  useEffect(() => {
+    if (!offline) return
+    const timer = window.setInterval(connect, 2000)
+    return () => {
+      window.clearInterval(timer)
+      setConnection((n) => n + 1)
+      mistakes.refresh()
+    }
+  }, [offline])
 
   return (
     <Context.Provider
       value={{
         levels,
         offline,
-        reconnect: connect,
+        connection,
         voiceAvailable: config.voice || canSpeak(),
         coach,
         mistakes,

@@ -1,0 +1,164 @@
+{
+ "id": "pins",
+ "title": "Pins: the piece that can't move",
+ "why": "A pinned piece is stuck, and a stuck piece is easy to win. It also stops guarding things.",
+ "minutes": 5,
+ "takeaway": "When a piece is pinned, attack it again. When yours is pinned, break the pin before it hurts.",
+ "themes": [
+  "pin"
+ ],
+ "steps": [
+  {
+   "type": "read",
+   "fen": "r1bqkbnr/ppp2ppp/2np4/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4",
+   "text": "Black's knight on c6 can't move, because that would leave the king open to White's bishop. That's a pin. The piece in front is stuck, and the piece behind it is the reason.",
+   "arrows": [
+    "b5e8"
+   ],
+   "marks": [
+    "c6"
+   ],
+   "side": "white",
+   "claims": [
+    {
+     "expr": "pinned:c6",
+     "is": true
+    }
+   ]
+  },
+  {
+   "type": "squares",
+   "fen": "r1bqk2r/ppp1bppp/2n2n2/1B1p4/3P4/5N2/PPP2PPP/RNBQR1K1 b kq - 6 7",
+   "text": "Two Black pieces are pinned to their king. Tap them both.",
+   "rule": "pinned:black",
+   "answer": [
+    "c6",
+    "e7"
+   ],
+   "hint": "Look from Black's king along the diagonal to b5, and straight down the e-file.",
+   "right": "The knight on c6 is pinned by the bishop, and the bishop on e7 by the rook. Castling would free them both.",
+   "side": "white",
+   "claims": [
+    {
+     "expr": "squares:pinned:black",
+     "is": [],
+     "after": [
+      "O-O"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r1b1kb1r/ppp2ppp/2n2n2/4q3/8/2NB4/PPP2PPP/R1BQ1RK1 w kq - 0 9",
+   "turns": [
+    {
+     "prompt": "White to move. Black's queen has wandered onto the same file as its king. Use it.",
+     "accept": [
+      "Re1"
+     ],
+     "hint": "Which of your pieces can get onto the e-file?",
+     "right": "The queen is pinned to the king. It can take the rook, but your queen takes back. Black loses the queen either way.",
+     "shows": [
+      "pin:e5,e8",
+      "wins:4"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r4rk1/ppp1q1p1/7p/4pb2/4N3/2PP4/P2Q1N1P/R3K1R1 w Q - 0 23",
+   "turns": [
+    {
+     "prompt": "White to move. The h6 pawn looks guarded by the pawn on g7. Is it?",
+     "accept": [
+      "Qxh6"
+     ],
+     "hint": "What's behind the pawn on g7, and which White piece is looking at it?",
+     "right": "The g7 pawn is pinned by the rook on g1, so it can't take your queen. A pinned piece doesn't really guard anything."
+    }
+   ],
+   "claims": [
+    {
+     "expr": "pinned:g7",
+     "is": true
+    },
+    {
+     "expr": "legal:gxh6",
+     "is": false,
+     "after": [
+      "Qxh6"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r1bqkb1r/pp1npppp/2p2n2/8/3PN3/8/PPP1QPPP/R1B1KBNR w KQkq - 3 6",
+   "turns": [
+    {
+     "prompt": "White to move. Black's pawn on e7 is pinned by the queen on e2. That gives you something special.",
+     "accept": [
+      "Nd6#"
+     ],
+     "hint": "Which knight move gives check on a square that only the pinned pawn covers?",
+     "right": "Checkmate! The king has no squares, and the pawn on e7 can't take because it's pinned.",
+     "shows": [
+      "mate:1"
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "expr": "legal:exd6",
+     "is": false,
+     "after": [
+      "Nd6#"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "choice",
+   "fen": "r1bqkb1r/pppn1ppp/5n2/3p2B1/3P4/2N5/PP2PPPP/R2QKBNR w KQkq - 0 6",
+   "text": "The knight on f6 is pinned to the queen, not the king. Can White win the pawn on d5 with Nxd5?",
+   "options": [
+    {
+     "text": "Yes, the knight can't take back",
+     "reply": "It can. After Nxd5 Nxd5 Bxd8 Bb4+ Black wins the queen back and stays a piece ahead.",
+     "move": "Nxd5"
+    },
+    {
+     "text": "No, play e3 instead",
+     "reply": "Right. Only a pin to the king is against the rules to break. After Nxd5 Nxd5 Bxd8 Bb4+ Black would come out a piece ahead.",
+     "move": "e3"
+    }
+   ],
+   "answer": 1,
+   "check": {
+    "moves": "best"
+   },
+   "hint": "A piece pinned to its queen is still allowed to move. What if Black takes anyway?",
+   "arrows": [
+    "g5d8"
+   ],
+   "claims": [
+    {
+     "expr": "material",
+     "is": -2,
+     "after": [
+      "Nxd5",
+      "Nxd5",
+      "Bxd8",
+      "Bb4+",
+      "Qd2",
+      "Bxd2+",
+      "Kxd2",
+      "Kxd8"
+     ]
+    }
+   ]
+  }
+ ]
+}

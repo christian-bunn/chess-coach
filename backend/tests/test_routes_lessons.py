@@ -1,0 +1,97 @@
+"""Fundamentals and board vision over HTTP (see test_lessons.py and test_vision.py for the logic)."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.activity import ActivityLog
+from app.config import find_stockfish
+from app.lessons import LessonStore, lessons
+from app.main import app
+from app.routes.lessons import signals
+from app.today import Signals
+from app.vision import DRILLS, VisionStore
+
+try:
+    find_stockfish()
+except RuntimeError:
+    pytest.skip("Stockfish is not installed", allow_module_level=True)
+
+
+@pytest.fixture(scope="module")
+def server():
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture
+def client(server, tmp_path):
+    state = server.app.state
+    state.lessons = LessonStore(tmp_path / "lessons.json")
+    state.vision = VisionStore(tmp_path / "vision.json")
+    state.activity = ActivityLog(tmp_path / "activity.jsonl")
+    return server
+
+
+def test_going_through_a_lesson(client):
+    path = client.get("/api/lessons").json()
+    assert path["next"] == path["lessons"][0]["id"] == lessons()[0].id and len(path["lessons"]) == len(lessons())
+
+    lesson = client.get("/api/lessons/forks").json()
+    assert lesson["theme"] == "fork" and lesson["after"]["id"] == "pins" and lesson["progress"]["step"] == 0
+    assert "answer" not in str(lesson["steps"])
+    for i, step in enumerate(lesson["steps"]):
+        url, done, moves = f"/api/lessons/forks/steps/{i}", False, []
+        while not done:
+            answer = client.get(f"{url}/solution", params={"turn": len(moves)}).json()
+            moves = [*moves, answer[0]] if step["type"] == "move" else answer
+            result = client.get(f"{url}/check", params={"answer": moves}).json()
+            assert result["correct"], result
+            done = result["done"]
+        assert client.post("/api/lessons/forks/place", json={"step": i}).json()["step"] == i
+    done = client.post("/api/lessons/forks/finish", json={"first_try": 6, "seconds": 190}).json()
+    assert done["finished"] and done["best"] == 6 and done["step"] == 0
+    [record] = client.app.state.activity.records()
+    assert (record["kind"], record["ok"], record["seconds"], record["detail"]) == ("lesson", True, 190, {"lesson": "forks"})
+
+
+def test_wrong_and_impossible_answers(client):
+    lesson = client.get("/api/lessons/forks").json()
+    i = next(i for i, s in enumerate(lesson["steps"]) if s["type"] == "move")
+    wrong = client.get(f"/api/lessons/forks/steps/{i}/check", params={"answer": "a2a3"}).json()
+    assert not wrong["correct"] and wrong["message"] and wrong["fen"] == lesson["steps"][i]["fen"]
+    for url, status in (
+        ("/api/lessons/nope", 404),
+        (f"/api/lessons/forks/steps/{i}/check?answer=a1a8", 400),
+        (f"/api/lessons/forks/steps/{i}/check", 400),
+        ("/api/lessons/forks/steps/99/check?answer=e4", 400),
+        ("/api/lessons/forks/steps/99/solution", 404),
+        ("/api/lessons/vision/nope/questions?level=1", 404),
+        ("/api/lessons/vision/loose/questions?level=9", 422),
+    ):
+        assert client.get(url).status_code == status, url
+    assert client.post("/api/lessons/forks/place", json={"step": 40}).status_code == 400
+
+
+def test_a_vision_run(client):
+    page = client.get("/api/lessons/vision").json()
+    assert [d["id"] for d in page["drills"]] == [d.id for d in DRILLS] and page["next"] == DRILLS[0].id
+    questions = client.get("/api/lessons/vision/loose/questions", params={"level": 2, "n": 12, "seed": 3}).json()
+    assert len(questions) == 12
+    assert questions == client.get("/api/lessons/vision/loose/questions", params={"level": 2, "n": 12, "seed": 3}).json()
+    for q in questions:
+        # Every other piece has something to say for itself.
+        assert q["notes"] and not set(q["notes"]) & set(q["answer"]) and all(q["notes"].values())
+    result = client.post("/api/lessons/vision/loose/runs", json={"level": 1, "right": 9, "wrong": 1, "seconds": 118}).json()
+    assert (result["score"], result["new_best"], result["next_level"]) == (8, True, 2)
+    [record] = client.app.state.activity.records()
+    assert (record["kind"], record["seconds"], record["detail"]) == ("vision", 118, {"drill": "loose", "score": 8})
+    assert client.get("/api/lessons/vision").json()["drills"][0]["level"] == 2
+
+
+def test_what_the_daily_plan_hears(client):
+    state = client.app.state
+    said = Signals(**signals(state))
+    assert said.lesson.id == lessons()[0].id and said.lesson.minutes and said.vision.id == DRILLS[0].id
+    for lesson in lessons():
+        state.lessons.finish(lesson.id)
+    assert signals(state)["lesson"] is None

@@ -1,0 +1,126 @@
+{
+ "id": "loose-pieces",
+ "title": "Loose pieces",
+ "why": "A piece that nothing guards is called loose. It may be fine today, but it only takes one move with two threats to win it.",
+ "minutes": 4,
+ "takeaway": "Keep your pieces guarding each other, and whenever theirs aren't, look for a move that attacks two things.",
+ "themes": [
+  "hangingPiece"
+ ],
+ "steps": [
+  {
+   "type": "read",
+   "fen": "r1q2rk1/1bpn1ppp/pp2p3/8/1n6/1P2PN2/PB2BPPP/R2Q1RK1 w - - 0 15",
+   "text": "Black's knight on b4 is loose: no Black piece guards it. Nothing is attacking it yet. But any check or big threat that also hits it will win it.",
+   "marks": [
+    "b4"
+   ],
+   "claims": [
+    {
+     "expr": "guarded:b4",
+     "is": false
+    }
+   ]
+  },
+  {
+   "type": "squares",
+   "fen": "8/r5k1/1p2bp1p/p4npB/P1P5/1P6/1B3PPP/3R2K1 w - - 0 32",
+   "text": "White to move. Tap Black's loose pieces. Pawns don't count here.",
+   "rule": "undefended:black",
+   "answer": [
+    "e6",
+    "a7"
+   ],
+   "hint": "Go through Black's pieces one at a time. If it were captured, could anything take back?",
+   "right": "The rook on a7 and the bishop on e6. The knight on f5 is guarded by that bishop."
+  },
+  {
+   "type": "squares",
+   "fen": "8/r5k1/1p2bp1p/p4npB/P1P5/1P6/1B3PPP/3R2K1 w - - 0 32",
+   "text": "Now be just as strict with your own. Tap White's loose pieces.",
+   "rule": "undefended:white",
+   "answer": [
+    "b2",
+    "h5"
+   ],
+   "hint": "Your king only guards the squares right next to it.",
+   "right": "Both bishops. Nothing attacks them right now, but knowing they're loose tells you what to watch for."
+  },
+  {
+   "type": "move",
+   "fen": "rnbqk1nr/pppp2pp/5p2/2b5/4P3/2NB4/PP3PPP/R1BQK1NR w KQkq - 0 6",
+   "turns": [
+    {
+     "prompt": "White to move. Black's last move opened a line to the king. The bishop on c5 is loose. Put those together.",
+     "accept": [
+      "Qh5+"
+     ],
+     "hint": "Which queen move gives check and also looks along the fifth row?",
+     "right": "Check, and the queen sees all the way along the row to the bishop.",
+     "reply": "g6",
+     "shows": [
+      "check",
+      "fork:e8,c5"
+     ]
+    },
+    {
+     "prompt": "Black blocked the check. Now?",
+     "accept": [
+      "Qxc5"
+     ],
+     "hint": "The bishop on c5 still has no guard.",
+     "right": "A free bishop, because it was loose when the check came.",
+     "shows": [
+      "wins:3"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r1q2rk1/1bpn1ppp/pp2p3/8/1n6/1P2PN2/PB2BPPP/R2Q1RK1 w - - 0 15",
+   "turns": [
+    {
+     "prompt": "White to move. The knight on b4 is loose, and your bishop on b2 is aimed at g7. Find one move that uses both.",
+     "accept": [
+      "Qd4"
+     ],
+     "hint": "Put your queen in front of the bishop.",
+     "right": "You threaten Qxg7#, and the queen attacks the knight on b4 as well. Black can't meet both.",
+     "shows": [
+      "attacks:b4",
+      "wins:2"
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "expr": "mate:Qxg7#",
+     "is": true,
+     "after": [
+      "Qd4",
+      "a5"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "move",
+   "fen": "r5k1/1b1p1rp1/4p1qp/p4p2/R3nB2/4P2P/1PP1BPP1/3Q1RK1 b - - 1 23",
+   "turns": [
+    {
+     "prompt": "Black to move. White's rook on a4 is loose. Find a jump that attacks it and more.",
+     "accept": [
+      "Nc3"
+     ],
+     "hint": "Your knight on e4 has a square where it can't be ignored.",
+     "right": "The knight attacks the queen, the rook on a4 and the bishop on e2. If bxc3, then Qxg2# is checkmate, because the knight has also opened the diagonal for your bishop.",
+     "shows": [
+      "attacks:d1,a4,e2",
+      "wins:2"
+     ]
+    }
+   ]
+  }
+ ]
+}

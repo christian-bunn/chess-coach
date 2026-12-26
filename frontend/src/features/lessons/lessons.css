@@ -1,0 +1,442 @@
+/* Fundamentals lessons and board-vision drills. */
+
+/* What to do next, above the path */
+.lessons-next {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 16px 24px;
+}
+.lessons-total {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.9rem;
+}
+.lessons-total .progress-bar {
+  flex: 1;
+}
+
+/* The path: a line down the side, with a stop for each lesson */
+.lessons-part > h2 {
+  margin-bottom: 12px;
+}
+.lessons-path {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lessons-stop {
+  position: relative;
+  display: flex;
+  gap: 16px;
+}
+.lessons-stop:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 34px;
+  bottom: -14px;
+  width: 2px;
+  background: var(--line);
+}
+.lessons-stop.done:not(:last-child)::before {
+  background: var(--good);
+}
+.lessons-node {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-top: 12px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.lessons-stop.done .lessons-node {
+  background: var(--good-soft);
+  border-color: var(--good);
+  color: var(--good);
+}
+.lessons-stop.next .lessons-node {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.lessons-stop a {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 11px 14px 13px;
+  border-radius: var(--radius-small);
+  text-decoration: none;
+  transition: background 0.12s;
+}
+.lessons-stop a:hover {
+  background: var(--surface);
+}
+.lessons-stop strong {
+  font-family: var(--display);
+  font-size: 1.05rem;
+}
+.lessons-stop .muted {
+  font-size: 0.93rem;
+}
+.lessons-stop small {
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+/* The player */
+.lessons-line {
+  display: flex;
+  gap: 5px;
+  flex: none;
+}
+.lessons-line span {
+  flex: 1;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--raised);
+  transition: background 0.3s;
+}
+.lessons-line .now {
+  background: var(--line);
+}
+.lessons-line .done {
+  background: var(--accent);
+}
+.lessons-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+  animation: lessons-in 0.22s ease;
+}
+.lessons-why {
+  color: var(--muted);
+  padding-left: 12px;
+  border-left: 3px solid var(--accent);
+}
+.lessons-text {
+  font-size: 1.12rem;
+  text-wrap: pretty;
+}
+.lessons-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.lessons-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lessons-option {
+  justify-content: flex-start;
+  text-align: left;
+  gap: 12px;
+  padding: 0.75em 0.9em;
+}
+.lessons-option-mark {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.lessons-option.right,
+.lessons-pair button.right {
+  background: var(--good-soft);
+  border-color: var(--good);
+}
+.lessons-option.wrong,
+.lessons-pair button.wrong {
+  background: var(--bad-soft);
+  border-color: var(--bad);
+}
+.lessons-option.right .lessons-option-mark {
+  color: var(--good);
+}
+.lessons-option.wrong .lessons-option-mark {
+  color: var(--bad);
+}
+.lessons-option.told {
+  border-color: var(--info);
+}
+.lessons-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lessons-reply .callout {
+  animation: lessons-in 0.18s ease;
+}
+.lessons-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lessons-finished {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 8px;
+}
+.lessons-finished > .icon {
+  color: var(--good);
+}
+.lessons-finished blockquote {
+  margin: 4px 0;
+  padding: 16px 18px;
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+  font-size: 1.1rem;
+  text-wrap: pretty;
+}
+.lessons-finished blockquote span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--accent-text);
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+.lessons-finished-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+}
+
+/* Board vision: the drills */
+.lessons-drill {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lessons-drill > p {
+  color: var(--muted);
+  flex: 1;
+}
+.lessons-drill-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+}
+.lessons-drill-head > .icon {
+  color: var(--accent-text);
+}
+.lessons-drill-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.lessons-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.lessons-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.lessons-dots .on {
+  background: var(--accent);
+}
+
+/* A drill */
+.lessons-ready,
+.lessons-over {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: flex-start;
+}
+.lessons-ready > .btn {
+  align-self: stretch;
+}
+.lessons-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.lessons-ready .tabs button {
+  min-width: 46px;
+  font-variant-numeric: tabular-nums;
+}
+.lessons-rules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lessons-rules li {
+  display: flex;
+  gap: 10px;
+}
+.lessons-rules .icon {
+  margin-top: 3px;
+  color: var(--muted);
+}
+.lessons-over {
+  align-items: center;
+  text-align: center;
+}
+.lessons-over .callout {
+  align-self: stretch;
+  align-items: center;
+}
+.lessons-big {
+  font-family: var(--display);
+  font-size: 3.4rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  animation: lessons-pop 0.2s ease;
+}
+.lessons-ask {
+  font-family: var(--display);
+  font-size: 1.45rem;
+  font-weight: 650;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.lessons-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.lessons-pair button {
+  padding: 1.1em 0.5em;
+  font-size: 1.15rem;
+}
+.lessons-clock {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+}
+.lessons-clock strong {
+  min-width: 2.6em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.lessons-clock.late strong {
+  color: var(--bad);
+}
+.lessons-clock-bar {
+  flex: 1;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--raised);
+  overflow: hidden;
+}
+.lessons-clock-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 0.1s linear;
+}
+.lessons-clock.late .lessons-clock-bar i {
+  background: var(--bad);
+}
+.lessons-clock.stopped .lessons-clock-bar i {
+  background: var(--muted);
+}
+.lessons-score {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 16px;
+  margin-top: auto;
+}
+.lessons-score > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.lessons-score b {
+  color: var(--accent-text);
+}
+
+/* Light or dark: the board is hidden, and the question stands in its place. */
+.lessons-blind .board {
+  background: var(--surface);
+  border: 1px dashed var(--line);
+  box-shadow: none;
+}
+.lessons-blind .board > :not(.board-caption) {
+  visibility: hidden;
+}
+.lessons-blind .board-caption {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: none;
+  color: var(--text);
+  font-family: var(--display);
+  font-size: clamp(3.4rem, 11vw, 6rem);
+  white-space: pre;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+@keyframes lessons-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@keyframes lessons-pop {
+  from {
+    transform: scale(1.25);
+  }
+}
+
+@media (max-width: 760px) {
+  .lessons-next {
+    grid-template-columns: 1fr;
+  }
+  .lessons-actions .btn.primary {
+    flex: 1;
+  }
+  /* The main button stays in view, however long the reply above it. The panel has to stop being a scroll box of its
+     own for that; on a phone it's as tall as what's in it anyway. */
+  .stage-panel:has(.lessons-actions) {
+    overflow: visible;
+  }
+  .lessons-actions:has(.primary) {
+    position: sticky;
+    bottom: 8px;
+  }
+  .lessons-ask {
+    font-size: 1.25rem;
+  }
+  .lessons-stop {
+    gap: 8px;
+  }
+  .lessons-score {
+    margin-top: 0;
+  }
+}

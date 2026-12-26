@@ -1,9 +1,283 @@
-import { Empty, Page } from '../../ui'
+import { Chess, type Square } from 'chess.js'
+import { useEffect, useMemo, useState } from 'react'
+import type { Arrow } from 'react-chessboard'
+import { BEST_ARROW } from '../../board/arrows'
+import type { BoardProps, Mark } from '../../board/Board'
+import { BoardStage } from '../../board/BoardStage'
+import { navigate, useRoute } from '../../router'
+import { Button, Callout, Card, Chip, Failed, Grid, Icon, Loading, Page, ProgressBar, Tabs, type IconName } from '../../ui'
+import { visionApi, type VisionDrill, type VisionQuestion } from './api'
+import { useKeys } from './keys'
+import './lessons.css'
+import { useFetched } from './useFetched'
+import { useRun } from './useRun'
 
+const BACK = { to: '/learn/vision', label: 'Board vision' }
+const ICONS: Record<string, IconName> = {
+  loose: 'eye', checks: 'bolt', captures: 'target', knight: 'compass', squares: 'search', colours: 'layers',
+}
+
+/** /learn/vision: the drills. /learn/vision/<drill>?level=3: one of them. */
 export default function VisionPage() {
+  const { parts } = useRoute()
+  return parts[2] ? <DrillPage key={parts[2]} id={parts[2]} /> : <Drills />
+}
+
+function Drills() {
+  const { value, error, again } = useFetched(visionApi.drills, '')
   return (
-    <Page title="Board vision">
-      <Empty icon="eye" title="On its way">Vision drills are being built.</Empty>
+    <Page
+      title="Board vision" back={{ to: '/learn', label: 'Learn' }}
+      intro="A minute or two of quick questions. The better you see the board, the fewer pieces you leave to be taken."
+    >
+      {error && <Failed error={error} onRetry={again} />}
+      {!value && !error && <Loading />}
+      {value && (
+        <Grid min={300}>
+          {value.drills.map((d) => {
+            const best = d.best[String(d.level)]
+            return (
+              <Card key={d.id} to={`/learn/vision/${d.id}`} className="lessons-drill">
+                <div className="lessons-drill-head">
+                  <Icon name={ICONS[d.id] ?? 'eye'} size={28} />
+                  {d.id === value.next && <Chip tone="accent">{d.runs ? 'Try this next' : 'Start here'}</Chip>}
+                </div>
+                <h2>{d.title}</h2>
+                <p>{d.why}</p>
+                <div className="lessons-drill-foot">
+                  <Dots level={d.level} of={value.levels} />
+                  <span>Level {d.level}</span>
+                  {best !== undefined && <span>Best {best}</span>}
+                </div>
+              </Card>
+            )
+          })}
+        </Grid>
+      )}
     </Page>
+  )
+}
+
+function Dots({ level, of }: { level: number; of: number }) {
+  return <span className="lessons-dots" aria-hidden>{Array.from({ length: of }, (_, i) => <i key={i} className={i < level ? 'on' : ''} />)}</span>
+}
+
+function DrillPage({ id }: { id: string }) {
+  const { query } = useRoute()
+  const [played, setPlayed] = useState(0)
+  const { value, error, again } = useFetched(visionApi.drills, String(played))
+  const drill = value?.drills.find((d) => d.id === id)
+  if (error) return <Page title="Board vision" back={BACK}><Failed error={error} onRetry={again} /></Page>
+  if (!value) return <Loading />
+  if (!drill) return <Page title="Board vision" back={BACK}><Failed error="There's no such drill." /></Page>
+  const asked = Number(query.get('level'))
+  const level = asked >= 1 && asked <= value.levels && Number.isInteger(asked) ? asked : null
+  return <Drill drill={drill} levels={value.levels} chosen={level} onFinished={() => setPlayed((n) => n + 1)} />
+}
+
+const EMPTY = '8/8/8/8/8/8/8/8 w - - 0 1'
+
+const FROM_GAMES = ['loose', 'checks', 'captures']
+const squaresIn = (text: string) => (text.match(/\b[a-h][1-8]\b/g) ?? []) as Square[]
+
+/** The position a question is asked on: a real one, a lone knight, or an empty board. */
+function positionOf(drill: string, question: VisionQuestion | undefined, knight: string | null, answered: boolean): Chess {
+  if (question?.fen) return new Chess(question.fen)
+  if (!question && FROM_GAMES.includes(drill)) return new Chess()
+  const board = new Chess(EMPTY, { skipValidation: true })
+  if (knight) board.put({ type: 'n', color: 'w' }, knight as Square)
+  // A bishop shows which square it is without covering its colour.
+  if (question?.kind === 'choice' && answered) for (const s of squaresIn(question.prompt)) board.put({ type: 'b', color: 'w' }, s)
+  return board
+}
+
+function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; levels: number; chosen: number | null; onFinished: () => void }) {
+  // The level stays put through a run, even when finishing it moves the student up.
+  const [level, setLevel] = useState(chosen ?? drill.level)
+  const run = useRun(drill, level)
+  const { phase, question, answered, result } = run
+  const live = phase === 'running' || phase === 'right' || phase === 'wrong'
+  useEffect(() => {
+    if (result) onFinished()
+  }, [result])
+
+  const pick = (to: number) => {
+    setLevel(to)
+    navigate(`/learn/vision/${drill.id}?level=${to}`, { replace: true })
+  }
+  const upNext = result && result.next_level !== level ? result.next_level : null
+  const primary = phase === 'ready' || phase === 'over'
+    ? (upNext ? () => pick(upNext) : run.start)
+    : phase === 'wrong' ? run.next : null
+  const options = live && question?.kind === 'choice' ? question.options : []
+  const choose = (option: string) => question && run.answer(option, wrongChoice(question))
+  useKeys(primary, {
+    ...Object.fromEntries(options.map((o, i) => [String(i + 1), () => choose(o)])),
+    ...(options.length === 2 ? { ArrowLeft: () => choose(options[0]), ArrowRight: () => choose(options[1]) } : {}),
+    ...(phase === 'over' && upNext ? { a: run.start } : {}),
+  })
+
+  const shown = live ? question : undefined
+  const knight = shown?.kind === 'route' ? (answered.found.at(-1) ?? shown.start) : null
+  const wrong = phase === 'wrong'
+  const game = useMemo(() => positionOf(drill.id, shown, knight, wrong), [drill.id, shown, knight, wrong])
+  const blind = drill.id === 'colours' && live && phase !== 'wrong'
+
+  const marks: Record<string, Mark> = {}
+  const arrows: Arrow[] = []
+  if (shown) {
+    if (shown.kind === 'route' && shown.target) {
+      for (const square of shown.avoid) marks[square] = 'bad'
+      marks[shown.target] = phase === 'right' ? 'good' : 'chosen'
+      if (phase === 'wrong') {
+        if (answered.bad) marks[answered.bad] = 'bad'
+        shown.answer.slice(1).forEach((to, i) => arrows.push({ startSquare: shown.answer[i], endSquare: to, color: BEST_ARROW }))
+      }
+    }
+    if (shown.kind === 'square' || shown.kind === 'squares') {
+      if (phase === 'wrong') for (const square of shown.answer) marks[square] = 'info'
+      for (const square of answered.found) marks[square] = 'good'
+      if (answered.bad) marks[answered.bad] = 'bad'
+    }
+    if (shown.kind === 'moves') {
+      const found = phase === 'wrong' ? shown.answer : answered.found
+      for (const uci of found) arrows.push({ startSquare: uci.slice(0, 2), endSquare: uci.slice(2, 4), color: BEST_ARROW })
+      if (answered.bad) marks[answered.bad.slice(2, 4)] = 'bad'
+    }
+  }
+
+  const tap = (square: string) => {
+    if (!question) return
+    if (question.kind === 'route') run.hop(square)
+    else if (question.kind === 'square') run.answer(square, `That's ${square}.`)
+    else if (question.kind === 'squares' && (question.answer.includes(square) || question.notes[square])) run.answer(square, question.notes[square] ?? '')
+  }
+  const board: BoardProps = {
+    game, orientation: shown?.side ?? 'white', userColor: game.turn(), interactive: phase === 'running' && question?.kind === 'moves',
+    lastMove: null, badge: null, arrows, marks, animate: false,
+    onMove: (uci) => run.answer(uci, notCheck(game, uci, question?.answer.length ?? 0)),
+    onSquare: question?.kind === 'moves' ? undefined : tap,
+    coordinates: shown && !shown.labels ? false : undefined,
+    caption: blind && shown ? squaresIn(shown.prompt).join('  ·  ') : undefined,
+  }
+
+  return (
+    <div className={blind ? 'lessons-blind' : undefined}>
+      <BoardStage title={drill.title} back={BACK} board={board} taken={false}>
+        {live && question ? (
+          <>
+            <Clock left={run.left} total={drill.seconds} stopped={phase === 'wrong'} />
+            <p className="lessons-ask">{question.prompt}</p>
+            {options.length > 0 && (
+              <div className="lessons-pair">
+                {options.map((option) => (
+                  <button
+                    key={option} type="button" onClick={() => choose(option)}
+                    className={phase !== 'running' && question.answer.includes(option) ? 'right' : answered.bad === option ? 'wrong' : ''}
+                  >
+                    {option[0].toUpperCase() + option.slice(1)}
+                  </button>
+                ))}
+              </div>
+            )}
+            {(question.kind === 'squares' || question.kind === 'moves') && (
+              <p className="lessons-count">{answered.found.length} found{question.count ? ` of ${question.count}` : ''}</p>
+            )}
+            {question.kind === 'route' && (
+              <p className="lessons-count">
+                {answered.found.length} {answered.found.length === 1 ? 'move' : 'moves'} so far{question.count ? `, ${question.count} needed` : ''}
+              </p>
+            )}
+            <div className="lessons-reply" aria-live="polite">
+              {phase === 'wrong' && <Callout tone="bad" title="Not quite">{answered.message}</Callout>}
+            </div>
+            <div className="lessons-actions">
+              {phase === 'wrong' && <Button variant="primary" size="large" onClick={run.next}>Go on</Button>}
+            </div>
+            <Score score={run.score} goal={drill.goal} streak={run.streak} />
+          </>
+        ) : phase === 'over' ? (
+          <div className="lessons-over">
+            <p className="muted">Time's up</p>
+            <strong className="lessons-big" key={run.score}>{run.score}</strong>
+            <p>{run.right} right, {run.wrong} wrong</p>
+            {run.error && <Failed error={run.error} />}
+            {result && (
+              <>
+                {result.new_best ? <Chip tone="good"><Icon name="star" size={14} /> Your best at level {level}</Chip> : <p className="muted">Your best at level {level} is {result.best}.</p>}
+                <Callout tone={upNext && upNext > level ? 'good' : 'accent'}>{result.message}</Callout>
+              </>
+            )}
+            <div className="lessons-finished-actions">
+              {upNext
+                ? <Button variant="primary" size="large" onClick={() => pick(upNext)}>Go to level {upNext}</Button>
+                : <Button variant="primary" size="large" icon="refresh" onClick={run.start}>Again</Button>}
+              {upNext && <Button icon="refresh" onClick={run.start}>Level {level} again</Button>}
+              <Button variant="quiet" to="/learn/vision">Another drill</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="lessons-ready">
+            <h2>{drill.how}</h2>
+            <p className="muted">{drill.why}</p>
+            <div>
+              <span className="lessons-label">Level</span>
+              <Tabs
+                label="Level" value={String(level)} onChange={(l) => pick(Number(l))}
+                options={Array.from({ length: levels }, (_, i) => ({ id: String(i + 1), label: i + 1 }))}
+              />
+            </div>
+            <ul className="lessons-rules">
+              <li><Icon name="clock" size={18} /> {length(drill.seconds)}. The clock stops while you look at a mistake.</li>
+              <li><Icon name="plus" size={18} /> A point for each right answer, and one off for each wrong one.</li>
+              <li><Icon name="flag" size={18} /> {level < levels ? `${drill.goal} points move you up a level.` : `The goal at the top level is ${drill.goal} points.`}</li>
+            </ul>
+            {drill.best[String(level)] !== undefined && <p>Your best at this level: <strong>{drill.best[String(level)]}</strong></p>}
+            {run.error && <Failed error={run.error} onRetry={run.retry} />}
+            <Button variant="primary" size="large" icon="start" onClick={run.start} disabled={run.loading || !!run.error}>Start</Button>
+          </div>
+        )}
+      </BoardStage>
+    </div>
+  )
+}
+
+const length = (seconds: number) => (seconds === 60 ? 'One minute' : seconds === 120 ? 'Two minutes' : `${seconds} seconds`)
+
+/** What was wrong with the other answer to a light-or-dark question. */
+function wrongChoice(q: VisionQuestion): string {
+  const shade = (s: string) => ((s.charCodeAt(0) + Number(s[1])) % 2 === 0 ? 'dark' : 'light')
+  return `${squaresIn(q.prompt).map((s) => `${s} is ${shade(s)}`).join(' and ')}.`
+}
+
+function notCheck(game: Chess, uci: string, checks: number): string {
+  const after = new Chess(game.fen())
+  const { san } = after.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+  return `${san} isn't check. ${checks === 1 ? 'The arrow shows the one that is.' : 'The arrows show the ones that are.'}`
+}
+
+function Clock({ left, total, stopped }: { left: number; total: number; stopped: boolean }) {
+  const seconds = Math.ceil(left)
+  return (
+    <div className={`lessons-clock ${stopped ? 'stopped' : ''} ${left <= 10 ? 'late' : ''}`}>
+      <Icon name={stopped ? 'pause' : 'clock'} size={18} />
+      <strong role="timer">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</strong>
+      <span className="lessons-clock-bar" aria-hidden><i style={{ transform: `scaleX(${left / total})` }} /></span>
+    </div>
+  )
+}
+
+function Score({ score, goal, streak }: { score: number; goal: number; streak: number }) {
+  return (
+    <div className="lessons-score">
+      <span className="lessons-big" key={score} aria-label={`Score ${score}`}>{score}</span>
+      <div>
+        <ProgressBar value={score / goal} label="Towards the next level" tone={score >= goal ? 'good' : 'accent'} />
+        <span className="muted">
+          {score >= goal ? 'Goal reached. Keep going!' : `${goal - score} to go`}
+          {streak >= 3 && <b> · {streak} in a row</b>}
+        </span>
+      </div>
+    </div>
   )
 }
