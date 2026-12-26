@@ -18,12 +18,21 @@ function ThumbsUp() {
   )
 }
 
+/** An open book, in the badge's own white like the other marks. */
+function OpenBook() {
+  return (
+    <svg viewBox="0 0 24 24" width="1.35em" height="1.35em" fill="currentColor" aria-hidden style={{ display: 'block' }}>
+      <path d="M11 6.200C9 4.800 6.400 4.300 3 4.500v13c3.400-.2 6 .3 8 1.700zM13 6.200c2-1.400 4.600-1.900 8-1.700v13c-3.400-.2-6 .3-8 1.700z" />
+    </svg>
+  )
+}
+
 export const GRADE_META: Record<Classification, { label: string; symbol: ReactNode; color: string }> = {
   great: { label: 'Great move', symbol: '!', color: '#5c9ce0' },
   best: { label: 'Best move', symbol: '★', color: '#3fa874' },
   excellent: { label: 'Excellent', symbol: <ThumbsUp />, color: '#5fb283' },
   good: { label: 'Good', symbol: '✓', color: '#7d9c86' },
-  book: { label: 'Book', symbol: '📖', color: '#b08a5b' },
+  book: { label: 'Book', symbol: <OpenBook />, color: '#b08a5b' },
   forced: { label: 'Forced', symbol: '□', color: '#8f8796' },
   inaccuracy: { label: 'Inaccuracy', symbol: '?!', color: '#d9a72e' },
   mistake: { label: 'Mistake', symbol: '?', color: '#e0823d' },

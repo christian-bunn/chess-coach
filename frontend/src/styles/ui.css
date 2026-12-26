@@ -347,7 +347,10 @@ textarea::placeholder {
   gap: 24px;
   padding: 14px 0;
   border-top: 1px solid var(--line);
-  flex-wrap: wrap;
+}
+.setting-row > :last-child {
+  flex: none;
+  max-width: 100%;
 }
 .setting-row .muted {
   font-size: 0.92rem;
@@ -417,5 +420,9 @@ textarea::placeholder {
   }
   .switch {
     min-height: 28px;
+  }
+  .setting-row:not(:has(.switch)) {
+    flex-wrap: wrap;
+    gap: 10px;
   }
 }

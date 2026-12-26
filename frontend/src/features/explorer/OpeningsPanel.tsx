@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type { OpeningLine, RepertoireEntry } from '../../api'
+import { Icon } from '../../ui'
 import { fromNow } from '../../time'
 import { moveLabel } from '../../board/game'
 import { numbered, sans } from '../../board/game'
@@ -27,7 +28,7 @@ export function OpeningsPanel(props: OpeningsPanelProps) {
     <section className="puzzles" aria-label="Learn openings">
       <div className="review-head">
         <h2>{line ? line.name : 'Learn openings'}</h2>
-        {line && <button onClick={openings.close}>← All openings</button>}
+        {line && <button onClick={openings.close}>All openings</button>}
       </div>
       {line ? (
         <>
@@ -91,7 +92,7 @@ function Choose({ openings }: { openings: Openings }) {
                 {due.length > 0 && (
                   <div className="moment-actions">
                     <button className="primary" onClick={() => practiseEntry(due[0])}>
-                      ▶ Practise the due openings ({due.length})
+                      Practise the due openings ({due.length})
                     </button>
                   </div>
                 )}
@@ -143,14 +144,14 @@ function RepertoireButtons({ openings, line }: { openings: Openings; line: Openi
         const entry = entryFor(line.moves, side)
         return entry ? (
           <span key={side} className="in-repertoire">
-            ★ In your repertoire as {SIDE_NAMES[side]} · next review {fromNow(entry.due)}
+            In your repertoire as {SIDE_NAMES[side]} · next review {fromNow(entry.due)}
             <button type="button" className="link" onClick={() => void removeFromRepertoire(entry.id)}>
               Remove
             </button>
           </span>
         ) : (
           <button key={side} className={side === natural ? '' : 'link'} onClick={() => void addToRepertoire(side)}>
-            ☆ Add to my repertoire as {SIDE_NAMES[side]}
+            Add to my repertoire as {SIDE_NAMES[side]}
           </button>
         )
       })}
@@ -184,16 +185,16 @@ function Explore({ openings, line, onPlayFrom }: OpeningsPanelProps & { line: Op
       </div>
       <div className="move-nav" aria-label="Step through the line">
         <button onClick={() => step(0)} disabled={at === 0} title="Starting position">
-          ⏮
+          <Icon name="first" />
         </button>
         <button onClick={() => step(at - 1)} disabled={at === 0} title="Previous move (←)">
-          ◀
+          <Icon name="left" />
         </button>
         <button onClick={() => step(at + 1)} disabled={at >= path.length} title="Next move (→)">
-          ▶
+          <Icon name="right" />
         </button>
         <button onClick={() => step(path.length)} disabled={at >= path.length} title="End of the line">
-          ⏭
+          <Icon name="last" />
         </button>
       </div>
       <p>
@@ -210,7 +211,7 @@ function Explore({ openings, line, onPlayFrom }: OpeningsPanelProps & { line: Op
         <p className="muted">Loading…</p>
       ) : position.moves.length === 0 ? (
         <p className="muted">
-          The named lines end here. Step back (◀) to see the other book moves along the way, or play on with your own
+          The named lines end here. Step back to see the other book moves along the way, or play on with your own
           moves.
         </p>
       ) : (
@@ -241,14 +242,14 @@ function Explore({ openings, line, onPlayFrom }: OpeningsPanelProps & { line: Op
       <div className="moment-actions">
         {(['white', 'black'] as const).map((side) => (
           <button key={side} className={side === natural ? 'primary' : ''} onClick={() => startPractice(side)}>
-            ▶ Practise as {SIDE_NAMES[side]}
+            Practise as {SIDE_NAMES[side]}
           </button>
         ))}
         <button
           onClick={() => onPlayFrom(current, natural, position?.opening?.name ?? line.name)}
           title="Play a game against the computer from this position"
         >
-          ♟ Play from here as {SIDE_NAMES[natural]}
+          Play from here as {SIDE_NAMES[natural]}
         </button>
       </div>
       <RepertoireButtons openings={openings} line={line} />
@@ -296,7 +297,7 @@ function Practice({ openings, line, onPlayFrom }: OpeningsPanelProps & { line: O
         <p className="muted">
           {review.counted
             ? practice.mistakes === 0
-              ? `★ A clean run: it comes back ${fromNow(review.entry.due)}.`
+              ? `A clean run: it comes back ${fromNow(review.entry.due)}.`
               : `It comes back ${fromNow(review.entry.due)}, to go over again.`
             : `Not due yet, so this run doesn't change its schedule (next review ${fromNow(review.entry.due)}).`}
         </p>
@@ -310,24 +311,24 @@ function Practice({ openings, line, onPlayFrom }: OpeningsPanelProps & { line: O
           <>
             {following ? (
               <button className="primary" onClick={() => practiseEntry(following)}>
-                ▶ Next due: {following.name}
+                Next due: {following.name}
               </button>
             ) : (
               <button className="primary" onClick={() => startPractice(practice.side, practice.target)}>
-                ↻ Practise again
+                Practise again
               </button>
             )}
             <button
               onClick={() => onPlayFrom(practice.moves, practice.side, line.name)}
               title="Play a game against the computer from where the line ended"
             >
-              ♟ Play on from here
+              Play on from here
             </button>
             <button onClick={goOverPractice} title="Step through the line you just played, with the other book moves at each point">
               Go over this line
             </button>
             {!entryFor(practice.target, practice.side) && (
-              <button onClick={() => void addToRepertoire(practice.side)}>☆ Add to my repertoire</button>
+              <button onClick={() => void addToRepertoire(practice.side)}>Add to my repertoire</button>
             )}
             <button onClick={stopPractice}>Back to the opening</button>
           </>

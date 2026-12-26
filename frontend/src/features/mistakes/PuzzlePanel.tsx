@@ -59,7 +59,7 @@ export function PuzzlePanel(props: PuzzlePanelProps) {
     <section className="puzzles" aria-label="Puzzles from your mistakes">
       <div className="review-head">
         <h2>Learn from your mistakes</h2>
-        {puzzle && <button onClick={onClose}>← All puzzles</button>}
+        {puzzle && <button onClick={onClose}>All puzzles</button>}
       </div>
       {summary && summary.total > 0 && (
         <p className="muted puzzle-summary">
@@ -210,7 +210,7 @@ function PuzzleCard({
           )}
           {canPlayOn && (
             <button onClick={onPlayOn} title="Your opponent plays on from here: a graded game against your last game's level">
-              ▶ Play on
+              Play on
             </button>
           )}
         </div>

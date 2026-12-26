@@ -25,6 +25,7 @@ export default function ExplorerPage() {
     <BoardStage
       title="Opening explorer"
       back={{ to: '/learn', label: 'Learn' }}
+      taken={false}
       evaluation={openings.practice ? undefined : openings.evaluation}
       board={{
         game: b?.game ?? new Chess(),

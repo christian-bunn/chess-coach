@@ -175,6 +175,7 @@ button.move-ref:focus-visible {
 }
 .levels button {
   display: flex;
+  font-weight: 450;
   justify-content: space-between;
   text-align: left;
   padding: 6px 12px;
@@ -266,6 +267,8 @@ button.move-ref:focus-visible {
 .opening-item {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-start;
+  font-weight: 450;
   align-items: baseline;
   gap: 4px 10px;
   width: 100%;
@@ -520,8 +523,12 @@ button.move-ref:focus-visible {
 }
 .moment-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 2px 8px;
+  font-weight: 450;
+  min-height: 0;
   width: 100%;
   padding: 0;
   background: none;

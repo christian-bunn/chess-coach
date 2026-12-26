@@ -21,6 +21,11 @@ def setup(state, settings: Settings) -> None:
     state.puzzles = PuzzleStore(settings.progress_dir / "puzzles.json")
 
 
+def signals(state) -> dict:
+    """What the daily plan should know (fields of app.today.Signals)."""
+    return {"mistakes_due": state.puzzles.summary()["due"]}
+
+
 class AttemptIn(BaseModel):
     uci: str = Field(min_length=4, max_length=5)
 

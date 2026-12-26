@@ -60,7 +60,7 @@ export default function MistakesPage() {
           ? 'Checking your move…'
           : 'Your move.'
   return (
-    <BoardStage title="Your mistakes" back={{ to: '/tactics', label: 'Tactics' }} board={board}>
+    <BoardStage title="Your mistakes" back={{ to: '/tactics', label: 'Tactics' }} board={board} taken={puzzles.puzzle !== null}>
       <PuzzlePanel
         summary={puzzles.summary}
         list={puzzles.list}

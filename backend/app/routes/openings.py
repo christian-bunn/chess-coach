@@ -21,6 +21,11 @@ def setup(state, settings: Settings) -> None:
     state.repertoire = RepertoireStore(settings.progress_dir / "repertoire.json")
 
 
+def signals(state) -> dict:
+    """What the daily plan should know (fields of app.today.Signals)."""
+    return {"openings_due": state.repertoire.summary()["due"]}
+
+
 class PracticeIn(MovesIn):
     target: list[str] = Field(max_length=100)  # the opening being practised (UCI, from the start)
 
