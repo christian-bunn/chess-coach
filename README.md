@@ -80,11 +80,17 @@ kept, with its review.
 - **Rated puzzles** near your level, with a rating that moves in big steps at first and then settles. Hints in
   steps, the solution played out on request, and what the puzzle was about in plain words. Misses come back
   after 1, 4 and 14 days.
+- **Why it works:** when a puzzle is over, every move of the solution says what it does (the fork, the pin, the
+  threat, the defender that was drawn away), what happens if your opponent does something else, and what's wrong
+  with the move that looks more natural. Choose a move to see it on the board, with the squares it's about marked.
+  All of it is the engine's own: a threat is only named if a search finds it, and another move is only called
+  worse on the engine's line for it.
 - **Themes:** 60 of them (undefended pieces, forks, pins, skewers, back-rank mates and so on), each starting with
   what to look for and an example.
 - **Survival:** harder and harder until three misses. **Sprint:** as many as you can in three minutes.
 - **Your own mistakes:** positions from your games where you went wrong, each coming back on a schedule (a day,
-  3 days, a week, two weeks, a month) until you get it right every time.
+  3 days, a week, two weeks, a month) until you get it right every time. Each one explains the engine's move the
+  same way, and shows that the reply that punished your move in the game doesn't work against it.
 
 ### Learn
 
@@ -191,6 +197,7 @@ backend/app/
   bots.py levels.py  The opponents, how they choose moves, and your playing rating
   tactics.py         The puzzle set, choosing the next one, your tactics rating
   puzzles.py         Puzzles from your own mistakes, with spaced repetition
+  solution.py        Why a puzzle's solution works, a move at a time
   courses.py repertoire.py openings.py
                      Opening courses, your repertoire, and the named openings
   lessons.py vision.py endgames.py

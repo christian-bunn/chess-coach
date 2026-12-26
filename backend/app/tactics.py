@@ -228,7 +228,7 @@ def _lost_after(board: chess.Board, move: chess.Move) -> bool:
     return exchange_gain(after, move.to_square) >= taken + 2
 
 
-def _fact(board: chess.Board, line: tuple[chess.Move, ...]) -> Motif | None:
+def tactic_in(board: chess.Board, line: tuple[chess.Move, ...]) -> Motif | None:
     """The tactic that starts with the first move of `line`, if it can be proved on the board. Its text goes after the
     move: "forks the king on e8 and the rook on a8"."""
     after = board.copy(stack=False)
@@ -252,7 +252,7 @@ def _shown(puzzle: Puzzle) -> tuple[int, Motif] | None:
     """The first tactic in the solution that can be proved, and which of its moves starts it (from 0)."""
     board, line = puzzle.board(), puzzle.line()
     for i in range(0, len(line), 2):
-        if (found := _fact(board, line[i:])) is not None:
+        if (found := tactic_in(board, line[i:])) is not None:
             return i, found
         for move in line[i:i + 2]:
             board.push(move)
@@ -271,15 +271,19 @@ def _mate_text(puzzle: Puzzle) -> list[str]:
     if pattern:
         text.append(f"It's a well-known picture, {_lower(THEMES[pattern].name)}. {THEMES[pattern].what}")
         return text
+    text.append(mate_reason(board))
+    return text
+
+
+def mate_reason(board: chess.Board) -> str:
+    """Why the checkmate on `board` is one, as far as the board shows it."""
     king, checkers = board.king(board.turn), list(board.checkers())
     if len(checkers) == 2:
-        text.append("Two pieces give check at once, so the king would have to move, and it has nowhere to go.")
-    elif chess.square_distance(king, checkers[0]) == 1:
+        return "Two pieces give check at once, so the king would have to move, and it has nowhere to go."
+    if chess.square_distance(king, checkers[0]) == 1:
         guard = min(board.attackers(not board.turn, checkers[0]), key=lambda s: PIECE_VALUES.get(board.piece_type_at(s), 100))
-        text.append(f"The king can't take the {_on(board, checkers[0])}, because the {_on(board, guard)} protects it.")
-    else:
-        text.append("The king has no safe square, and nothing can block the check or take the piece that gives it.")
-    return text
+        return f"The king can't take the {_on(board, checkers[0])}, because the {_on(board, guard)} protects it."
+    return "The king has no safe square, and nothing can block the check or take the piece that gives it."
 
 
 def _pieces(counts: Counter[int]) -> str:
@@ -324,6 +328,11 @@ def _won(puzzle: Puzzle) -> str | None:
     won, lost = +won, +lost
     gained = " and ".join(filter(None, [_pieces(won) if won else "", f"{_pieces(new)}".replace("a ", "a new ", 1) if new else ""]))
     return f"{gained} for {_pieces(lost)}" if lost and gained else gained or None
+
+
+def settled(puzzle: Puzzle) -> bool:
+    """Whether the story says how the puzzle ends: in checkmate, or with something won."""
+    return any(t.startswith("mateIn") for t in puzzle.themes) or _won(puzzle) is not None
 
 
 def _takes_loose(board: chess.Board, move: chess.Move) -> str | None:

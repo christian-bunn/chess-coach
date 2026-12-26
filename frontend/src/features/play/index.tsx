@@ -138,7 +138,6 @@ export default function PlayPage() {
           badge: shown.badge ? { square: shown.to, classification: shown.badge } : null,
           arrows: shown.played ? [] : [{ startSquare: shown.from, endSquare: shown.to, color: MOVE_ARROW }],
           onMove: (uci) => playFromHere(uci),
-          caption: shown.label,
         }
       : {
           game: coach.game,

@@ -55,6 +55,9 @@ class Analysis:
 THREAT_DEPTH = 14
 # The longest a bot looks at its candidate moves, in seconds (EngineService.look).
 LOOK_TIME = 0.4
+# Comparing moves to explain a solution (EngineService.weigh): deep enough for a tactic, and never long.
+WEIGH_DEPTH = 14
+WEIGH_TIME = 1.0
 
 
 def _position_key(board: chess.Board) -> str:
@@ -224,6 +227,40 @@ class EngineService:
             for info in infos
             if info.get("pv") and "score" in info
         )
+
+    async def weigh(
+        self,
+        board: chess.Board,
+        moves: Sequence[chess.Move] | None = None,
+        depth: int = WEIGH_DEPTH,
+        time: float = WEIGH_TIME,
+    ) -> tuple[Line, ...]:
+        """How good each of `moves` is (every legal move, if none are given), best first, each with the line that
+        follows it.
+
+        Like look(), but on the analysing process, so the opponent's process stays free to answer the student, and
+        what it finds is kept. For explaining why a puzzle's solution works (solution.py).
+        """
+        wanted = list(board.legal_moves) if moves is None else list(dict.fromkeys(moves))
+        if not wanted:
+            return ()
+        self.last_used = clock.monotonic()
+        key = f"weigh|{depth}|{' '.join(sorted(m.uci() for m in wanted))}|{_position_key(board)}"
+        async with self._analyse_lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+                return self._cache[key].lines
+            infos = await self._ask_analyser(
+                lambda e: e.analyse(board, chess.engine.Limit(depth=depth, time=time), multipv=len(wanted), root_moves=wanted)
+            )
+            self.last_used = clock.monotonic()
+            lines = tuple(
+                Line(info["score"].pov(board.turn), tuple(info["pv"]))
+                for info in infos
+                if info.get("pv") and "score" in info
+            )
+            self._remember(key, Analysis(board.turn, lines[0].score if lines else chess.engine.Cp(0), lines))
+            return lines
 
     async def play(self, board: chess.Board, level: Level) -> chess.Move:
         self.last_used = clock.monotonic()

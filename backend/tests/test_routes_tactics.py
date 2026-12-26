@@ -3,6 +3,7 @@ features read."""
 
 import random
 
+import chess
 import pytest
 from fastapi.testclient import TestClient
 
@@ -97,6 +98,28 @@ def test_checking_a_move_with_the_engine(client):
     assert client.post(f"/api/tactics/puzzles/{puzzle.id}/check", json={"answer": 0, "uci": "a1a1"}).status_code == 400
     assert client.post(f"/api/tactics/puzzles/{puzzle.id}/check", json={"answer": 5, "uci": wanted.uci()}).status_code == 400
     assert client.post("/api/tactics/puzzles/nope/check", json={"answer": 0, "uci": "e2e4"}).status_code == 404
+
+
+def test_why_the_solution_works(client):
+    puzzle = load_puzzles().get("AFYtT")  # a rook takes with check, then gives checkmate
+    found = client.get(f"/api/tactics/puzzles/{puzzle.id}/why").json()
+    steps = found["steps"]
+    assert [step["uci"] for step in steps] == list(puzzle.moves)
+    assert [step["mine"] for step in steps] == [False, True, False, True]
+    assert steps[1]["text"].startswith("Takes the rook on b8") and steps[1]["squares"] == ["b8"]
+    assert steps[2]["text"] == "The only legal move." and steps[3]["text"].startswith("Checkmate.")
+    assert found["result"] is None  # it ends in checkmate, and the story says so
+    # What's wrong with taking back the knight, in the engine's own line: every move of it is legal.
+    aside = steps[1]["aside"]
+    assert aside["text"].startswith("Taking back with 37.Rxf7 looks natural, but ") and aside["at"] == 1
+    board = chess.Board(puzzle.fen)
+    for uci in [*puzzle.moves[: aside["at"]], *aside["moves"]]:
+        board.push_uci(uci)
+    # Asked again, it's the same answer, and it isn't worked out again.
+    kept = client.app.state.tactics_explained[puzzle.id]
+    assert client.get(f"/api/tactics/puzzles/{puzzle.id}/why").json() == found
+    assert client.app.state.tactics_explained[puzzle.id] is kept
+    assert client.get("/api/tactics/puzzles/nope/why").status_code == 404
 
 
 def test_trying_a_missed_puzzle_again_is_marked_in_the_log(client):

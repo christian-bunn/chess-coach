@@ -47,7 +47,7 @@ def _captured(board: chess.Board, move: chess.Move) -> chess.PieceType | None:
     return board.piece_type_at(move.to_square) if board.is_capture(move) else None
 
 
-def _takes_back(board: chess.Board, move: chess.Move) -> bool:
+def takes_back(board: chess.Board, move: chess.Move) -> bool:
     """Whether `move` gets back what the opponent has just taken on the same square. Taking a piece that has moved
     there without capturing isn't taking back, and nor is taking once more when the trade so far is even."""
     if not is_recapture(board, move):
@@ -70,7 +70,7 @@ def _capture_sentence(board: chess.Board, move: chess.Move, after: chess.Board) 
     victim_name, where = PIECE_NAMES[victim], chess.square_name(move.to_square)
     if board.is_en_passant(move):
         return f"Takes the {where[0]}-pawn en passant, as if it had moved only one square."
-    if _takes_back(board, move):
+    if takes_back(board, move):
         return f"Takes back on {where}."
     takes = f"Takes the {victim_name} on {where}"
     guards, working = after.attackers(not me, move.to_square), _working(after, not me, move.to_square)
@@ -382,8 +382,15 @@ def _pawn_can_reach(board: chess.Board, color: chess.Color, square: chess.Square
             and board.piece_at(one) is None)
 
 
-def why(board: chess.Board, move: chess.Move, threat_before: Line | None, threat_after: Line | None) -> str:
-    """Why `move`, played on `board`, is played, in a short sentence or two, the most important first.
+# The kinds of thing `reasons` says that aren't about winning something now: what an opening move is for.
+POSITIONAL = frozenset({"develop", "centre", "lines", "quiet"})
+
+
+def reasons(
+    board: chess.Board, move: chess.Move, threat_before: Line | None, threat_after: Line | None
+) -> list[tuple[str, str]]:
+    """Everything worth saying about why `move`, played on `board`, is played, the most important first: each a kind
+    ("capture", "check", "fork", "threat", "develop" and so on) and a sentence.
 
     `threat_before` is what the opponent would play if the mover passed (EngineService.threat on `board`), and
     `threat_after` what the mover would play next if the opponent passed (EngineService.threat after the move).
@@ -391,43 +398,43 @@ def why(board: chess.Board, move: chess.Move, threat_before: Line | None, threat
     after = board.copy()
     after.push(move)
     if after.is_checkmate():
-        return "Checkmate."
+        return [("mate", "Checkmate.")]
     me = board.turn
     piece = board.piece_type_at(move.from_square)
-    found: list[str] = []
+    found: list[tuple[str, str]] = []
 
     if board.is_castling(move):
-        found.append("Castles: the king gets to safety and the rook comes into play.")
+        found.append(("castle", "Castles: the king gets to safety and the rook comes into play."))
     capture = _capture_sentence(board, move, after)
     if capture:
-        found.append(capture)
+        found.append(("capture", capture))
     if answer := _answers_check(board, move):
-        found.append(answer)
+        found.append(("answer", answer))
     attacks = _attacks(board, move, after)
     if after.is_check():
         # A check that also hits something is played for that.
-        found.append(f"Gives check, and attacks the {attacks.pop(0)[1]} too." if attacks else "Gives check.")
+        found.append(("check", f"Gives check, and attacks the {attacks.pop(0)[1]} too." if attacks else "Gives check."))
     elif len(attacks) > 1 and all(after.piece_type_at(square) != chess.PAWN for square, _ in attacks[:2]):
-        found.append(f"Attacks the {attacks[0][1]} and the {attacks[1][1]} at the same time.")
+        found.append(("fork", f"Attacks the {attacks[0][1]} and the {attacks[1][1]} at the same time."))
         attacks = []
     if not capture:
         meets, escapes = _meets_threat(board, move, threat_before), _escapes(board, move, after)
         # Both, when the move saves one piece and covers another (7.Qd1 takes the queen out of an attack
         # and defends the knight on f3).
         if escapes:
-            found.append(escapes)
+            found.append(("escape", escapes))
         if meets and not (escapes and "out of the attack" in meets):
-            found.append(meets)
+            found.append(("meet", meets))
         elif covers := _covers(board, move, after):
-            found.append(covers)
+            found.append(("meet", covers))
         if unpins := _breaks_pin(board, move, after):
-            found.append(unpins)
+            found.append(("unpin", unpins))
     if discovered := _discovers(board, move, after):
-        found.append(discovered)
+        found.append(("discover", discovered))
     if piece in (chess.KNIGHT, chess.BISHOP) and move.from_square in HOME[me] and not capture:
-        found.append(f"Develops the {PIECE_NAMES[piece]}.")
+        found.append(("develop", f"Develops the {PIECE_NAMES[piece]}."))
     if pin := _pins(board, move, after):
-        found.append(pin)
+        found.append(("pin", pin))
     hit = {square for square, _ in _attacks(board, move, after)}
     threat = _threat_sentence(board, after, threat_after)
     if threat and threat_after.move.from_square == move.to_square and threat_after.move.to_square in hit:
@@ -435,21 +442,27 @@ def why(board: chess.Board, move: chess.Move, threat_before: Line | None, threat
         threat = threat if "checkmate" in threat else None
     attacked = [name for _, name in attacks]
     if attacked:
-        found.append(f"Attacks the {' and the '.join(attacked[:2])}.")
+        found.append(("attack", f"Attacks the {' and the '.join(attacked[:2])}."))
     elif not capture and piece != chess.PAWN and (challenge := _challenges(board, move, after)):
-        found.append(challenge)
+        found.append(("attack", challenge))
     if threat:
-        found.append(threat)
+        found.append(("threat", threat))
     centre = _centre(board, move, after)
-    if centre and not any(said.endswith(centre.split()[-1]) for said in found):  # not the same pawn twice
-        found.append(centre)
+    if centre and not any(said.endswith(centre.split()[-1]) for _, said in found):  # not the same pawn twice
+        found.append(("centre", centre))
     if piece == chess.KNIGHT and move.to_square in CENTRE and not capture:
-        found.append("Puts the knight in the centre.")
+        found.append(("centre", "Puts the knight in the centre."))
     # Opening lines is what a pawn move is often for; after a piece move it's a side effect.
     lines = _opens_lines(board, move, after)
     if lines and (piece == chess.PAWN or not found):
-        found.append(lines)
+        found.append(("lines", lines))
     if not found:
-        found.append(_rook_file(move, after) or _makes_room(move, after) or _guards(move, after) or _advances(move, after)
-                     or ("A quiet pawn move." if piece == chess.PAWN else f"Moves the {PIECE_NAMES[piece]} to {chess.square_name(move.to_square)}."))
-    return " ".join(found[:MAX_SENTENCES])
+        found.append(("quiet", _rook_file(move, after) or _makes_room(move, after) or _guards(move, after) or _advances(move, after)
+                      or ("A quiet pawn move." if piece == chess.PAWN else f"Moves the {PIECE_NAMES[piece]} to {chess.square_name(move.to_square)}.")))
+    return found
+
+
+def why(board: chess.Board, move: chess.Move, threat_before: Line | None, threat_after: Line | None) -> str:
+    """Why `move`, played on `board`, is played, in a short sentence or two, the most important first (see
+    `reasons` for the two threats)."""
+    return " ".join(text for _, text in reasons(board, move, threat_before, threat_after)[:MAX_SENTENCES])

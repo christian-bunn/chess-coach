@@ -295,6 +295,108 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Why a solution works, a move at a time */
+
+.walk {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* (Twice the class: a panel's own headings are bigger, and this one names a move, so it isn't in capitals.) */
+.walk.walk h3 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+.walk ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.walk li {
+  display: grid;
+  grid-template-columns: 5.6rem 1fr;
+  gap: 2px 10px;
+  align-items: start;
+  padding: 6px 8px;
+  border-radius: var(--radius-small);
+}
+.walk li.current {
+  background: var(--accent-soft);
+}
+.walk-move {
+  justify-self: start;
+  min-height: 0;
+  padding: 1px 6px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.walk li.mine .walk-move {
+  font-weight: 700;
+  color: var(--text);
+}
+.walk li.current .walk-move {
+  color: var(--accent-text);
+}
+.walk-move:hover {
+  background: var(--hover);
+}
+.walk-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.walk-text p {
+  margin: 0;
+  line-height: 1.42;
+}
+.walk-text > p:first-child {
+  cursor: pointer;
+}
+.walk li.theirs .walk-text > p:first-child {
+  color: var(--muted);
+}
+.walk-aside {
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+.walk-aside.current {
+  border-left-color: var(--info);
+  color: var(--text);
+}
+.walk-aside button.link {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--info);
+}
+.walk-result {
+  margin: 0;
+  padding: 2px 8px 0;
+  font-weight: 600;
+}
+.walk-wait {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
 .move-list {
   list-style: none;
   margin: 0;

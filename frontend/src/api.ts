@@ -1,3 +1,5 @@
+import type { Walk } from './board/walk'
+
 // Types mirror backend/app/grading.py and backend/app/main.py.
 
 export type Classification =
@@ -262,6 +264,8 @@ export const api = {
       request<{ grade: MoveGrade; correct: boolean }>(`/puzzles/${id}/attempt`, { uci }, signal),
     /** `seconds`: how long it took, for the time on the Progress page. */
     result: (id: string, solved: boolean, seconds?: number) => request<Puzzle>(`/puzzles/${id}/result`, { solved, seconds }),
+    /** Why the engine's move is the one, a move at a time. It takes the engine a few seconds the first time. */
+    why: (id: string, signal?: AbortSignal) => request<Walk>(`/puzzles/${id}/why`, undefined, signal),
     remove: (id: string) => request<{ removed: boolean }>(`/puzzles/${id}`, undefined, undefined, 'DELETE'),
   },
   courses: {

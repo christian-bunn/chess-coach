@@ -20,7 +20,7 @@ export interface BoardProps {
   badge: { square: string; classification: Classification } | null
   arrows: Arrow[]
   onMove: (uci: string) => void
-  /** Shown over the top of the board, e.g. what a previewed move is. */
+  /** Shown over the top of the board, for a drill that hides the pieces. Not for a move: it would cover them. */
   caption?: string
   /** Animate pieces to their new squares (off for instant previews). */
   animate?: boolean

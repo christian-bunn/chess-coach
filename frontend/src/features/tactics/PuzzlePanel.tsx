@@ -1,5 +1,7 @@
 import { Link } from '../../router'
 import { sans } from '../../board/game'
+import type { Walk } from '../../board/walk'
+import { Walkthrough } from '../../board/Walkthrough'
 import { Button, Callout, Chip, Icon } from '../../ui'
 import type { FullPuzzle, Recorded } from './api'
 import type { Solver } from './usePuzzle'
@@ -9,9 +11,11 @@ const PIECES: Record<string, string> = { p: 'pawn', n: 'knight', b: 'bishop', r:
 
 /** The puzzle's text and buttons, beside the board. `known`: the themes being practised, so the first hint, which
  * would only name one of them, is skipped. */
-export function PuzzlePanel({ puzzle, solver, recorded, known = [], number, next }: {
+export function PuzzlePanel({ puzzle, solver, recorded, known = [], number, walk, next }: {
   puzzle: FullPuzzle
   solver: Solver
+  /** Why the solution works, for when it's over. undefined: the engine is still on it. null: it couldn't be had. */
+  walk?: Walk | null
   /** What the answer did to the rating, once the server has said. */
   recorded: Recorded | null
   known?: string[]
@@ -39,7 +43,7 @@ export function PuzzlePanel({ puzzle, solver, recorded, known = [], number, next
 
       <div className="tactics-say" aria-live="polite">
         {done ? (
-          <Done puzzle={puzzle} solver={solver} recorded={recorded} praise={PRAISE[number % PRAISE.length]} />
+          <Done puzzle={puzzle} solver={solver} recorded={recorded} walk={walk} praise={PRAISE[number % PRAISE.length]} />
         ) : verdict?.text && (status === 'refused' || status === 'solving' || status === 'replying') ? (
           <Callout
             tone={verdict.result === 'wrong' ? 'bad' : verdict.result === 'right' ? 'good' : 'info'}
@@ -99,41 +103,31 @@ function Hint({ puzzle, solver, idea }: { puzzle: FullPuzzle; solver: Solver; id
   )
 }
 
-function Done({ puzzle, solver, recorded, praise }: {
+function Done({ puzzle, solver, recorded, walk, praise }: {
   puzzle: FullPuzzle
   solver: Solver
   recorded: Recorded | null
+  walk?: Walk | null
   praise: string
 }) {
   const { solved, hinted } = solver
   const title = !solved ? 'Now you know this one' : hinted ? 'Got there with a hint' : praise
-  // Before the first move the line starts with the opponent's.
-  const [, , , , , full] = puzzle.fen.split(' ')
-  const first = Number(full)
-  const opponentIsWhite = puzzle.side === 'black'
-  const names = sans(puzzle.moves, puzzle.fen)
+  // What the moves below say in the same words isn't said twice.
+  const story = puzzle.story.filter((line) => !walk?.steps.some((step) => step.text.includes(line)))
   return (
     <>
       <Callout tone={solved && !hinted ? 'good' : 'accent'} title={title}>
-        {puzzle.story.map((line) => <p key={line}>{line}</p>)}
+        {story.map((line) => <p key={line}>{line}</p>)}
       </Callout>
-      <div className="tactics-line" role="group" aria-label="The moves">
-        {names.map((san, i) => {
-          const white = opponentIsWhite === (i % 2 === 0)
-          const number = first + Math.floor((i + (opponentIsWhite ? 0 : 1)) / 2)
-          return (
-            <span key={i}>
-              {(white || i === 0) && <span className="muted">{number}{white ? '.' : '…'}</span>}
-              <button
-                type="button" className={`move ${solver.shown === i + 1 ? 'current' : ''}`} onClick={() => solver.look(i + 1)}
-                aria-label={`Show the board after ${san}`}
-              >
-                {san}
-              </button>
-            </span>
-          )
-        })}
-      </div>
+      {walk ? (
+        <Walkthrough
+          walk={walk} showing={{ ply: solver.shown - 1, aside: solver.aside }}
+          onStep={(step) => solver.look(step.ply + 1)} onAside={(aside) => solver.look(aside.at, aside)}
+        />
+      ) : (
+        <Line puzzle={puzzle} solver={solver} />
+      )}
+      {walk === undefined && <p className="muted walk-wait">Working out why it works…</p>}
       <div className="tactics-chips">
         {puzzle.themes.slice(0, 4).map((t) => (
           <Link key={t.tag} to={`/tactics/theme/${t.tag}`} title={`Practise: ${t.name}`}><Chip>{t.name}</Chip></Link>
@@ -141,5 +135,32 @@ function Done({ puzzle, solver, recorded, praise }: {
       </div>
       {recorded?.back_in && <p className="muted tactics-counted">This one comes back tomorrow, so you can get it then.</p>}
     </>
+  )
+}
+
+/** The moves of the solution, to step through: all there is until the engine has said why they work. */
+function Line({ puzzle, solver }: { puzzle: FullPuzzle; solver: Solver }) {
+  // Before the first move the line starts with the opponent's.
+  const [, , , , , full] = puzzle.fen.split(' ')
+  const first = Number(full)
+  const opponentIsWhite = puzzle.side === 'black'
+  return (
+    <div className="tactics-line" role="group" aria-label="The moves">
+      {sans(puzzle.moves, puzzle.fen).map((san, i) => {
+        const white = opponentIsWhite === (i % 2 === 0)
+        const number = first + Math.floor((i + (opponentIsWhite ? 0 : 1)) / 2)
+        return (
+          <span key={i}>
+            {(white || i === 0) && <span className="muted">{number}{white ? '.' : '…'}</span>}
+            <button
+              type="button" className={`move ${solver.shown === i + 1 ? 'current' : ''}`} onClick={() => solver.look(i + 1)}
+              aria-label={`Show the board after ${san}`}
+            >
+              {san}
+            </button>
+          </span>
+        )
+      })}
+    </div>
   )
 }

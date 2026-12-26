@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections import OrderedDict
+from dataclasses import asdict, dataclass
 
 import chess
 from fastapi import APIRouter, HTTPException, Request
@@ -10,15 +11,18 @@ from pydantic import BaseModel, Field
 
 from ..config import Settings
 from ..coach import describe_user_move
-from ..grading import RETRY_CLASSIFICATIONS, MoveGrade
+from ..engine import EngineService
+from ..grading import RETRY_CLASSIFICATIONS, MoveGrade, material_balance
 from ..puzzles import Puzzle, PuzzleStore
-from .common import MovesIn, activity, engine_service, grade_played, legal_move, replay
+from ..solution import walk
+from .common import MovesIn, activity, engine_service, grade_played, legal_move, once, replay
 
 router = APIRouter()
 
 
 def setup(state, settings: Settings) -> None:
     state.puzzles = PuzzleStore(settings.progress_dir / "puzzles.json")
+    state.mistakes_explained = OrderedDict()
 
 
 def signals(state) -> dict:
@@ -41,6 +45,8 @@ class AttemptOut:
     correct: bool
 
 
+# The grades of a move that the opponent could punish, as against one that only passed something up.
+PUNISHED = frozenset({"inaccuracy", "mistake", "blunder"})
 # A puzzle counts as solved by a move as good as the engine's, or nearly.
 SOLVED_GRADES = frozenset({"best", "great", "excellent", "book"})
 
@@ -121,6 +127,59 @@ async def attempt_puzzle(pid: str, body: AttemptIn, request: Request) -> Attempt
     grade = await grade_played(engine_service(request), board, move)
     grade.message = describe_user_move(grade, board)
     return AttemptOut(grade, grade.classification in SOLVED_GRADES or grade.delivers_mate)
+
+
+@router.get("/api/puzzles/{pid}/why")
+async def why(pid: str, request: Request) -> dict:
+    """Why the engine's move is the one: what it does, the reply the engine expects and what follows, and how
+    things stand after that. The line is the engine's own, as far as the move that wins what there is to win. The
+    page asks when a puzzle comes up, so it's ready when it's wanted."""
+    puzzle, engines = _puzzle(request, pid), engine_service(request)
+    return await once(request.app.state.mistakes_explained, f"{pid}:{puzzle.best}", lambda: _explain(puzzle, engines))
+
+
+async def _explain(puzzle: Puzzle, engines: EngineService) -> dict:
+    board = replay(puzzle.moves)
+    best = legal_move(board, puzzle.best)
+    after = board.copy()
+    after.push(best)
+    reply = (await engines.analyse(after)).best
+    line = [best, *(reply.pv[:4] if reply else ())]
+    found = await walk(
+        board, _as_far_as_it_pays(board, line), board.turn, engines,
+        alternatives=False, positional=True, punished=await _punished(engines, board, after, puzzle),
+    )
+    return asdict(found)
+
+
+async def _punished(engines: EngineService, board: chess.Board, after: chess.Board, puzzle: Puzzle) -> chess.Move | None:
+    """The reply that punished the move the student played in the game, if it lost something, and if the same reply
+    would be the same kind of move after the engine's (on `after`): still taking the same thing, or still taking
+    nothing."""
+    if puzzle.grade not in PUNISHED:
+        return None
+    try:
+        played = board.parse_uci(puzzle.played)
+    except ValueError:
+        return None
+    then = board.copy()
+    then.push(played)
+    reply = (await engines.analyse(then)).best
+    if reply is None or then.piece_at(reply.move.to_square) != after.piece_at(reply.move.to_square):
+        return None
+    return reply.move if then.piece_at(reply.move.from_square) == after.piece_at(reply.move.from_square) else None
+
+
+def _as_far_as_it_pays(board: chess.Board, line: list[chess.Move]) -> list[chess.Move]:
+    """`line` (the student's move, the reply, and so on), ending on a move of the student's: three moves, or five
+    if that's where the material is won."""
+    if len(line) < 3:
+        return line[:1]
+    student, probe, balance = board.turn, board.copy(stack=False), []
+    for move in line:
+        probe.push(move)
+        balance.append(material_balance(probe, student))
+    return line[:5] if len(line) >= 5 and balance[4] > balance[2] else line[:3]
 
 
 @router.post("/api/puzzles/{pid}/result")

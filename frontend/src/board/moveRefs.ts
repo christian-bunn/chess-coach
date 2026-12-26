@@ -11,7 +11,7 @@ export interface BoardPreview {
   played?: boolean
   /** The move's grade, shown on the piece that moved (with `played`). */
   badge?: Classification
-  /** Shown over the board, e.g. "White's move 11: pawn from c2 to c3". */
+  /** The move in words, for its tooltip: "White's move 11: pawn from c2 to c3". */
   label: string
   /** The engine's better move, drawn as a second arrow. */
   best?: { from: string; to: string }

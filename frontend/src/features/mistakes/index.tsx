@@ -1,11 +1,12 @@
 import { Chess } from 'chess.js'
 import { useEffect, useMemo, useState } from 'react'
 import type { Level } from '../../api'
-import { BEST_ARROW, MOVE_ARROW } from '../../board/arrows'
-import type { BoardProps } from '../../board/Board'
+import { BEST_ARROW, MOVE_ARROW, THREAT_ARROW } from '../../board/arrows'
+import type { BoardProps, Mark } from '../../board/Board'
 import { BoardStage } from '../../board/BoardStage'
-import { squaresOf } from '../../board/game'
+import { gameFrom, squaresOf } from '../../board/game'
 import type { BoardPreview } from '../../board/moveRefs'
+import type { WalkView } from '../../board/Walkthrough'
 import { useApp } from '../../state'
 import { playApi } from '../play/api'
 import { useCoachGame } from '../play/useCoachGame'
@@ -17,7 +18,10 @@ export default function MistakesPage() {
   // A solved puzzle played on is a graded game of its own, so the game in Play isn't touched.
   const played = useCoachGame(puzzles.refresh)
   const [preview, setPreview] = useState<BoardPreview | null>(null)
+  // A move of the explanation that's been chosen to look at, in place of the puzzle.
+  const [view, setView] = useState<WalkView | null>(null)
   useEffect(() => puzzles.refresh(), [])
+  useEffect(() => setView(null), [puzzles.puzzle?.id, puzzles.status, puzzles.playOn])
   // Who to play a solved puzzle on against, if there's been no game yet: the bot that suits the student's rating.
   const [suggested, setSuggested] = useState<Level | null>(null)
   useEffect(() => {
@@ -39,13 +43,34 @@ export default function MistakesPage() {
   const colour = puzzles.puzzle?.color ?? 'white'
   const last = played.plies.at(-1)
   const b = puzzles.board
+  // The explanation's line as far as the move being looked at, or as far as a different move and the answer to it.
+  const looking = useMemo(() => {
+    const walk = puzzles.why
+    if (!view || !walk || !puzzles.puzzle) return null
+    const line = walk.steps.map((s) => s.uci)
+    const step = view.aside ? undefined : walk.steps.find((s) => s.ply === view.ply)
+    const moves = view.aside ? [...line.slice(0, view.aside.at), ...view.aside.moves] : step ? line.slice(0, step.ply + 1) : null
+    if (!moves?.length) return null
+    const lastMove = squaresOf(moves[moves.length - 1])
+    const marks: Record<string, Mark> = {}
+    for (const square of step?.squares ?? []) if (square !== lastMove.from && square !== lastMove.to) marks[square] = 'info'
+    const arrows = (step?.arrows ?? []).map(([startSquare, endSquare]) => (
+      { startSquare, endSquare, color: step?.mine ? BEST_ARROW : THREAT_ARROW }
+    ))
+    return { game: gameFrom([...puzzles.puzzle.moves, ...moves]), lastMove, marks, arrows }
+  }, [view, puzzles.why, puzzles.puzzle])
   const board: BoardProps =
     preview && previewed
       ? {
           game: previewed, orientation: preview.orientation ?? colour, interactive: false, userColor: 'w',
-          lastMove: { from: preview.from, to: preview.to }, badge: null, onMove: () => {}, caption: preview.label, animate: false,
+          lastMove: { from: preview.from, to: preview.to }, badge: null, onMove: () => {}, animate: false,
           arrows: preview.played ? [] : [{ startSquare: preview.from, endSquare: preview.to, color: MOVE_ARROW }],
         }
+      : looking && !playingOn
+        ? {
+            ...looking, orientation: colour, interactive: false, userColor: colour === 'white' ? 'w' : 'b',
+            badge: null, onMove: () => {}, animate: false,
+          }
       : playingOn
         ? {
             game: played.game, orientation: played.userColor, userColor: played.userColor === 'white' ? 'w' : 'b',
@@ -86,6 +111,9 @@ export default function MistakesPage() {
         canPlayOn={puzzles.canPlayOn}
         onPlayOn={puzzles.startPlayOn}
         onPreview={setPreview}
+        why={playingOn ? null : puzzles.why}
+        view={view}
+        onView={setView}
       />
     </BoardStage>
   )

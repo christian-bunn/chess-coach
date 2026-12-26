@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Chess } from 'chess.js'
 import type { BoardProps, Mark } from '../../board/Board'
-import { BEST_ARROW } from '../../board/arrows'
+import { BEST_ARROW, THREAT_ARROW } from '../../board/arrows'
 import { gameFrom, squaresOf, toMove } from '../../board/game'
+import type { Aside, Walk } from '../../board/walk'
 import { tactics, type Answer, type TacticsPuzzle, type Verdict as Judged } from './api'
 
 /** What's said about the student's last move. unchecked: the server couldn't be asked. */
@@ -34,10 +35,13 @@ interface State {
   solved: boolean | null
   /** Looking back at an earlier position, once it's done. */
   view: number | null
+  /** With `view`: a different move from there, and the answer to it, in place of the solution's. */
+  aside: Aside | null
 }
 
 const fresh = (puzzle: TacticsPuzzle): State => ({
   puzzle, status: 'opening', ply: 0, tried: null, verdict: null, hint: 0, hinted: false, solved: null, view: null,
+  aside: null,
 })
 
 /** How long things stay on the board (ms). A run is about speed, so it hurries. */
@@ -58,22 +62,27 @@ export interface Solver {
   answers: number
   /** How many of the puzzle's moves are showing. */
   shown: number
+  /** What's showing after them in place of the solution, if anything. */
+  aside: Aside | null
   play: (uci: string) => void
   /** The next step of the hint, starting at `from` (2 to go straight to the piece). */
   giveHint: (from?: number) => void
   showSolution: () => void
-  look: (ply: number) => void
+  /** Once it's done: show the board after `ply` of the puzzle's moves, and then `aside`, if there is one. */
+  look: (ply: number, aside?: Aside) => void
 }
 
 /**
  * One puzzle on the board. `onAnswer` is called once, when the first answer is settled: at the first wrong move, when
  * the solution is asked for, or when the last move is found. In a run (`pace: 'run'`) a wrong move ends the puzzle: the
- * right one is shown for a moment. `onDone` is called when it's over.
+ * right one is shown for a moment. `onDone` is called when it's over. With `walk` (why the solution works), looking
+ * back at a move marks the squares it's about and draws what it threatens.
  */
 export function usePuzzle(
   puzzle: TacticsPuzzle,
-  { pace, onAnswer, onDone }: {
+  { pace, walk = null, onAnswer, onDone }: {
     pace: keyof typeof PACE
+    walk?: Walk | null
     onAnswer: (puzzle: TacticsPuzzle, answer: Answer) => void
     onDone?: (puzzle: TacticsPuzzle, solved: boolean) => void
   },
@@ -194,16 +203,17 @@ export function usePuzzle(
     change({ status: 'showing', tried: null, verdict: null, hint: 0 })
   }
 
-  const look = (ply: number) => {
-    if (state.status === 'done') change({ tried: null, view: Math.max(0, Math.min(last, ply)) })
+  const look = (ply: number, aside?: Aside) => {
+    if (state.status === 'done') change({ tried: null, view: Math.max(0, Math.min(last, ply)), aside: aside ?? null })
   }
 
   const shown = state.view ?? state.ply
+  const beyond = state.aside?.moves ?? (state.tried ? [state.tried] : [])
   const game = useMemo(
-    () => gameFrom([...puzzle.moves.slice(0, shown), ...(state.tried ? [state.tried] : [])], puzzle.fen),
-    [puzzle, shown, state.tried],
+    () => gameFrom([...puzzle.moves.slice(0, shown), ...beyond], puzzle.fen),
+    [puzzle, shown, state.aside, state.tried],
   )
-  const move = state.tried ?? (shown > 0 ? puzzle.moves[shown - 1] : null)
+  const move = beyond.at(-1) ?? (shown > 0 ? puzzle.moves[shown - 1] : null)
   const wanted = state.status === 'done' ? null : puzzle.moves[state.ply]
   const revealed = pace === 'run' && state.status === 'showing'
   const marks: Record<string, Mark> = {}
@@ -212,6 +222,14 @@ export function usePuzzle(
   const theirs = state.tried !== null || (shown > 0 && shown % 2 === 0)
   const right = state.status === 'replying' || (state.status === 'done' && state.view === null)
   if (move && theirs && right && !(pace === 'run' && state.solved === false)) marks[squaresOf(move).to] = 'good'
+  // Looking at a move of the solution: the squares its explanation talks about, and what it threatens.
+  const step = state.status === 'done' && !state.aside ? walk?.steps[shown - 1] : undefined
+  for (const square of step?.squares ?? []) {
+    if (!move || (square !== squaresOf(move).from && square !== squaresOf(move).to)) marks[square] ??= 'info'
+  }
+  const threats = (step?.arrows ?? []).map(([startSquare, endSquare]) => (
+    { startSquare, endSquare, color: step?.mine ? BEST_ARROW : THREAT_ARROW }
+  ))
 
   return {
     status: state.status,
@@ -222,6 +240,7 @@ export function usePuzzle(
     answer: Math.max(0, Math.floor((state.ply - 1) / 2)),
     answers: last / 2,
     shown,
+    aside: state.aside,
     play: (uci) => void play(uci),
     giveHint,
     showSolution,
@@ -238,7 +257,7 @@ export function usePuzzle(
       arrows:
         wanted && (state.hint === 3 || revealed)
           ? [{ startSquare: squaresOf(wanted).from, endSquare: squaresOf(wanted).to, color: BEST_ARROW }]
-          : [],
+          : threats,
       onMove: (uci) => void play(uci),
       // A new puzzle appears; it doesn't rearrange itself out of the last one. Looking back is quiet too.
       animate: state.status !== 'opening' && state.view === null,

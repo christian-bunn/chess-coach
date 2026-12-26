@@ -139,8 +139,6 @@ export function ReviewStage({
               ]
             : [],
           onMove: () => {},
-          // Only for a move from a comment: what's selected is described in the panel, and a caption covers pieces.
-          caption: preview?.label,
         }
 
   // The bar follows the position on the board: the move being looked at (or the position before it, when comparing

@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, type Classification, type MoveGrade, type Puzzle, type PuzzleSummary } from '../../api'
+import type { Walk } from '../../board/walk'
 
 /**
  * thinking: waiting for the student's move
@@ -45,6 +46,9 @@ export function usePuzzles() {
   const [scheduled, setScheduled] = useState<Puzzle | null>(null)
   const [playOn, setPlayOn] = useState<string[] | null>(null)
   const [loading, setLoading] = useState(false)
+  // Why the engine's move is the one, for the puzzle with this id (null: it couldn't be had).
+  const [why, setWhy] = useState<{ id: string; walk: Walk | null } | null>(null)
+  const explaining = useRef<AbortController | null>(null)
   const recorded = useRef(false)
   // When the puzzle came up, for how long it took.
   const shownAt = useRef(0)
@@ -66,6 +70,19 @@ export function usePuzzles() {
     setAttempt(null)
     setScheduled(null)
     setPlayOn(null)
+    // The engine needs a few seconds to say why its move is the one, so it's asked now, to be ready at the end.
+    explaining.current?.abort()
+    explaining.current = null
+    if (next && why?.id !== next.id) {
+      const controller = (explaining.current = new AbortController())
+      const { id } = next
+      api.puzzles.why(id, controller.signal).then(
+        (walk) => setWhy({ id, walk }),
+        () => {
+          if (!controller.signal.aborted) setWhy({ id, walk: null })
+        },
+      )
+    }
   }
 
   const fetching = async (get: () => Promise<Puzzle | null>) => {
@@ -176,6 +193,8 @@ export function usePuzzles() {
 
   return {
     summary, list, puzzle, status, attempt, scheduled, playOn, loading, board,
+    /** undefined: the engine is still on it. */
+    why: puzzle && why?.id === puzzle.id ? why.walk : undefined,
     canPlayOn: status === 'right' && playOn === null,
     refresh, next, open, close, play, tryAgain, showSolution, startPlayOn, remove,
   }

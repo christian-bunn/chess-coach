@@ -7,6 +7,8 @@ import { moveLabel, type Ply } from '../../board/game'
 import type { PuzzleStatus } from './usePuzzles'
 import { MoveList } from '../../board/MoveList'
 import { MoveRefText } from '../../board/MoveRefText'
+import type { Walk } from '../../board/walk'
+import { Walkthrough, type WalkView } from '../../board/Walkthrough'
 
 /** The game played on from a solved puzzle: its moves, and how it stands ("Your move.", "Checkmate. You win!"). */
 export interface PlayOn {
@@ -37,6 +39,11 @@ interface PuzzlePanelProps {
   onRemove: () => void
   /** Show a move mentioned in the text on the board (null: back to the puzzle). */
   onPreview: (move: MoveRef | null) => void
+  /** Why the engine's move is the one. undefined: the engine is still on it. null: there's nothing to show. */
+  why: Walk | null | undefined
+  /** The move of that explanation that's on the board, if one is. */
+  view: WalkView | null
+  onView: (view: WalkView | null) => void
 }
 
 
@@ -133,6 +140,9 @@ function PuzzleCard({
   onShowSolution,
   onRemove,
   onPreview,
+  why,
+  view,
+  onView,
 }: PuzzlePanelProps & { puzzle: Puzzle }) {
   const finished = status === 'right' || status === 'shown'
   const index = puzzle.moves.length
@@ -186,6 +196,16 @@ function PuzzleCard({
             <MoveRefText text={`In the game: ${puzzle.comment}`} context={played} onPreview={onPreview} />
           </p>
         )}
+        {finished && why && (
+          <Walkthrough
+            walk={why} title={`Why the engine plays ${why.steps[0]?.san ?? puzzle.best_san}`}
+            showing={view ?? { ply: null, aside: null }}
+            // Choosing the move that's showing puts the puzzle back.
+            onStep={(step) => onView(view && !view.aside && view.ply === step.ply ? null : { ply: step.ply, aside: null })}
+            onAside={(aside) => onView({ ply: null, aside })}
+          />
+        )}
+        {finished && why === undefined && <p className="muted walk-wait">Working out why…</p>}
         {schedule && <p className="muted">{schedule}</p>}
         {playOn && (
           <div className="play-on">

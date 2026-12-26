@@ -9,6 +9,7 @@ import { PuzzlePanel } from './PuzzlePanel'
 import { RatingBadge, type OwnRating } from './RatingBadge'
 import { useKeys } from './useKeys'
 import { usePuzzle } from './usePuzzle'
+import { useWhy } from './useWhy'
 
 type Mark = 'good' | 'half' | 'bad'
 interface Result { puzzle: FullPuzzle; mark: Mark }
@@ -106,8 +107,10 @@ function Solving({ title, back, puzzle, source, known, count, rated, results, on
       (e: Error) => shown.current === answered && setFailed({ error: e.message, retry: () => send(answered, answer) }),
     )
   }
+  const walk = useWhy(puzzle.id)
   const solver = usePuzzle(puzzle, {
     pace: 'practice',
+    walk,
     onAnswer: (_, answer) => {
       onResult({ puzzle, mark: !answer.solved ? 'bad' : answer.hinted ? 'half' : 'good' })
       send(puzzle, answer)
@@ -136,7 +139,7 @@ function Solving({ title, back, puzzle, source, known, count, rated, results, on
         {rated && <RatingBadge {...(recorded?.result ?? rated)} change={mine?.change ?? null} />}
         <Dots results={results} count={count} />
         <PuzzlePanel
-          puzzle={puzzle} solver={solver} recorded={mine} known={known} number={results.length}
+          puzzle={puzzle} solver={solver} recorded={mine} known={known} number={results.length} walk={walk}
           next={{ label: lastOne ? 'See how you did' : 'Next puzzle', go, busy: wanted && !failed }}
         />
         {failed && <Failed error={failed.error} onRetry={failed.retry} />}

@@ -283,6 +283,16 @@
   flex-wrap: wrap;
   gap: 10px;
 }
+/* Beside the board the panel scrolls, and the way on stays in sight under a long explanation. */
+@media (min-width: 1101px) {
+  .tactics-buttons.after {
+    position: sticky;
+    bottom: -16px;
+    margin: auto -4px -16px;
+    padding: 12px 4px 16px;
+    background: linear-gradient(to bottom, transparent, var(--surface) 12px);
+  }
+}
 
 /* A theme, before its puzzles */
 

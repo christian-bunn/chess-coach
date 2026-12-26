@@ -194,6 +194,13 @@ def test_puzzles_from_mistakes(client, tmp_path):
     assert [p["id"] for p in client.get("/api/puzzles/all").json()] == [pid]
     assert client.get(f"/api/puzzles/{pid}").json() == puzzle
     assert client.get("/api/puzzles/nope").status_code == 404
+    # Why the engine's move is the one: it takes the pawn, and what follows is the engine's own line.
+    why = client.get(f"/api/puzzles/{pid}/why").json()
+    assert why["steps"][0]["san"] == "2.exd5" and why["steps"][0]["mine"]
+    assert why["steps"][0]["text"].startswith("Trades pawns.")  # the queen takes back
+    assert len(why["steps"]) in (1, 3, 5) and all(step["text"] for step in why["steps"])
+    assert client.get(f"/api/puzzles/{pid}/why").json() == why
+    assert client.get("/api/puzzles/nope/why").status_code == 404
     wrong = client.post(f"/api/puzzles/{pid}/attempt", json={"uci": "d1g4"}).json()
     assert not wrong["correct"] and wrong["grade"]["classification"] == "blunder"
     right = client.post(f"/api/puzzles/{pid}/attempt", json={"uci": "e4d5"}).json()

@@ -6,21 +6,26 @@ isn't in the solution (`check`), and says how the puzzle went (`result`), which 
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import asdict
 from typing import Literal
 
+import chess
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from ..config import Settings
 from ..endgames import load_mates
+from ..engine import EngineService
 from ..lessons import lesson_for_theme
+from ..solution import walk
 from ..tactics import (
-    CLIMB, GROUPS, MIX, TELLING, THEMES, PuzzleSet, Shown, TacticsStore, Verdict, example, judge, load_puzzles, story,
+    CLIMB, GROUPS, MIX, TELLING, THEMES, PuzzleSet, Shown, TacticsStore, Verdict, example, judge, load_puzzles, settled,
+    story,
 )
 from ..tactics import Puzzle as TacticsPuzzle
 from ..today import Tactics, Theme
-from .common import activity, engine_service, legal_move
+from .common import activity, engine_service, legal_move, once
 
 router = APIRouter(prefix="/api/tactics")
 
@@ -34,6 +39,7 @@ def setup(state, settings: Settings) -> None:
     state.tactics = TacticsStore(
         settings.progress_dir / "tactics.json", load_puzzles(), start=lambda: state.profile.profile.rating
     )
+    state.tactics_explained = OrderedDict()
 
 
 def signals(state) -> dict:
@@ -164,6 +170,22 @@ async def check(pid: str, body: CheckIn, request: Request) -> Verdict:
         raise HTTPException(400, "The puzzle is already finished by then")
     move = legal_move(puzzle.board(body.answer), body.uci)
     return await judge(puzzle, body.answer, move, engine_service(request).look)
+
+
+async def _explain(puzzle: TacticsPuzzle, engine: EngineService) -> dict:
+    board = chess.Board(puzzle.fen)
+    line = [chess.Move.from_uci(uci) for uci in puzzle.moves]
+    # The story already says what's won, when it can tell from the moves; if it can't, the engine says how it stands.
+    return asdict(await walk(board, line, not board.turn, engine, result=not settled(puzzle)))
+
+
+@router.get("/puzzles/{pid}/why")
+async def why(pid: str, request: Request) -> dict:
+    """Why the solution works, a move at a time: what each move does, what happens if the opponent does something
+    else, and what's wrong with the move that looks more natural. The page asks as soon as a puzzle is on the board,
+    so it's ready by the time it's solved; asked again, it's the same answer and costs nothing."""
+    puzzle, engine = _puzzle(request, pid), engine_service(request)
+    return await once(request.app.state.tactics_explained, pid, lambda: _explain(puzzle, engine))
 
 
 class ResultIn(BaseModel):

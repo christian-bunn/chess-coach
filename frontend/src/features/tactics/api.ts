@@ -1,5 +1,6 @@
 import { request } from '../../api'
 import type { Side } from '../../board/game'
+import type { Walk } from '../../board/walk'
 
 // Mirrors backend/app/routes/tactics.py.
 
@@ -113,6 +114,8 @@ export const tactics = {
   missed: () => request<FullPuzzle[]>('/tactics/missed'),
   puzzles: (ids: string[]) =>
     request<FullPuzzle[]>(`/tactics/puzzles?${ids.map((id) => `id=${encodeURIComponent(id)}`).join('&')}`),
+  /** Why the solution works, a move at a time. It takes the engine a few seconds the first time. */
+  why: (id: string, signal?: AbortSignal) => request<Walk>(`/tactics/puzzles/${id}/why`, undefined, signal),
   /** Whether a move that isn't in the solution will do anyway. `answer`: which of the student's moves it is, from 0. */
   check: (id: string, answer: number, uci: string, signal?: AbortSignal) =>
     request<Verdict>(`/tactics/puzzles/${id}/check`, { answer, uci }, signal),

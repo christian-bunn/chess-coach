@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
+from collections import OrderedDict
+from collections.abc import Awaitable, Callable
+from typing import TypeVar
+
 import chess
 from fastapi import HTTPException, Request
 from pydantic import BaseModel, Field
@@ -10,6 +15,23 @@ from ..activity import ActivityLog
 from ..engine import EngineService
 from ..grading import MoveGrade, grade_move
 from ..openings import mark_book
+
+
+T = TypeVar("T")
+KEPT = 64  # answers kept by `once`
+
+
+async def once(kept: OrderedDict[str, asyncio.Task[T]], key: str, work: Callable[[], Awaitable[T]]) -> T:
+    """The answer to something slow that may be asked for twice (by a page getting ready, and again when it's
+    wanted): worked out once, and kept in `kept` for whoever asks next. An answer that failed is worked out again."""
+    task = kept.get(key)
+    if task is None or (task.done() and (task.cancelled() or task.exception() is not None)):
+        task = kept[key] = asyncio.ensure_future(work())
+        while len(kept) > KEPT:
+            kept.popitem(last=False)
+    kept.move_to_end(key)
+    # Shielded: the page moving on shouldn't stop the work for whoever asks next.
+    return await asyncio.shield(task)
 
 
 class MovesIn(BaseModel):
