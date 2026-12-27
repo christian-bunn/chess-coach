@@ -82,7 +82,7 @@ function Player({ lesson }: { lesson: Lesson }) {
   })
 
   return (
-    <BoardStage title={lesson.title} back={BACK} board={board} taken={false}>
+    <BoardStage title={lesson.title} back={BACK} board={board} taken={false} flipKey={`${lesson.id} ${index}`}>
       <StepLine total={lesson.steps.length} at={index} reached={furthest} finished={run.finished} onPick={run.goTo} />
       {run.finished ? (
         <Finished lesson={lesson} firstTry={run.firstTry} onAgain={run.restart} />

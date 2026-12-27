@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Eval } from '../api'
+import { useRoute } from '../router'
 import { BackLink, Button } from '../ui'
 import { isTyping } from '../ui/keys'
 import { useTitle } from '../ui/title'
@@ -35,16 +36,45 @@ export interface StageProps {
    * student flips it, and expected to pass that back as `board.orientation`. Without it the flip lasts as long as
    * the page does. */
   onFlip?: (facing: Side) => void
+  /** What a flip belongs to, on a page that shows one thing after another (the next puzzle, a new game): each has
+   * its own, and so starts the right way round. Without it, the flip belongs to the page's address. */
+  flipKey?: string
   /** The panel beside the board. */
   children: ReactNode
 }
 
+// A flip is remembered with what it was made on for as long as the window is open, so a reload, or coming back to
+// the page, finds the board the way it was left. (Only flipped boards are written down.)
+const FLIPS = 'chess-coach.flip.'
+function wasFlipped(key: string): boolean {
+  try {
+    return sessionStorage.getItem(FLIPS + key) === '1'
+  } catch {
+    return false
+  }
+}
+function keepFlip(key: string, flipped: boolean) {
+  try {
+    if (flipped) sessionStorage.setItem(FLIPS + key, '1')
+    else sessionStorage.removeItem(FLIPS + key)
+  } catch {
+    // for this page only, then
+  }
+}
+
 /** Every page with a board: the board on one side, big, and a panel beside it (below it on a phone). */
 export function BoardStage({
-  title, meta, back, actions, board, evaluation, clock = null, names, toMove = null, taken = true, under, onFlip, children,
+  title, meta, back, actions, board, evaluation, clock = null, names, toMove = null, taken = true, under, onFlip, flipKey,
+  children,
 }: StageProps) {
   useTitle(title)
-  const [flipped, setFlipped] = useState(false)
+  const { path } = useRoute()
+  const flipOf = flipKey ?? path
+  const [kept, setKept] = useState(() => ({ of: flipOf, flipped: wasFlipped(flipOf) }))
+  // Something else is on the board now (the next puzzle, another game): its own flip, at once.
+  const flip = kept.of === flipOf ? kept : { of: flipOf, flipped: wasFlipped(flipOf) }
+  if (flip !== kept) setKept(flip)
+  const flipped = flip.flipped
   const [sounds, setSounds] = useState(soundsOn)
   // F turns the board round, as it does on the big chess sites.
   useEffect(() => {
@@ -59,7 +89,11 @@ export function BoardStage({
   const facing: Side = !onFlip && flipped ? other(board.orientation) : board.orientation
   // The latest of each, for the key.
   const turn = useRef(() => {})
-  turn.current = () => (onFlip ? onFlip(other(facing)) : setFlipped((f) => !f))
+  turn.current = () => {
+    if (onFlip) return onFlip(other(facing))
+    keepFlip(flipOf, !flipped)
+    setKept({ of: flipOf, flipped: !flipped })
+  }
   const material = taken ? captures(board.game) : null
   const edge = (side: Side) => (
     <div className="board-edge">

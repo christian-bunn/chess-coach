@@ -42,6 +42,8 @@ interface ReviewStageProps {
   headers?: Record<string, string | null | undefined>
   /** The game's own page on Chess.com or Lichess. */
   link?: { href: string; label: string } | null
+  /** What a flip of the board belongs to, where the page's address doesn't say (the review after a game in Play). */
+  flipKey?: string
 }
 
 const AUTOPLAY = 1000 // milliseconds a move
@@ -54,7 +56,7 @@ function showBoard() {
 /** A game gone over move by move: its story, the graph, the moments that mattered, and trying them again. */
 export function ReviewStage({
   review, title = 'Game review', subtitle, back, onClose, closeLabel = 'Back to the game', actions, report: known, start, startWithBest = false,
-  onMove, address, headers, link,
+  onMove, address, headers, link, flipKey,
 }: ReviewStageProps) {
   const last = review.plies.length
   const opensAt = start !== undefined && Number.isInteger(start) && start >= 0 && start <= last ? start : null
@@ -197,7 +199,8 @@ export function ReviewStage({
   const looked = useMemo(() => (look ? previewMove(review, look) : null), [review, look])
   const trying = look === null ? practice.board : null
   const shown = preview ?? (trying ? null : look !== null ? looked : viewed)
-  const game = useMemo(() => new Chess(shown?.fen), [shown])
+  // Before the first move there's no move to show: the position the game began from, set up or not.
+  const game = useMemo(() => new Chess(shown?.fen ?? review.fen ?? undefined), [shown, review.fen])
   const board: BoardProps =
     trying && !preview
       ? {
@@ -273,6 +276,7 @@ export function ReviewStage({
     <BoardStage
       title={title}
       back={back}
+      flipKey={flipKey}
       meta={
         <>
           {subtitle && <span>{subtitle}</span>}

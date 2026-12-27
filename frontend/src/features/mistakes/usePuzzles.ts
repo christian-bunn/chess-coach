@@ -42,9 +42,9 @@ const reason = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** The piece or the move of the puzzle's own solution, in words. */
 function pointAt(puzzle: Puzzle, level: 2 | 3): string {
-  if (level === 3) return `The engine's move is ${moveLabel(puzzle.moves.length, puzzle.best_san)}.`
+  if (level === 3) return `The engine's move is ${moveLabel(puzzle.moves.length, puzzle.best_san, puzzle.fen)}.`
   const { from } = squaresOf(puzzle.best)
-  const piece = gameFrom(puzzle.moves).get(from as Parameters<Chess['get']>[0])
+  const piece = gameFrom(puzzle.moves, puzzle.fen).get(from as Parameters<Chess['get']>[0])
   return `Look at your ${piece ? PIECES[piece.type] : 'piece'} on ${from}.`
 }
 
@@ -52,7 +52,8 @@ function pointAt(puzzle: Puzzle, level: 2 | 3): string {
  * "Learn from your mistakes": puzzles from the student's own games, with spaced repetition. Only the first
  * answer to a puzzle counts for its schedule: found at the first try, it comes back later than last time;
  * a wrong first try, or being shown the move, brings it back tomorrow. Once it's over the student can choose to play
- * on from it (startPlayOn): `playOn` is then the game so far, for the opponent to play on from.
+ * on from it (startPlayOn): `playOn` is then the game so far (from the puzzle's `fen`, if it has one), for the opponent
+ * to play on from.
  */
 export function usePuzzles() {
   const [summary, setSummary] = useState<PuzzleSummary | null>(null)
@@ -243,7 +244,7 @@ export function usePuzzles() {
     setHint((h) => ({ ...h, loading: true }))
     let text: string | null = null
     try {
-      const found = await api.hint({ moves: puzzle.moves, student_color: puzzle.color, level }, controller.signal)
+      const found = await api.hint({ moves: puzzle.moves, student_color: puzzle.color, level, fen: puzzle.fen }, controller.signal)
       // Looking again, the engine may like another move just as much. The hints lead to the puzzle's own solution.
       const same = level === 1 || (level === 2 ? found.square === squaresOf(puzzle.best).from : found.move === puzzle.best)
       if (same) text = found.text
@@ -262,7 +263,7 @@ export function usePuzzles() {
   // The game as it stands after the move that solved it, or after the solution.
   const solvedWith = status === 'right' ? tried : status === 'shown' ? (puzzle?.best ?? null) : null
   const over = useMemo(
-    () => puzzle !== null && solvedWith !== null && gameFrom([...puzzle.moves, solvedWith]).isGameOver(),
+    () => puzzle !== null && solvedWith !== null && gameFrom([...puzzle.moves, solvedWith], puzzle.fen).isGameOver(),
     [puzzle, solvedWith],
   )
   const canPlayOn = solvedWith !== null && !over && playOn === null
@@ -285,7 +286,7 @@ export function usePuzzles() {
     const last = moves.at(-1)
     const hinted = status === 'thinking' ? hint.level : 0
     return {
-      game: gameFrom(moves),
+      game: gameFrom(moves, puzzle.fen),
       interactive: status === 'thinking',
       lastMove: last ? squaresOf(last) : null,
       solution: status === 'shown' || hinted === 3 ? squaresOf(puzzle.best) : null,

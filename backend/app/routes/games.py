@@ -74,7 +74,8 @@ async def games(request: Request) -> list[dict]:
 @router.get("/{gid}")
 async def game(gid: str, request: Request) -> dict:
     """One game in full: its summary, plus `uci` (the moves), `clocks`, `snapshot` (the review) and `report`
-    (insights.game_report). The last two are null until it's been analysed."""
+    (insights.game_report). The last two are null until it's been analysed, but a game from a set position has
+    a `snapshot` with no grades in it before then, for its `fen`."""
     library = _library(request)
     found = library.get(gid)
     if found is None:

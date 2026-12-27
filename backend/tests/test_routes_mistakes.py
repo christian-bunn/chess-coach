@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 
+import chess
 import pytest
 from fastapi.testclient import TestClient
 
@@ -85,18 +86,65 @@ def test_the_game_a_puzzle_is_from(client, pid):
     assert client.get("/api/puzzles/nope/game").status_code == 404
 
 
-def test_a_mistake_from_a_set_position_isnt_made_into_a_puzzle(client):
-    body = {"moves": ["a1a2"], "fen": "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"}  # missing mate in one
-    assert client.post("/api/puzzles", json=body).json() == {"saved": False, "id": None}
-    assert client.app.state.puzzles.all() == []
+def played_from(client, fen, moves):
+    plies = [{"uci": uci, "san": "", "grade": None} for uci in moves]
+    return client.app.state.library.add_played(
+        {"plies": plies, "evals": [], "userColor": "white", "result": None, "fen": fen},
+        opponent="Rosie", opponent_rating=1000, mode="coached",
+    )
+
+
+def test_a_mistake_from_a_set_position(client):
+    fen = "6k1/5ppp/8/8/8/8/5PPP/R5K1 b - - 0 23"
+    body = {"moves": ["g8h8", "a1a2"], "fen": fen}  # missing mate in one
+    saved = client.post("/api/puzzles", json=body).json()
+    assert saved["saved"]
+    pid = saved["id"]
+    puzzle = client.get(f"/api/puzzles/{pid}").json()
+    assert (puzzle["fen"], puzzle["moves"], puzzle["color"], puzzle["best"]) == (fen, ["g8h8"], "white", "a1a8")
+    assert puzzle["comment"] == "You missed checkmate in one!"
+
+    right = client.post(f"/api/puzzles/{pid}/attempt", json={"uci": "a1a8"}).json()
+    assert right["correct"] and right["grade"]["delivers_mate"]
+    assert not client.post(f"/api/puzzles/{pid}/attempt", json={"uci": "a1a3"}).json()["correct"]
+    assert client.post(f"/api/puzzles/{pid}/attempt", json={"uci": "e2e4"}).status_code == 400
+    assert client.get(f"/api/puzzles/{pid}/why").json()["steps"][0]["san"] == "24.Ra8#"
+    asked = {"moves": puzzle["moves"], "fen": fen, "student_color": "white", "level": 3}
+    assert client.post("/api/hint", json=asked).json()["move"] == "a1a8"
+
+    assert client.get(f"/api/puzzles/{pid}/game").status_code == 404
+    played_from(client, fen.replace("5PPP", "6PP"), ["g8h8", "a1a2"])  # the same moves from somewhere else
+    played_from(client, fen, ["h7h6", "a1a2"])  # and other moves from here
+    assert client.get(f"/api/puzzles/{pid}/game").status_code == 404
+    gid = played_from(client, fen, ["g8h8", "a1a2"])
+    assert client.get(f"/api/puzzles/{pid}/game").json() == {"id": gid, "move": 2}
+
+
+def test_the_first_move_from_a_set_position(client):
+    body = {"moves": ["a1a2"], "fen": "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"}
+    pid = client.post("/api/puzzles", json=body).json()["id"]
+    assert client.get(f"/api/puzzles/{pid}").json()["moves"] == []
+    assert client.post(f"/api/puzzles/{pid}/attempt", json={"uci": "a1a8"}).json()["correct"]
+
+
+def test_the_same_position_from_two_starts_is_one_puzzle(client):
+    first = client.post("/api/puzzles", json={"moves": ["e2e4", "d7d5", "d1g4"], "fen": chess.STARTING_FEN}).json()
+    assert client.get(f"/api/puzzles/{first['id']}").json()["fen"] is None  # the normal start, written out
+    board = chess.Board()
+    for uci in FOUND:
+        board.push_uci(uci)
+    assert client.post("/api/puzzles", json={"moves": ["d1g4"], "fen": board.fen()}).json() == first
+    [puzzle] = client.get("/api/puzzles/all").json()
+    assert puzzle["moves"] == FOUND and puzzle["lapses"] == 1
+
+
+def test_an_impossible_position_is_refused(client):
+    body = {"moves": ["e2e4"], "fen": "8/8/8/8/8/8/4P3/8 w - - 0 1"}
+    assert client.post("/api/puzzles", json=body).status_code == 400
 
 
 def test_a_game_from_a_set_position_isnt_it(client, pid):
     # The same moves, but White starts without a queen's knight.
     fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/R1BQKBNR w KQkq - 0 1"
-    plies = [{"uci": uci, "san": "", "grade": None} for uci in [*FOUND, "d1g4"]]
-    client.app.state.library.add_played(
-        {"plies": plies, "evals": [], "userColor": "white", "result": None, "fen": fen},
-        opponent="Rosie", opponent_rating=1000, mode="coached",
-    )
+    played_from(client, fen, [*FOUND, "d1g4"])
     assert client.get(f"/api/puzzles/{pid}/game").status_code == 404

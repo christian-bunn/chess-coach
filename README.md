@@ -82,8 +82,9 @@ possible. Afterwards: a rematch with the same colours or swapped.
 
 A game can also start from any position: paste one on the New game page, set one up on the analysis board, or
 play on from a puzzle, a course line or a move in a review. The bot moves first if it's its turn. A game from a
-set-up position is kept and reviewed like any other, but one side may start well ahead, so it never counts
-towards your rating, your record against the bot, the milestones or your results.
+set-up position is kept and reviewed like any other, and its mistakes become puzzles like any other's, but one
+side may start well ahead, so it never counts towards your rating, your record against the bot, the milestones
+or your results.
 
 ### Tactics
 
@@ -137,8 +138,9 @@ towards your rating, your record against the bot, the milestones or your results
 
 ### Analyse
 
-- **Your games:** everything you play here, and games you bring in from Chess.com, Lichess or a PGN file. They're
-  graded in the background by a second engine that waits whenever you're using the first.
+- **Your games:** everything you play here, and games you bring in from Chess.com, Lichess or a PGN file,
+  including games that start from a set-up position. They're graded in the background by a second engine that
+  waits whenever you're using the first.
 - **The review:** the story first (accuracy by phase, where the game turned, and one thing to work on, with a
   button to practise it), then the graph, the moments worth trying again, and every move. The move you're on has
   the coach's comment, the engine's better line and what the move allowed, each move of them pointable. N and P
@@ -177,7 +179,7 @@ Press **?** on any page for the list. The ones that work on every board:
 |---|---|
 | Left, Right | Back and forward through the moves, while you're solving or playing too |
 | Up, Down (or Home, End) | The first and the last position |
-| F | Turn the board round |
+| F | Turn the board round. It stays turned for that game, puzzle or page, through a reload, until you turn it back |
 | Right-click and drag | Draw an arrow (Shift: red, Alt: blue, Ctrl: yellow) |
 | Right-click | Circle a square |
 | Enter, Space | The page's main button |

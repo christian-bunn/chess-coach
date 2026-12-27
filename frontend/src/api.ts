@@ -141,6 +141,8 @@ export interface Puzzle {
   id: string
   /** The game up to the puzzle position (UCI); the student is to move. */
   moves: string[]
+  /** Where the moves start from, if the game began from a position that was set up. */
+  fen?: string | null
   color: 'white' | 'black'
   /** What the student played there in the game. */
   played: string
@@ -286,8 +288,8 @@ export const api = {
     /** Every puzzle, the soonest due first. */
     all: () => request<Puzzle[]>('/puzzles/all'),
     get: (id: string) => request<Puzzle>(`/puzzles/${id}`),
-    /** Save the last move in `moves` as a puzzle, if it was a mistake (the backend checks). */
-    save: (moves: string[]) => request<{ saved: boolean; id: string | null }>('/puzzles', { moves }),
+    /** Save the last move in `moves` (from the start or from `fen`) as a puzzle, if it was a mistake (the backend checks). */
+    save: (moves: string[], fen?: string | null) => request<{ saved: boolean; id: string | null }>('/puzzles', { moves, fen }),
     attempt: (id: string, uci: string, signal?: AbortSignal) =>
       request<{ grade: MoveGrade; correct: boolean; close: boolean }>(`/puzzles/${id}/attempt`, { uci }, signal),
     /** `seconds`: how long it took, for the time on the Progress page. */
@@ -295,7 +297,7 @@ export const api = {
     /** Why the engine's move is the one, a move at a time. It takes the engine a few seconds the first time. */
     why: (id: string, signal?: AbortSignal) => request<Walk>(`/puzzles/${id}/why`, undefined, signal),
     remove: (id: string) => request<{ removed: boolean }>(`/puzzles/${id}`, undefined, undefined, 'DELETE'),
-    /** The game it's from, and the move in it (1 = White's first). An error if that game isn't kept here. */
+    /** The game it's from, and the move in it (1 = the first). An error if that game isn't kept here. */
     game: (id: string, signal?: AbortSignal) => request<{ id: string; move: number }>(`/puzzles/${id}/game`, undefined, signal),
   },
   courses: {

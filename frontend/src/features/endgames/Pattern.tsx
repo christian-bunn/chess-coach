@@ -280,6 +280,7 @@ function Solve({ pattern, index, onAgain }: { pattern: PatternDetail; index: num
   return (
     <BoardStage
       title={pattern.name} back={BACK} board={board} taken={false} meta={<span>{index + 1} of {pattern.exercises.length}</span>}
+      flipKey={`${pattern.id} ${index}`}
       under={<StepButtons at={look.at} of={moves.length} onStep={look.step} />}
     >
       <div className="endgames-panel">

@@ -42,6 +42,7 @@ MAX_PLIES = 600
 MIN_PLIES = 4  # anything shorter was abandoned before it began
 MAX_MONTHS = 36  # how far back to look on Chess.com, one request a month
 MAX_TEXT = 80  # characters kept of a name or a header
+MAX_FEN = 100  # and of a position, which can be a little longer
 
 # A name on either site. Nothing in it can change the address it's put into.
 _USERNAME = re.compile(r"[A-Za-z0-9_-]{2,30}")
@@ -53,7 +54,7 @@ class ImportProblem(Exception):
 
 @dataclass
 class ImportedGame:
-    """One finished standard game, from the student's side."""
+    """One finished game by the ordinary rules, from the student's side."""
 
     id: str  # made from the players, the date and the moves, so the same game is the same id wherever it came from
     source: Literal["chess.com", "lichess", "pgn"]
@@ -72,6 +73,7 @@ class ImportedGame:
     eco: str | None
     moves: list[str]  # UCI
     clocks: list[float | None] | None  # seconds the player had left after each move
+    fen: str | None = None  # the position it began from, if that was set up
 
 
 @dataclass
@@ -87,7 +89,7 @@ class UnclearGame:
 class ImportResult:
     games: list[ImportedGame] = field(default_factory=list)  # new ones, the newest first
     duplicates: int = 0  # already imported
-    skipped: Counter[str] = field(default_factory=Counter)  # reason -> games: "variant", "unfinished", "short", "unreadable"
+    skipped: Counter[str] = field(default_factory=Counter)  # reason -> games: see text()
     unclear: list[UnclearGame] = field(default_factory=list)
     note: str | None = None  # anything else the student should know
 
@@ -98,7 +100,7 @@ class ImportResult:
             parts.append(f"{_count(self.duplicates, 'game')} you already had.")
         reasons = {
             "variant": "not standard chess", "unfinished": "not finished", "short": "too short to learn from",
-            "unreadable": "couldn't be read",
+            "unreadable": "couldn't be read", "position": "from a position that can't come up in a game",
         }
         if self.skipped:
             parts.append("Left out: " + ", ".join(f"{n} {reasons[why]}" for why, n in self.skipped.items()) + ".")
@@ -125,18 +127,21 @@ class _Raw:
     clocks: list[float | None]
     board: chess.Board  # the final position
     problem: str | None  # why it can't be used
+    fen: str | None  # the position it began from, if that was set up
 
 
 _HEADERS = frozenset({
     "White", "Black", "Result", "Date", "UTCDate", "UTCTime", "WhiteElo", "BlackElo", "TimeControl", "Termination",
     "Link", "Site", "Variant", "FEN",
 })
+# The names for the ordinary rules. The last is Lichess's, for a game from a position that was set up.
+_STANDARD = frozenset({"", "standard", "chess", "from position"})
 _RESULTS = {"1-0": "white", "0-1": "black", "1/2-1/2": None}
 
 
-def _clean(text: str) -> str:
+def _clean(text: str, limit: int = MAX_TEXT) -> str:
     """A header's text, fit to show: one line, no control characters, not too long."""
-    return "".join(c for c in text if c.isprintable()).strip()[:MAX_TEXT]
+    return "".join(c for c in text if c.isprintable()).strip()[:limit]
 
 
 class _Reader(chess.pgn.BaseVisitor[_Raw]):
@@ -147,19 +152,26 @@ class _Reader(chess.pgn.BaseVisitor[_Raw]):
         self.moves: list[str] = []
         self.clocks: list[float | None] = []
         self.board = chess.Board()
+        self.fen: str | None = None
         self.problem: str | None = None
 
     def visit_header(self, tagname: str, tagvalue: str) -> None:
         if tagname in _HEADERS:
-            self.headers[tagname] = _clean(tagvalue)
+            self.headers[tagname] = _clean(tagvalue, MAX_FEN if tagname == "FEN" else MAX_TEXT)
 
     def end_headers(self):
-        variant = self.headers.get("Variant", "").lower()
-        fen = self.headers.get("FEN")
-        if variant not in ("", "standard", "chess") or (fen and fen != chess.STARTING_FEN):
+        if self.headers.get("Variant", "").lower() not in _STANDARD:
             self.problem = "variant"
-            return chess.pgn.SKIP
-        return None
+        elif fen := self.headers.get("FEN"):
+            try:
+                board = chess.Board(fen)
+            except ValueError:
+                board = None
+            if board is None or not board.is_valid():
+                self.problem = "position"
+            elif board.fen() != chess.STARTING_FEN:  # some programs write out the normal start too
+                self.fen = board.fen()
+        return chess.pgn.SKIP if self.problem else None
 
     def begin_variation(self):
         return chess.pgn.SKIP
@@ -193,9 +205,11 @@ class _Reader(chess.pgn.BaseVisitor[_Raw]):
         self.problem = self.problem or "unreadable"
 
     def result(self) -> _Raw:
-        if not self.problem and len(self.moves) < MIN_PLIES:
+        # From a set position, a mate in two is a whole game.
+        mated = bool(self.moves) and self.board.is_checkmate()
+        if not self.problem and len(self.moves) < MIN_PLIES and not mated:
             self.problem = "short"
-        return _Raw(self.headers, self.moves, self.clocks, self.board, self.problem)
+        return _Raw(self.headers, self.moves, self.clocks, self.board, self.problem, self.fen)
 
 
 def _read_pgn(text: str) -> Iterator[_Raw]:
@@ -301,9 +315,12 @@ def _game_page(*addresses: str | None) -> str | None:
 
 
 def _fingerprint(raw: _Raw) -> str:
-    """The same for one game wherever its PGN came from: who, which day, and the moves."""
+    """The same for one game wherever its PGN came from: who, which day, and the moves (and where they
+    began, if that was set up: the same moves from somewhere else are another game)."""
     h = raw.headers
     parts = (h.get("White", "").lower(), h.get("Black", "").lower(), h.get("UTCDate") or h.get("Date", ""), *raw.moves)
+    if raw.fen:
+        parts += (raw.fen,)
     return hashlib.sha1("|".join(parts).encode()).hexdigest()[:12]
 
 
@@ -324,7 +341,7 @@ def _imported(
     control, guessed = _time_control(h.get("TimeControl"))
     speed = speed or guessed
     me, them = ("White", "Black") if color == "white" else ("Black", "White")
-    named = openings.opening(raw.board)
+    named = None if raw.fen else openings.opening(raw.board)
     # Correspondence clocks count days, so they say nothing about moving too fast.
     timed = speed != "daily" and any(c is not None for c in raw.clocks)
     return ImportedGame(
@@ -345,6 +362,7 @@ def _imported(
         eco=named.eco if named else None,
         moves=raw.moves,
         clocks=raw.clocks if timed else None,
+        fen=raw.fen,
     )
 
 
@@ -561,7 +579,7 @@ def import_lichess(
             game = None
         if not isinstance(game, dict):
             result.skipped["unreadable"] += 1
-        elif game.get("variant") != "standard":
+        elif game.get("variant") not in ("standard", "fromPosition"):
             result.skipped["variant"] += 1
         elif game.get("status") in ("created", "started", "aborted", "noStart"):
             result.skipped["unfinished"] += 1

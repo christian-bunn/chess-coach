@@ -507,10 +507,9 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
         pendingRetry: offerRetry ? grade : null,
       }))
       if (note) announce(note.id)
-      // Mistakes come back later as puzzles. Not while retrying: the position is saved already. Not from a set position
-      // either: a puzzle is kept as the moves that lead to it from the normal start.
-      if (!fen && (PUZZLE_GRADES.has(grade.classification) || grade.missed_mate_in !== null) && retryingPly === null) {
-        api.puzzles.save(plies.map((p) => p.uci)).then((r) => r.saved && onPuzzleSavedRef.current?.(), () => {})
+      // Mistakes come back later as puzzles. Not while retrying: the position is saved already.
+      if ((PUZZLE_GRADES.has(grade.classification) || grade.missed_mate_in !== null) && retryingPly === null) {
+        api.puzzles.save(plies.map((p) => p.uci), fen).then((r) => r.saved && onPuzzleSavedRef.current?.(), () => {})
       }
       if (!offerRetry) continueGame()
     } catch (error) {

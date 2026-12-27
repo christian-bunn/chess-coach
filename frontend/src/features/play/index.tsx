@@ -166,7 +166,7 @@ export default function PlayPage() {
       White: white ? 'You' : them, Black: white ? them : 'You', Result: result || undefined,
       Date: new Date().toLocaleDateString('en-CA').replace(/-/g, '.'),
     }
-    return <ReviewStage review={coach.review} onClose={actions.closeReview} headers={headers} />
+    return <ReviewStage review={coach.review} onClose={actions.closeReview} headers={headers} flipKey={`game ${coach.id}`} />
   }
 
   const last = plies.at(-1)
@@ -219,6 +219,7 @@ export default function PlayPage() {
   }
   return (
     <BoardStage
+      flipKey={`game ${coach.id}`}
       title={`You against ${level?.name ?? 'your opponent'}`}
       meta={
         <>

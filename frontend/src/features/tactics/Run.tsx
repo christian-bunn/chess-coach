@@ -214,7 +214,7 @@ function Running({ mode, going, onResult, onSkip, onFinish }: {
   useMoveKeys(puzzleSteps(solver))
   return (
     <BoardStage
-      title={about.name} back={BACK} board={solver.board} taken={false}
+      title={about.name} back={BACK} board={solver.board} taken={false} flipKey={`puzzle ${puzzle.id}`}
       // In a Sprint the keys are enough: there's no time to reach for buttons.
       under={mode === 'survival' && <StepButtons at={solver.at} of={solver.reach} onStep={solver.step} />}
       actions={stopping ? (

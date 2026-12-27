@@ -174,7 +174,7 @@ function Solving({ title, back, puzzle, source, known, count, rated, extra, resu
 
   return (
     <BoardStage
-      title={title} back={back} board={solver.board} taken={false}
+      title={title} back={back} board={solver.board} taken={false} flipKey={`puzzle ${puzzle.id}`}
       under={<StepButtons at={solver.shown} of={solver.reach} onStep={step} />}
       meta={count !== undefined && count > 1 && <span>{Math.min(count, results.length + (done || solver.solved !== null ? 0 : 1))} of {count}</span>}
     >

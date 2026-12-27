@@ -33,7 +33,7 @@ export interface GameSummary {
 
 export interface FullGame extends GameSummary {
   uci: string[]
-  /** Null until it's been analysed. */
+  /** Null until it's been analysed, or without grades if it began from a set position (its `fen`). */
   snapshot: ReviewSnapshot | null
   report: GameReport | null
 }

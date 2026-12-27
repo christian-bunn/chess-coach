@@ -140,13 +140,25 @@ Then, the same day, what that pass had left:
 - Hints are recorded with puzzle results, so the history tells a hint from a miss; the analysis board's flip is
   kept in its address.
 
-986 backend tests pass (one skipped, the voice model). Typecheck and production build pass.
+And then the three things that had left:
+
+- **Set-up games come in by PGN too:** a FEN header with standard rules (Lichess's "From Position" included) is
+  imported, analysed from its position and listed as "From a set position". Chess960 and other variants are
+  still left out, and so is a position that can't come up in a game.
+- **Mistakes in set-up games become puzzles:** a puzzle carries an optional `fen`, the position its moves start
+  from, through saving, attempts, the explanation, hints, the link to its game and playing it out. Puzzles saved
+  before have none and behave as they did.
+- **The flip is kept with what it was made on** (a game, a puzzle, a lesson step, or the page's address) for as
+  long as the window is open, so a reload or coming back finds the board as it was left, and the next puzzle or
+  game starts the right way round (`flipKey` on `BoardStage`).
+
+1014 backend tests pass (one skipped, the voice model). Typecheck and production build pass.
 
 Known and left:
 
-- PGN files with a FEN header are still skipped on import.
-- The puzzles made from your mistakes aren't made from games that began at a set-up position.
-- A flip is remembered on the analysis board only; other pages face your side again when reopened.
+- Mistakes in set-up games played before this aren't turned into puzzles afterwards; new ones are.
+- A live Lichess username import of from-position games is untested (the PGN path they share is tested).
+- A flip isn't kept after the window is closed.
 
 ## Where it stands (26 December 2026)
 

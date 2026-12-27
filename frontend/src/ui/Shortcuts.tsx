@@ -8,7 +8,7 @@ const GROUPS: { title: string; keys: [ReactNode, string][] }[] = [
     keys: [
       [<><kbd>←</kbd> <kbd>→</kbd></>, 'Back and forward through the moves, while you’re solving or playing too'],
       [<><kbd>↑</kbd> <kbd>↓</kbd></>, 'The first and the last position (Home and End do the same)'],
-      [<kbd>F</kbd>, 'Turn the board round'],
+      [<kbd>F</kbd>, 'Turn the board round. It stays that way for this game, puzzle or page'],
       [<>Right-click, drag</>, 'Draw an arrow. Hold Shift for red, Alt for blue, Ctrl for yellow'],
       [<>Right-click</>, 'Circle a square. A click on the board clears them'],
     ],

@@ -100,14 +100,93 @@ class TestLichess:
         assert import_pgn(pgns, me=["PAT_LEARNER"], known={g.id for g in found.games}).duplicates == 2
 
 
+# Black to move at move 14, and White gives the queen away at move 17.
+SET_UP = "r4rk1/ppp2ppp/2n2n2/3q4/3P4/2N2N2/PP3PPP/R2Q1RK1 b - - 0 14"
+FROM_SET_UP = "14... Qd6 15. Qb3 b6 16. Qb5 a6 17. Qh5 Nxh5 18. Ne5 Nxe5 0-1"
+
+
+def from_position(fen=SET_UP, moves=FROM_SET_UP, more='[SetUp "1"]'):
+    return f'[White "Me"]\n[Black "Rival"]\n[UTCDate "2026.11.05"]\n[Result "0-1"]\n{more}\n[FEN "{fen}"]\n\n{moves}\n'
+
+
+class TestFromASetPosition:
+    @pytest.mark.parametrize("more", [
+        '[SetUp "1"]', '[Variant "Standard"]', '[Variant "Chess"]', '[Variant "From Position"]\n[SetUp "1"]', '[Round "1"]',
+    ])
+    def test_it_is_played_from_there(self, more):
+        [game] = import_pgn(from_position(more=more), me=["me"]).games
+        assert game.fen == SET_UP and game.moves[:3] == ["d5d6", "d1b3", "b7b6"] and len(game.moves) == 9
+        assert game.outcome == "loss" and game.opening is None and game.eco is None
+
+    def test_an_opening_isnt_named(self):
+        fen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+        [game] = import_pgn(from_position(fen, "1... c5 2. Nf3 d6 3. d4 0-1"), me=["me"]).games
+        assert game.fen == fen and game.opening is None
+
+    @pytest.mark.parametrize("variant", ["Chess960", "Fischerandom", "Atomic", "Three-check"])
+    def test_other_kinds_of_chess_are_still_left_out(self, variant):
+        found = import_pgn(from_position(more=f'[Variant "{variant}"]'), me=["me"])
+        assert found.games == [] and found.skipped == {"variant": 1}
+
+    @pytest.mark.parametrize("fen", [
+        "8/8/8/8/8/8/8/8 w - - 0 1", "nonsense", "4k3/8/8/8/8/8/8/4K2R w KQkq - 0 1", "4k3/4R3/8/8/8/8/8/4K3 w - - 0 1",
+    ])
+    def test_an_impossible_position(self, fen):
+        found = import_pgn(from_position(fen, "1. Rh2 Kd7 2. Rh3 Kd6 0-1"), me=["me"])
+        assert found.games == []
+        assert found.text() == "No new games. Left out: 1 from a position that can't come up in a game."
+
+    def test_the_moves_must_fit_the_position(self):
+        found = import_pgn(from_position(moves="1. e4 e5 2. Nf3 Nc6 0-1") + "\n" + from_position(), me=["me"])
+        assert len(found.games) == 1 and found.skipped == {"unreadable": 1}
+
+    def test_the_same_moves_from_elsewhere_are_another_game(self):
+        [one] = import_pgn(from_position(), me=["me"]).games
+        elsewhere = from_position(SET_UP.replace("/PP3PPP/", "/P4PPP/"), FROM_SET_UP)
+        assert import_pgn(elsewhere, me=["me"], known={one.id}).duplicates == 0
+        assert import_pgn(from_position(more='[Variant "From Position"]'), me=["me"], known={one.id}).duplicates == 1
+
+    def test_the_normal_start_written_out_is_an_ordinary_game(self):
+        moves = "1. e4 c5 2. Nf3 d6 0-1"
+        [game] = import_pgn(from_position(chess.STARTING_FEN, moves), me=["me"]).games
+        [plain] = import_pgn(from_position(moves=moves).replace(f'[FEN "{SET_UP}"]\n', ""), me=["me"]).games
+        assert game.fen is None and game.id == plain.id and game.opening.startswith("Sicilian")
+
+    def test_a_long_position_is_kept_whole(self):
+        fen = "r1b1k1r1/1p1p1p1p/p1n1p1p1/bn1P1q2/P1p1P1P1/1N1Q1N1B/1P1P1P1P/R1B1K1R1 w Qq - 10 100"
+        assert len(fen) > imports.MAX_TEXT
+        [game] = import_pgn(from_position(fen, "100. Kf1 Kf8 101. Ke1 Ke8 0-1"), me=["me"]).games
+        assert game.fen == fen
+
+    def test_a_quick_mate_is_a_whole_game(self):
+        fen = "6k1/5ppp/8/8/8/8/5PPP/R5K1 b - - 0 23"
+        assert import_pgn(from_position(fen, "23... Kh8 24. Ra8# 1-0"), me=["me"]).games[0].ended == "checkmate"
+        found = import_pgn(from_position(fen, "23... h5 24. Ra7 0-1") + "\n" + from_position(), me=["me"])
+        assert found.skipped == {"short": 1}
+
+    def test_from_the_sites(self):
+        pgn = from_position(more='[Variant "From Position"]\n[TimeControl "600"]').replace("Qd6 ", "Qd6 {[%clk 0:09:50]} ")
+        lines = [{"variant": v, "status": "resign", "speed": "rapid", "pgn": pgn} for v in ("fromPosition", "chess960")]
+        found = import_lichess("Me_", fetch=Site({"lichess.org": "\n".join(json.dumps(
+            {**line, "pgn": pgn.replace('"Me"', '"Me_"')}) for line in lines).encode()}))
+        assert [g.fen for g in found.games] == [SET_UP] and found.skipped == {"variant": 1}
+        assert found.games[0].clocks[:2] == [590, None]
+        found = import_chesscom("Me_", fetch=Site({
+            "/archives": {"archives": ["https://api.chess.com/pub/player/me_/games/2026/11"]},
+            "/2026/11": {"games": [{"rules": "chess", "time_class": "rapid", "pgn": from_position().replace('"Me"', '"Me_"')}]},
+        }))
+        assert [g.fen for g in found.games] == [SET_UP]
+
+
 class TestPgn:
     def test_many_games(self):
         found = import_pgn(PGN)  # nobody said who "me" is, but one player is in all of them
         assert [(g.opponent, g.color, g.outcome) for g in found.games] == [
-            ("Club Friend", "black", "draw"), ("Club Friend", "white", "win"),
+            ("Odd Start", "white", "win"), ("Club Friend", "black", "draw"), ("Club Friend", "white", "win"),
         ]
-        assert found.skipped == {"variant": 1, "unreadable": 1, "short": 1}
-        won = found.games[1]
+        assert found.skipped == {"unreadable": 1, "short": 1}
+        won = found.games[2]
+        assert won.fen is None and found.games[0].fen == "4k3/8/8/8/8/8/8/4K2R w - - 0 1"
         assert len(won.moves) == 7 and won.clocks is None  # only the moves played, not the notes' variations
         assert won.result == "Checkmate. You win!" and won.time_control is None
 
@@ -170,7 +249,7 @@ class TestPgn:
 
     def test_every_move_kept_is_legal(self):
         for game in import_pgn(PGN).games:
-            board = chess.Board()
+            board = chess.Board(game.fen or chess.STARTING_FEN)
             for uci in game.moves:
                 board.push(board.parse_uci(uci))
 

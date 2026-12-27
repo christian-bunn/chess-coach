@@ -68,7 +68,8 @@ class GameLibrary:
     takes it: {plies: [{uci, san, grade}], evals (one more than plies), userColor, result}, or None until there is
     one; accuracy and opponent_accuracy; puzzled, the plies that have been made into puzzles.
 
-    A game that began from a position that was set up has it as `fen` in its snapshot, and `set_position` in the list.
+    A game that began from a position that was set up has it as `fen` in its snapshot, and `set_position` in the list. (So
+    an imported one has a snapshot from the start, with no grades in it until it's been analysed.)
 
     In the list (SUMMARY_FIELDS) `moves` is how many there were, counting both sides'.
     """
@@ -158,7 +159,10 @@ class GameLibrary:
         """Add imported games, waiting to be analysed. Returns how many were new."""
         new = [g for g in games if g.id not in self._index]
         for g in new:
-            self._save({**_blank(self.clock()), **asdict(g)})
+            game = {**_blank(self.clock()), **asdict(g)}
+            if fen := game.pop("fen"):
+                game["snapshot"] = _ungraded(g, fen)
+            self._save(game)
         if new:
             self._save_index()
         return len(new)
@@ -343,6 +347,14 @@ def _part(data: dict[str, Any], key: str, kind: type) -> Any:
     return data[key] if isinstance(data.get(key), kind) else kind()
 
 
+def _ungraded(game: ImportedGame, fen: str) -> dict[str, Any]:
+    """The snapshot of a game from `fen` that nobody has gone over yet, as the page sends one."""
+    board, plies = chess.Board(fen), []
+    for uci in game.moves:
+        plies.append({"uci": uci, "san": board.san_and_push(chess.Move.from_uci(uci)), "grade": None})
+    return {"plies": plies, "evals": [None] * (len(plies) + 1), "userColor": game.color, "result": game.result, "fen": fen}
+
+
 def _set_up(game: dict[str, Any]) -> str | None:
     """The position a game began from (FEN), or None for the normal one."""
     return (game.get("snapshot") or {}).get("fen") or None
@@ -458,8 +470,7 @@ def clearest_mistakes(report: dict[str, Any], limit: int = PUZZLES_PER_GAME) -> 
 def save_puzzles(library: GameLibrary, store: PuzzleStore, untried: int = UNTRIED_PUZZLES) -> int:
     """Turn the clearest mistakes of the latest games into puzzles, while fewer than `untried` are waiting to be
     tried. Returns how many were added. Call it again when some have been done, to bring in the next ones.
-    (Mistakes in games played here are saved as they happen, but for those in a game from a set position: a puzzle is
-    kept as the moves that lead to it from the normal start, and there aren't any.)"""
+    (Mistakes in games played here are saved as they happen.)"""
     room = untried - sum(p.reviews == 0 for p in store.all())
     added = 0
     for summary in library.list():
@@ -487,7 +498,8 @@ def _save_puzzle(store: PuzzleStore, game: dict[str, Any], ply: int) -> bool:
     moves, grade = game["moves"][: ply - 1], game["snapshot"]["plies"][ply - 1]["grade"]
     if not grade["best_move"]:
         return False
-    board = chess.Board()
+    fen = _set_up(game)
+    board = chess.Board(fen) if fen else chess.Board()
     for uci in moves:
         board.push_uci(uci)
     known = store.get(puzzle_id(board.epd()))
@@ -497,7 +509,7 @@ def _save_puzzle(store: PuzzleStore, game: dict[str, Any], ply: int) -> bool:
     store.add(
         board.epd(), moves=moves, color=grade["color"], played=grade["uci"], played_san=grade["san"],
         best=grade["best_move"], best_san=grade["best_san"], grade=grade["classification"], comment=grade["message"],
-        opening=grade["opening"],
+        opening=grade["opening"], fen=fen,
     )
     return known is None
 

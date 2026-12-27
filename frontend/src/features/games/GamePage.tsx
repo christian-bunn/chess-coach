@@ -80,7 +80,8 @@ export function GamePage({ id }: { id: string }) {
   }
   if (!game) return <Loading />
   const subtitle = `${day(game.played_at)} · ${SOURCES[game.source]}`
-  if (!game.snapshot || game.status === 'waiting') return <Waiting game={game} subtitle={subtitle} onDone={() => void load()} />
+  // One brought in from a set position has a snapshot, for its `fen`, before there's a grade in it.
+  if (game.status === 'waiting' || !game.snapshot?.plies.some((p) => p.grade)) return <Waiting game={game} subtitle={subtitle} onDone={() => void load()} />
   // ?move= is a link to a mistake, which opens beside the better move; ?at= is only a place in the game.
   const linked = query.get('move')
   const start = linked ?? query.get('at')

@@ -31,7 +31,7 @@ def due_after(now: datetime, days: int) -> str:
 @dataclass
 class Puzzle:
     id: str
-    moves: list[str]  # the game up to the puzzle position (UCI); the student is to move
+    moves: list[str]  # the game up to the puzzle position (UCI), from `fen`; the student is to move
     color: str  # the student's side, "white" or "black"
     played: str  # what the student played there in the game (UCI)
     played_san: str
@@ -45,10 +45,11 @@ class Puzzle:
     streak: int = 0  # solved at the first try this many times in a row
     reviews: int = 0
     lapses: int = 0  # times it was missed (including making the same mistake again in a game)
+    fen: str | None = None  # where `moves` start, if the game began from a position that was set up
 
 
 def puzzle_id(position_key: str) -> str:
-    """The same position always gets the same id, so a mistake made twice is one puzzle."""
+    """The same position always gets the same id, however the game came to it, so a mistake made twice is one puzzle."""
     return hashlib.sha1(position_key.encode()).hexdigest()[:12]
 
 

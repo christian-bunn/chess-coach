@@ -137,3 +137,23 @@ def test_a_field_from_a_newer_version_is_ignored(tmp_path):
     data["puzzles"][0]["stars"] = 3
     path.write_text(json.dumps(data))
     assert store(tmp_path, Clock()).get(pid).best_san == "exd5"
+
+
+def test_a_puzzle_from_a_set_position(tmp_path):
+    clock, fen = Clock(), "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 23"
+    pid = store(tmp_path, clock).add("position-a", **fields(moves=[], fen=fen)).id
+    assert store(tmp_path, clock).get(pid).fen == fen
+    # Reached again in a normal game, it's still one puzzle, kept as it was first come to.
+    again = store(tmp_path, clock).add("position-a", **fields(fen=None))
+    assert again.id == pid and again.lapses == 1 and (again.fen, again.moves) == (fen, [])
+
+
+def test_puzzles_from_before_set_positions(tmp_path):
+    clock = Clock()
+    first = store(tmp_path, clock).add("position-a", **fields())
+    path = tmp_path / "puzzles.json"
+    old = json.loads(path.read_text())
+    del old["puzzles"][0]["fen"]
+    path.write_text(json.dumps(old))
+    assert store(tmp_path, clock).all() == [first] and first.fen is None
+    assert not list(tmp_path.glob("*damaged*")) and json.loads(path.read_text()) == old

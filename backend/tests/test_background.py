@@ -18,6 +18,7 @@ from app.config import find_stockfish
 from app.engine import Analysis, Line
 from app.grading import MoveGrade, material_balance
 from app.imports import import_pgn
+from app.openings import OwnGames
 from app.puzzles import PuzzleStore
 
 HANGS_QUEEN = "1. e4 d5 2. Qg4 Bxg4 3. d4 dxe4"
@@ -26,6 +27,14 @@ SCHOLARS = "1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#"
 
 def pgn(moves, n=1, result="0-1"):
     return f'[White "Me"]\n[Black "Rival {n}"]\n[UTCDate "2026.11.{n:02d}"]\n[Result "{result}"]\n\n{moves} {result}\n'
+
+
+# White is a pawn short and it's Black's move, number 14. Then White gives the queen away.
+SET_UP = "rnbqkbnr/pppppppp/8/8/4P3/8/1PPP1PPP/RNBQKBNR b KQkq - 0 14"
+
+
+def from_set_up():
+    return pgn("14... d5 15. Qg4 Bxg4 16. d4 dxe4").replace("\n\n", f'\n[SetUp "1"]\n[FEN "{SET_UP}"]\n\n')
 
 
 def imported(*texts):
@@ -276,6 +285,24 @@ class TestPlayedGames:
         assert [p["grade"]["ply"] for p in kept["snapshot"]["plies"]] == [1, 2]
         assert kept["snapshot"]["plies"][0]["grade"]["color"] == "black" and library.report(gid)["set_position"]
 
+    def test_an_imported_game_from_a_set_position(self, tmp_path):
+        library = GameLibrary(tmp_path / "games")
+        library.add(imported(from_set_up()))
+        [listed] = library.list()
+        gid = listed["id"]
+        assert listed["set_position"] and listed["opening"] is None and listed["status"] == "waiting"
+        waiting = library.get(gid)
+        assert waiting["snapshot"]["fen"] == SET_UP and [p["san"] for p in waiting["snapshot"]["plies"]][:2] == ["d5", "Qg4"]
+        # It isn't one of the games the explorer counts, before it's analysed or after.
+        assert OwnGames().at(library, chess.Board(), "white")["games"] == 0
+        run_all(library)
+        kept, report = library.get(gid), library.report(gid)
+        assert kept["status"] == "done" and kept["snapshot"]["fen"] == SET_UP and "fen" not in kept
+        assert kept["snapshot"]["plies"][0]["grade"]["color"] == "black"
+        assert report["set_position"] and [m["ply"] for m in report["mistakes"]] == [2]
+        assert OwnGames().at(library, chess.Board(), "white")["games"] == 0
+        assert GameLibrary(tmp_path / "games").list() == library.list()
+
     def test_a_list_from_before_set_positions_is_read_again(self, tmp_path):
         library = GameLibrary(tmp_path / "games")
         library.add_played(self.reviewed(tmp_path), opponent="Biscuit", opponent_rating=700, mode="graded")
@@ -494,6 +521,14 @@ class TestPuzzles:
         assert puzzle.moves == ["e2e4", "d7d5"] and puzzle.comment.startswith("Blunder!")
         store.remove(puzzle.id)  # the student threw it away: it stays away
         assert save_puzzles(library, store) == 0 and store.all() == []
+
+    def test_a_mistake_in_a_game_from_a_set_position(self, tmp_path):
+        library, store = GameLibrary(tmp_path / "games"), self.store(tmp_path)
+        library.add(imported(from_set_up()))
+        run_all(library, puzzles=lambda: store)
+        [puzzle] = store.all()
+        assert (puzzle.fen, puzzle.played_san, puzzle.color) == (SET_UP, "Qg4", "white")
+        assert puzzle.moves == ["d7d5"] and "15.Qg4" in puzzle.comment
 
     def test_an_old_game_doesnt_restart_a_puzzle(self, tmp_path):
         library, store = GameLibrary(tmp_path / "games"), self.store(tmp_path)

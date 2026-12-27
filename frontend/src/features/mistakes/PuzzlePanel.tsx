@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type Classification, type Puzzle } from '../../api'
-import { gameFrom, moveLabel, type Ply } from '../../board/game'
+import { gameFrom, moveLabel, startOf, type Ply } from '../../board/game'
 import { GRADE_META } from '../../board/grades'
 import { analyseAddress } from '../../board/links'
 import { MoveList } from '../../board/MoveList'
@@ -63,6 +63,9 @@ function gradePhrase(grade: Classification): string {
   return GRADE_PHRASES[grade] ?? 'playable, but there was something much stronger'
 }
 
+/** The opening a puzzle is from, or what there is instead of one. */
+const cameFrom = (puzzle: Puzzle) => puzzle.opening ?? (puzzle.fen ? 'From a set position' : null)
+
 export function PuzzlePanel(props: PuzzlePanelProps) {
   const { puzzles, opening, onNext, onReload, onOpen, onClose, onPreview } = props
   const { summary, list, listError, puzzle, loading, failed } = puzzles
@@ -113,12 +116,13 @@ export function PuzzlePanel(props: PuzzlePanelProps) {
                         {meta.symbol}
                       </span>
                       <strong>{p.color === 'white' ? 'White' : 'Black'} to move</strong>
-                      {p.opening && <span className="muted">· {p.opening}</span>}
+                      {cameFrom(p) && <span className="muted">· {cameFrom(p)}</span>}
                     </button>
                     <p className="muted">
                       <MoveRefText
-                        text={`In your game: ${moveLabel(p.moves.length, p.played_san)}, ${gradePhrase(p.grade)}.`}
+                        text={`In your game: ${moveLabel(p.moves.length, p.played_san, p.fen)}, ${gradePhrase(p.grade)}.`}
                         context={[...p.moves, p.played]}
+                        fen={p.fen}
                         // The board faces the side to move in that puzzle.
                         onPreview={(m) => onPreview(m && { ...m, orientation: p.color })}
                       />{' '}
@@ -165,12 +169,13 @@ function PuzzleCard({
           {meta.symbol}
         </span>
         <strong>{puzzle.color === 'white' ? 'White' : 'Black'} to move</strong>
-        {puzzle.opening && <span className="muted">· {puzzle.opening}</span>}
+        {cameFrom(puzzle) && <span className="muted">· {cameFrom(puzzle)}</span>}
       </div>
       <p>
         <MoveRefText
-          text={`In your game you played ${moveLabel(index, puzzle.played_san)} here, ${gradePhrase(puzzle.grade)}. Find a better move.`}
+          text={`In your game you played ${moveLabel(index, puzzle.played_san, puzzle.fen)} here, ${gradePhrase(puzzle.grade)}. Find a better move.`}
           context={played}
+          fen={puzzle.fen}
           onPreview={onPreview}
         />
       </p>
@@ -184,23 +189,24 @@ function PuzzleCard({
                 right: `Correct! ${attemptText}`,
                 wrong: attemptText,
                 close: `${attemptText} There's a stronger one, though. This try doesn't count, so have another go.`,
-                shown: `The move was ${moveLabel(index, puzzle.best_san)}. It's drawn on the board.`,
+                shown: `The move was ${moveLabel(index, puzzle.best_san, puzzle.fen)}. It's drawn on the board.`,
                 error: "I couldn't reach the engine. That try doesn't count.",
               }[status]
             }
             context={status === 'shown' ? solution : tried}
+            fen={puzzle.fen}
             onPreview={onPreview}
           />
         </p>
         {status === 'thinking' && (hint.text || hint.loading) && (
           <div className="puzzle-hint" aria-live="polite">
             <Icon name="bulb" />
-            <p>{hint.loading ? 'Thinking of a hint…' : <MoveRefText text={hint.text} context={solution} onPreview={onPreview} />}</p>
+            <p>{hint.loading ? 'Thinking of a hint…' : <MoveRefText text={hint.text} context={solution} fen={puzzle.fen} onPreview={onPreview} />}</p>
           </div>
         )}
         {finished && puzzle.comment && (
           <p className="muted">
-            <MoveRefText text={`In the game: ${puzzle.comment}`} context={played} onPreview={onPreview} />
+            <MoveRefText text={`In the game: ${puzzle.comment}`} context={played} fen={puzzle.fen} onPreview={onPreview} />
           </p>
         )}
         {finished && !playOn && why && (
@@ -220,7 +226,7 @@ function PuzzleCard({
               <strong>Playing on</strong> <span className="muted">· graded, against {playOn.opponent}</span>
             </p>
             <p role="status">{playOn.status}</p>
-            <MoveList plies={playOn.plies} current={playOn.current} onSelect={playOn.onSelect} />
+            <MoveList start={startOf(puzzle.fen)} plies={playOn.plies} current={playOn.current} onSelect={playOn.onSelect} />
           </div>
         )}
         {failed && <p role="alert">I couldn't get the next puzzle. {failed}</p>}
@@ -285,14 +291,14 @@ function Further({ puzzle }: { puzzle: Puzzle }) {
     <div className="moment-actions">
       <Button
         size="small" icon="search"
-        to={analyseAddress({ moves: [...puzzle.moves, puzzle.best], at: puzzle.moves.length, side: puzzle.color })}
+        to={analyseAddress({ fen: puzzle.fen ?? undefined, moves: [...puzzle.moves, puzzle.best], at: puzzle.moves.length, side: puzzle.color })}
       >
         Analyse this
       </Button>
       {game && <Button size="small" icon="book" to={`/analyse/games/${game.id}?move=${game.move}`}>See it in the game</Button>}
       <Button
         size="small" title="Copy the puzzle's position (FEN)"
-        onClick={() => void copyText(gameFrom(puzzle.moves).fen()).then(setCopied)}
+        onClick={() => void copyText(gameFrom(puzzle.moves, puzzle.fen).fen()).then(setCopied)}
       >
         <span aria-live="polite">{copied === null ? 'Copy position' : copied ? 'Copied' : "Couldn't copy it"}</span>
       </Button>

@@ -82,6 +82,7 @@ export default function MistakesPage() {
     else if (puzzle && level) {
       played.actions.playOnFrom(
         playOn, puzzle.color, level, 'graded', `Playing on from the puzzle against ${level.name} (about ${level.elo}).`,
+        puzzle.fen ?? null,
       )
       setStarted(playOn)
     }
@@ -163,8 +164,8 @@ export default function MistakesPage() {
     if (lookingBack === null) return null
     const moves = line.slice(0, lookingBack)
     const move = moves.at(-1)
-    return { game: gameFrom(moves), lastMove: move ? squaresOf(move) : null }
-  }, [lookingBack, line.join()])
+    return { game: gameFrom(moves, puzzle?.fen), lastMove: move ? squaresOf(move) : null }
+  }, [lookingBack, line.join(), puzzle?.fen])
   // The explanation's line as far as the move being looked at, or as far as a different move and the answer to it.
   const looking = useMemo(() => {
     if (!view || !walk || !puzzle) return null
@@ -178,7 +179,7 @@ export default function MistakesPage() {
     const arrows = (step?.arrows ?? []).map(([startSquare, endSquare]) => (
       { startSquare, endSquare, color: step?.mine ? BEST_ARROW : THREAT_ARROW }
     ))
-    return { game: gameFrom([...puzzle.moves, ...moves]), lastMove, marks, arrows }
+    return { game: gameFrom([...puzzle.moves, ...moves], puzzle.fen), lastMove, marks, arrows }
   }, [view, walk, puzzle])
 
   const still = { interactive: false, userColor: colour === 'white' ? 'w' : 'b', badge: null, onMove: () => {}, animate: false } as const
@@ -228,7 +229,7 @@ export default function MistakesPage() {
             : 'Your move.'
   return (
     <BoardStage
-      title="Your mistakes" back={{ to: '/tactics', label: 'Tactics' }} board={board} taken={puzzle !== null}
+      title="Your mistakes" back={{ to: '/tactics', label: 'Tactics' }} board={board} taken={puzzle !== null && !puzzle.fen}
       under={puzzle && <StepButtons at={at} of={spots.length - 1} onStep={stepTo} />}
     >
       <PuzzlePanel

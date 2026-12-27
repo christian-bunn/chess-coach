@@ -17,7 +17,7 @@ from ..engine import EngineService
 from ..grading import RETRY_CLASSIFICATIONS, MoveGrade, material_balance
 from ..puzzles import Puzzle, PuzzleStore
 from ..solution import walk
-from .common import MovesIn, activity, engine_service, grade_played, legal_move, once, replay
+from .common import MovesIn, activity, engine_service, grade_played, legal_move, once, replay, start_board
 
 router = APIRouter()
 
@@ -96,21 +96,21 @@ async def save_puzzle(body: MovesIn, request: Request) -> dict:
     or missed a mate. The puzzle is the position before it."""
     if not body.moves:
         raise HTTPException(400, "No move to save")
-    if body.fen is not None:
-        # A puzzle is kept as moves from the normal start, which a game from a set position hasn't got.
-        return {"saved": False, "id": None}
-    board = replay(body.moves[:-1])
-    move = replay(body.moves).peek()
+    # The normal starting position, written out, isn't a set one.
+    fen = None if start_board(body.fen).fen() == chess.STARTING_FEN else body.fen
+    board = replay(body.moves[:-1], fen)
+    move = replay(body.moves, fen).peek()
     grade = await grade_played(engine_service(request), board, move)
-    puzzle = _save_as_puzzle(_puzzles(request), board, move, grade, body.moves[:-1])
+    puzzle = _save_as_puzzle(_puzzles(request), board, move, grade, body.moves[:-1], fen)
     return {"saved": puzzle is not None, "id": puzzle.id if puzzle else None}
 
 
 def _save_as_puzzle(
-    store: PuzzleStore, board: chess.Board, move: chess.Move, grade: MoveGrade, moves: list[str]
+    store: PuzzleStore, board: chess.Board, move: chess.Move, grade: MoveGrade, moves: list[str],
+    fen: str | None,
 ) -> Puzzle | None:
-    """Save `move` (played on `board`, reached by `moves`) as a puzzle if it was a mistake, a missed win or a
-    blunder, or missed a mate."""
+    """Save `move` (played on `board`, reached by `moves` from `fen`, or from the normal start) as a puzzle if it
+    was a mistake, a missed win or a blunder, or missed a mate."""
     if not (grade.classification in RETRY_CLASSIFICATIONS or grade.missed_mate_in) or not grade.best_move:
         return None
     return store.add(
@@ -124,6 +124,7 @@ def _save_as_puzzle(
         grade=grade.classification,
         comment=describe_user_move(grade, board),
         opening=grade.opening,
+        fen=fen,
     )
 
 
@@ -131,7 +132,7 @@ def _save_as_puzzle(
 async def attempt_puzzle(pid: str, body: AttemptIn, request: Request) -> AttemptOut:
     """Grade a move tried on a puzzle, with the coach's comment, and whether it solves it."""
     puzzle = _puzzle(request, pid)
-    board = replay(puzzle.moves)
+    board = replay(puzzle.moves, puzzle.fen)
     move = legal_move(board, body.uci)
     grade = await grade_played(engine_service(request), board, move)
     grade.message = describe_user_move(grade, board)
@@ -152,7 +153,7 @@ async def why(pid: str, request: Request) -> dict:
 
 
 async def _explain(puzzle: Puzzle, engines: EngineService) -> dict:
-    board = replay(puzzle.moves)
+    board = replay(puzzle.moves, puzzle.fen)
     best = legal_move(board, puzzle.best)
     after = board.copy()
     after.push(best)
@@ -197,7 +198,7 @@ def _as_far_as_it_pays(board: chess.Board, line: list[chess.Move]) -> list[chess
 
 @router.get("/api/puzzles/{pid}/game")
 async def puzzle_game(pid: str, request: Request) -> dict:
-    """The game a puzzle is from, and the move in it that went wrong (1 = White's first)."""
+    """The game a puzzle is from, and the move in it that went wrong (1 = the first)."""
     puzzle = _puzzle(request, pid)
     # The list doesn't hold the moves, so the games' own files have to be read.
     gid = await asyncio.to_thread(_game_of, request.app.state.library, puzzle)
@@ -207,15 +208,17 @@ async def puzzle_game(pid: str, request: Request) -> dict:
 
 
 def _game_of(library: GameLibrary, puzzle: Puzzle) -> str | None:
-    """The latest game that reached the puzzle's position by the same moves and went wrong there in the same way. If
+    """The latest game that reached the puzzle's position by the same moves, from the same start, and went wrong there in the same way. If
     there's none, the latest that only reached it: in a coached game the bad move may have been taken back."""
     n, reached = len(puzzle.moves), None
     for summary in library.list():
         if summary["color"] != puzzle.color or summary["moves"] < n:
             continue
         game = library.get(summary["id"])
-        # A game from a set position can have the same moves and nothing else in common.
-        if game is None or (game["snapshot"] or {}).get("fen") or game["moves"][:n] != puzzle.moves:
+        if game is None or game["moves"][:n] != puzzle.moves:
+            continue
+        # Games that began from different positions can have the same moves and nothing else in common.
+        if ((game["snapshot"] or {}).get("fen") or None) != puzzle.fen:
             continue
         if game["moves"][n : n + 1] == [puzzle.played]:
             return summary["id"]
