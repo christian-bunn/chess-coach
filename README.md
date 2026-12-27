@@ -107,7 +107,8 @@ or your results.
   worse on the engine's line for it.
 - **Themes:** 60 of them (undefended pieces, forks, pins, skewers, back-rank mates and so on), each starting with
   what to look for and an example.
-- **Survival:** harder and harder until three misses, with one skip. **Sprint:** as many as you can in three
+- **Survival:** harder and harder until three misses, with one skip. A miss stays on the board, with the right
+  move drawn and the solution to step through, until you press Next. **Sprint:** as many as you can in three
   minutes. Both end with every puzzle of the run, your accuracy and longest streak, and a chart of past runs.
 - **Your own mistakes:** positions from your games where you went wrong, each coming back on a schedule (a day,
   3 days, a week, two weeks, a month) until you get it right every time. Each one explains the engine's move the

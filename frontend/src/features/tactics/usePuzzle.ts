@@ -165,7 +165,8 @@ export interface Solver {
 /**
  * One puzzle on the board. `onAnswer` is called once, when the first answer is settled: at the first wrong move, when
  * the solution is asked for, or when the last move is found. In a run (`pace: 'run'`) a wrong move ends the puzzle: the
- * right one is shown for a moment. `onDone` is called when it's over. With `walk` (why the solution works), looking
+ * right one is drawn on the board, which stays where it was, and the solution can be stepped through from there.
+ * `onDone` is called when it's over. With `walk` (why the solution works), looking
  * back at a move marks the squares it's about and draws what it threatens. With `calculate` the student enters a whole
  * line first, on a board that stands still: see Entry.
  */
@@ -358,6 +359,9 @@ export function usePuzzle(
     change({ ...back, ...ENTERED, status: 'showing', note: null, tried: null, verdict: null, hint: 0, slipped: true })
   }
 
+  /** A miss in a run is over where it stood: the right move is drawn, and none of the solution is played. */
+  const stoodStill = pace === 'run' && state.status === 'done' && state.solved === false && state.ply < last
+
   const skip = () => {
     if (state.status !== 'showing') return
     // In a run the right move is drawn, not played.
@@ -394,6 +398,13 @@ export function usePuzzle(
     const { aside } = state
     if (aside && to > aside.at && (state.status === 'done' || to <= aside.at + aside.moves.length)) {
       change({ played: Math.min(to - aside.at, aside.moves.length), rolling: false, glide: false })
+      return
+    }
+    if (stoodStill) {
+      // None of the solution was played, so every position of it is one to look at. The one it was missed from has the
+      // right move drawn on it.
+      const view = Math.max(0, Math.min(last, to))
+      change({ ...LIVE, view: view === state.ply ? null : view, glide: false })
       return
     }
     // Forward to the end is back where they left it, which may be a last move of their own.
@@ -441,7 +452,9 @@ export function usePuzzle(
   const move = beyond.at(-1) ?? (shown > 0 ? puzzle.moves[shown - 1] : null)
   const lookingBack = state.status !== 'done' && state.view !== null
   const wanted = state.status === 'done' || lookingBack ? null : puzzle.moves[state.ply]
-  const revealed = pace === 'run' && state.status === 'showing'
+  // The right move stays drawn for as long as a missed puzzle of a run is on the board.
+  const revealed = state.view === null && ((pace === 'run' && state.status === 'showing') || stoodStill) ? puzzle.moves[state.ply] : null
+  const drawn = revealed ?? (state.hint === 3 ? wanted : null)
   const marks: Record<string, Mark> = {}
   if (state.status === 'refused' && state.tried) marks[squaresOf(state.tried).to] = state.verdict?.result === 'wrong' ? 'bad' : 'info'
   // A right move of the student's is green for a moment, and the last one stays green.
@@ -504,8 +517,8 @@ export function usePuzzle(
       marks,
       highlight: wanted && state.hint >= 2 ? squaresOf(wanted).from : null,
       arrows:
-        wanted && (state.hint === 3 || revealed)
-          ? [{ startSquare: squaresOf(wanted).from, endSquare: squaresOf(wanted).to, color: BEST_ARROW }]
+        drawn
+          ? [{ startSquare: squaresOf(drawn).from, endSquare: squaresOf(drawn).to, color: BEST_ARROW }]
           : entry ? entered : threats,
       onMove: (uci) => void play(uci),
       // Touching the board while looking back returns to the puzzle.

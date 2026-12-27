@@ -25,7 +25,7 @@ const ABOUT = {
   survival: {
     name: 'Survival', icon: 'heart',
     what: 'The puzzles start easy and keep getting harder. Three misses and it’s over.',
-    how: ['No clock, so take your time.', 'A wrong move is a miss, and you’re shown the right one.', 'You can skip one puzzle a run.', 'It climbs the same way every time, so your best score is a fair measure of how far you’ve come.'],
+    how: ['No clock, so take your time.', 'A wrong move is a miss. You’re shown the right one, and the next puzzle waits until you’re ready.', 'You can skip one puzzle a run.', 'It climbs the same way every time, so your best score is a fair measure of how far you’ve come.'],
   },
   sprint: {
     name: 'Sprint', icon: 'bolt',
@@ -183,6 +183,14 @@ function Running({ mode, going, onResult, onSkip, onFinish }: {
     onFinish({ ...latest.current, spent: spent.current })
   }
 
+  /** On to the next puzzle, or to the results if that was the last. */
+  const moveOn = () => {
+    const { results, puzzles } = latest.current
+    const lost = mode === 'survival' && results.filter((r) => !r).length >= LIVES
+    if (lost || results.length >= puzzles.length) finish()
+    else setAt(results.length)
+  }
+
   const misses = going.results.filter((solved) => !solved).length
   const score = going.results.length - misses
   const puzzle = going.puzzles[Math.min(at, going.puzzles.length - 1)]
@@ -194,12 +202,9 @@ function Running({ mode, going, onResult, onSkip, onFinish }: {
       tactics.result(answered.id, mode, answer).catch(() => {})
     },
     onDone: (_, solved) => {
-      timer.current = setTimeout(() => {
-        const { results, puzzles } = latest.current
-        const lost = mode === 'survival' && results.filter((r) => !r).length >= LIVES
-        if (lost || results.length >= puzzles.length) finish()
-        else setAt(results.length)
-      }, solved ? PAUSE : 0)
+      // A miss in a Survival stays on the board until they say so: there's no clock, and it's worth a look.
+      if (mode === 'survival' && !solved) return
+      timer.current = setTimeout(moveOn, solved ? PAUSE : 0)
     },
   })
   // Reloaded between the last miss and the results.
@@ -208,9 +213,12 @@ function Running({ mode, going, onResult, onSkip, onFinish }: {
   }, [])
 
   const about = ABOUT[mode]
-  const missed = solver.status === 'showing'
+  const missed = solver.solved === false && (solver.status === 'showing' || solver.status === 'done')
+  /** A Survival waits here for the Next button. */
+  const waiting = missed && mode === 'survival'
+  const wasLast = misses >= LIVES || going.results.length >= going.puzzles.length
   const [stopping, setStopping] = useState(false)
-  useKeys(missed, solver.skip)
+  useKeys(missed, waiting ? moveOn : solver.skip)
   useMoveKeys(puzzleSteps(solver))
   return (
     <BoardStage
@@ -241,9 +249,17 @@ function Running({ mode, going, onResult, onSkip, onFinish }: {
             <span className="muted">{missed ? `Puzzle rating ${puzzle.rating}` : `Puzzle ${at + 1}${solver.answer > 0 ? `, move ${solver.answer + 1}` : ''}`}</span>
           </div>
         </div>
+        {waiting && (
+          <>
+            {solver.verdict?.result === 'wrong' && solver.verdict.text && <Callout tone="bad">{solver.verdict.text}</Callout>}
+            <div className="tactics-buttons">
+              <Button variant="primary" size="large" icon="forward" onClick={moveOn}>{wasLast ? 'See how you did' : 'Next puzzle'}</Button>
+            </div>
+          </>
+        )}
         {solver.lookingBack && <LookingBack solver={solver} />}
         {(solver.verdict?.result === 'close' || solver.verdict?.result === 'unchecked') && solver.status !== 'checking' && <Callout tone="info">{solver.verdict.text}</Callout>}
-        {mode === 'survival' && !going.skipped && at < going.puzzles.length - 1 && (
+        {mode === 'survival' && !waiting && !going.skipped && at < going.puzzles.length - 1 && (
           <div className="tactics-buttons">
             <Button size="small" icon="forward" title="You can skip one puzzle a run" onClick={onSkip} disabled={solver.status !== 'solving'}>Skip this one</Button>
           </div>
