@@ -61,17 +61,6 @@ async def opponents(request: Request) -> dict:
     }
 
 
-class StartIn(BaseModel):
-    rating: int = Field(ge=100, le=3000)
-
-
-@router.post("/start")
-async def start_rating(body: StartIn, request: Request) -> dict:
-    """Start the rating from the student's own idea of their level. It changes nothing once they've played."""
-    mine: PlayRating = request.app.state.play_rating
-    return {"changed": mine.start_at(body.rating), "rating": mine.summary()}
-
-
 class PlayedPly(BaseModel, extra="allow"):
     uci: str
     grade: dict | None = None

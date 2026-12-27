@@ -11,8 +11,8 @@ import chess.engine
 import pytest
 
 from app.background import (
-    PUZZLES_PER_GAME, SUMMARY_FIELDS, Analyser, Depth, GameLibrary, LowPriorityStockfish, clearest_mistakes, review,
-    save_puzzles,
+    PUZZLES_PER_GAME, SUMMARY_FIELDS, Analyser, Depth, GameLibrary, LowPriorityStockfish, catch_up, clearest_mistakes,
+    review, save_puzzles,
 )
 from app.config import find_stockfish
 from app.engine import Analysis, Line
@@ -560,6 +560,117 @@ class TestPuzzles:
         library = GameLibrary(tmp_path / "games")
         library.add_played(snapshot_of(other), opponent=None, opponent_rating=None, mode="graded")
         assert save_puzzles(library, self.store(tmp_path)) == 0
+
+
+class TestCatchingUp:
+    """Games played here from a set-up position before their mistakes were saved as they happened."""
+
+    NOW = datetime(2026, 12, 1, tzinfo=UTC)
+
+    def store(self, tmp_path):
+        return PuzzleStore(tmp_path / "puzzles.json", lambda: self.NOW)
+
+    def snapshot(self, tmp_path, text):
+        other = GameLibrary(tmp_path / f"other-{len(list(tmp_path.iterdir()))}")
+        other.add(imported(text))
+        run_all(other)
+        return snapshot_of(other)
+
+    def old(self, tmp_path, *texts):
+        """The library as it was left then: neither its games nor its list say whether mistakes were saved."""
+        folder = tmp_path / "games"
+        library = GameLibrary(folder)
+        for text in texts:
+            library.add_played(self.snapshot(tmp_path, text), opponent="Biscuit", opponent_rating=700, mode="graded")
+        for path in folder.glob("*.json"):
+            data = json.loads(path.read_text())
+            for game in data["games"] if path.stem == "index" else [data]:
+                game.pop("mistakes_saved", None)
+            path.write_text(json.dumps(data))
+        return GameLibrary(folder)
+
+    def start(self, library, store):
+        """What the server does when it starts, and then stops."""
+        async def go():
+            a = analyser(library, puzzles=lambda: store)
+            a.wake()
+            await a.close()
+        asyncio.run(go())
+
+    def test_its_mistakes_become_puzzles_when_the_app_starts_and_only_once(self, tmp_path):
+        library, store = self.old(tmp_path, from_set_up()), self.store(tmp_path)
+        self.start(library, store)
+        [puzzle] = store.all()
+        assert (puzzle.fen, puzzle.moves, puzzle.played_san, puzzle.color) == (SET_UP, ["d7d5"], "Qg4", "white")
+        [listed] = library.list()
+        assert listed["puzzled"] == [2] and listed["mistakes_saved"]
+        store.remove(puzzle.id)  # the student threw it away: it stays away, over a restart and a lost list too
+        self.start(library, store)
+        (tmp_path / "games" / "index.json").unlink()
+        self.start(GameLibrary(tmp_path / "games"), store)
+        assert store.all() == []
+
+    def test_other_games_are_left_alone(self, tmp_path):
+        library, store = self.old(tmp_path, pgn(HANGS_QUEEN)), self.store(tmp_path)
+        assert catch_up(library, store) == 0 and library.list()[0]["puzzled"] == []
+        # One from a set-up position now has had its mistakes saved already, and any missing were removed.
+        snapshot = self.snapshot(tmp_path, from_set_up())
+        library.add_played(snapshot, opponent="Biscuit", opponent_rating=700, mode="graded")
+        assert catch_up(library, store) == 0 and store.all() == []
+
+    def test_a_puzzle_thats_there_is_left_as_it_is(self, tmp_path):
+        library, store = self.old(tmp_path, from_set_up()), self.store(tmp_path)
+        game = library.get(library.list()[0]["id"])
+        board = chess.Board(SET_UP)
+        board.push_uci("d7d5")
+        # Made before the game was played, so that the same mistake in it would usually start it over.
+        self.NOW = datetime.fromisoformat(game["played_at"]) - timedelta(days=9)
+        pid = store.add(board.epd(), moves=["d7d5"], color="white", played="d1g4", played_san="Qg4", best="e4d5",
+                        best_san="exd5", grade="blunder", comment=None, opening=None, fen=SET_UP).id
+        self.NOW += timedelta(days=2)
+        store.record(pid, solved=True)
+        before = dict(vars(store.get(pid)))
+        assert catch_up(library, store) == 0 and vars(store.get(pid)) == before
+        assert library.list()[0]["mistakes_saved"]
+
+    def test_no_more_than_there_is_room_for_and_the_rest_later(self, tmp_path):
+        elsewhere = from_set_up().replace("/1PPP1PPP/", "/P1PP1PPP/")  # the same game, a different pawn missing
+        library, store = self.old(tmp_path, from_set_up(), elsewhere), self.store(tmp_path)
+        assert catch_up(library, store, untried=0) == 0
+        assert catch_up(library, store, untried=1) == 1 and catch_up(library, store, untried=1) == 0
+        store.record(store.all()[0].id, solved=True)
+        assert catch_up(library, store, untried=1) == 1 and len(store.all()) == 2
+        assert all(g["mistakes_saved"] for g in library.list())
+
+    def test_not_while_puzzles_are_turned_off(self, tmp_path):
+        library, store = self.old(tmp_path, from_set_up()), self.store(tmp_path)
+        library.set(puzzles=False)
+        self.start(library, store)
+        assert store.all() == []
+        library.set(puzzles=True)
+        self.start(library, store)
+        assert len(store.all()) == 1
+
+    def test_one_that_was_never_analysed_gets_them_once_it_has_been(self, tmp_path):
+        self.old(tmp_path, from_set_up())
+        [path] = [p for p in (tmp_path / "games").glob("*.json") if p.stem not in ("index", "reports")]
+        path.write_text(json.dumps({**json.loads(path.read_text()), "status": "waiting"}))
+        for name in ("index", "reports"):
+            (tmp_path / "games" / f"{name}.json").unlink()
+        library, store = GameLibrary(tmp_path / "games"), self.store(tmp_path)
+        assert catch_up(library, store) == 0 and not library.list()[0]["mistakes_saved"]
+        run_all(library, puzzles=lambda: store)
+        assert len(store.all()) == 1 and library.list()[0]["mistakes_saved"]
+
+    def test_a_grade_that_makes_no_sense_doesnt_stop_the_app(self, tmp_path):
+        library, store = self.old(tmp_path, from_set_up()), self.store(tmp_path)
+        gid = library.list()[0]["id"]
+        path = tmp_path / "games" / f"{gid}.json"
+        game = json.loads(path.read_text())
+        del game["snapshot"]["plies"][1]["grade"]["best_move"]
+        path.write_text(json.dumps(game))
+        self.start(library, store)
+        assert store.all() == [] and library.list()[0]["mistakes_saved"]
 
 
 def test_with_the_real_stockfish(tmp_path):

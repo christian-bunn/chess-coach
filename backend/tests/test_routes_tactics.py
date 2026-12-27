@@ -67,6 +67,8 @@ def test_solving_rated_puzzles(client):
     assert set(detail["themes"]) == {t["tag"] for t in first["themes"]}
     found = client.get("/api/tactics").json()
     assert found["rated"] and len(found["history"]) == 2 and found["today"] == {"done": 2, "solved": 1}
+    answer(client, got["next"])  # solved now, but not at the first try
+    assert client.get("/api/tactics").json()["today"] == {"done": 3, "solved": 1}
 
 
 def test_theme_practice(client):

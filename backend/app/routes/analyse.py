@@ -19,7 +19,6 @@ from ..imports import MAX_PGN_CHARS, SPEEDS
 from ..insights import by_phase, game_report, outcome_of, overview, top_weaknesses
 from ..today import Weakness
 from .common import replay
-from .games import SnapshotIn
 
 
 
@@ -218,6 +217,17 @@ def _tree_text(game: chess.pgn.Game) -> tuple[str, int]:
             todo.append(("after", main))
             todo += [("aside", other) for other in reversed(others)]
     return "".join(written), skipped
+
+
+class PlyIn(BaseModel, extra="allow"):
+    uci: str  # plus san and grade
+
+
+class SnapshotIn(BaseModel, extra="allow"):
+    """The page's review of a game (ReviewSnapshot in frontend/src/board/game.ts)."""
+
+    plies: list[PlyIn] = Field(max_length=2000)
+    userColor: Literal["white", "black"]
 
 
 class ReportIn(BaseModel):

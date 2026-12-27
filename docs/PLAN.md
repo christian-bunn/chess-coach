@@ -152,13 +152,28 @@ And then the three things that had left:
   long as the window is open, so a reload or coming back finds the board as it was left, and the next puzzle or
   game starts the right way round (`flipKey` on `BoardStage`).
 
-1014 backend tests pass (one skipped, the voice model). Typecheck and production build pass.
+And last, everything that was still on a list anywhere:
 
-Known and left:
+- **Set-up games played earlier get their puzzles:** a catch-up (`background.catch_up`) makes puzzles from the
+  clearest mistakes of any set-up game played here that has none, once per game, leaving existing puzzles and
+  removed ones alone.
+- **Lichess from-position games by username:** checked against the live site with the app's own import. Lichess
+  files such a game under its speed, so the usual request returns it, and it comes in with its position.
+- **The flip is kept in the browser** (the latest 60 flipped boards), so it's still there after the app is
+  closed.
+- **"Solved today"** counts first tries only.
+- **Two routes nothing called** are gone (`POST /api/games`, `POST /api/bots/start`). `GET /api/health` stays:
+  `start.sh` asks it whether the app is up.
+- **Every board-vision drill takes the keyboard:** a square is typed (its letter, then its number) instead of
+  tapped, and a move as two squares.
 
-- Mistakes in set-up games played before this aren't turned into puzzles afterwards; new ones are.
-- A live Lichess username import of from-position games is untested (the PGN path they share is tested).
-- A flip isn't kept after the window is closed.
+Tried by hand in the browser at the end, on a copy of the real progress folder: a whole coached game from a set-up
+position (kept, reviewed from its own first position, its blunder saved as a puzzle as it happened, and that puzzle
+played out), promoting and deleting lines on the tree, a game with variations pasted in and copied out, two tabs
+on one game, "Get my new games" against the live site, typing squares in a vision drill, and the flip through a
+reload.
+
+1022 backend tests pass (one skipped, the voice model). Typecheck and production build pass.
 
 ## Where it stands (26 December 2026)
 
@@ -172,10 +187,5 @@ All of it is built, on the `full-app` branch. Checked at the end:
 - Three independent reviews (backend, frontend, how the features talk to each other) were done and their
   findings fixed.
 
-Small things known and left:
-
-- "Solved today" on the Tactics page counts second tries at a puzzle as well as first ones.
-- The skill settings of seven of the thirteen bots were set between measured neighbours and not measured
-  themselves, so their ratings are the least certain.
-- Board-vision drills where you tap squares need a mouse or a finger ("Name the square" takes the keyboard).
-- A few routes the page no longer calls are still in the API.
+The small things that were known and left then have all been done since (see above): the "solved today" count,
+the unmeasured bots, keyboard answers for every vision drill, and the routes nothing called.

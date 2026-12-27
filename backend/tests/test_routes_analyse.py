@@ -132,15 +132,14 @@ def test_the_queue(client):
     assert client.get("/api/games").json()[0]["status"] == "done" and client.app.state.puzzles.all() == []
 
 
-def test_saving_a_review(client):
+def test_a_games_review_and_its_report(client):
     bring_in(client)
     wait_until_done(client)
     snapshot = client.get(f"/api/games/{client.get('/api/games').json()[0]['id']}").json()["snapshot"]
-    gid = client.post("/api/games", json={"snapshot": snapshot, "opponent": "Biscuit", "assistance": "graded"}).json()["id"]
+    gid = client.app.state.library.add_played(snapshot, opponent="Biscuit", opponent_rating=None, mode="graded")
     saved = client.get(f"/api/games/{gid}").json()
     assert saved["source"] == "app" and saved["snapshot"] == snapshot and saved["status"] == "done"
     bad = {**snapshot, "plies": [{"uci": "e2e5"}]}
-    assert client.post("/api/games", json={"snapshot": bad}).status_code == 400
     assert client.post("/api/analyse/report", json={"snapshot": bad}).status_code == 400
     broken = {**snapshot, "plies": [{"uci": "e2e4", "grade": {"classification": "blunder", "color": "white"}}]}
     assert client.post("/api/analyse/report", json={"snapshot": broken}).status_code == 400

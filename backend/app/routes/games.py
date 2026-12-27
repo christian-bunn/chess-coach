@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import re
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
@@ -12,7 +11,6 @@ from pydantic import BaseModel, Field
 from ..background import GameLibrary
 from ..config import Settings
 from ..imports import MAX_GAMES, MAX_PGN_CHARS, ImportProblem, ImportResult, import_chesscom, import_lichess, import_pgn
-from .common import replay
 
 router = APIRouter(prefix="/api/games")
 
@@ -23,24 +21,6 @@ def setup(state, settings: Settings) -> None:
     state.library = GameLibrary(settings.progress_dir / "games")
     state.library.adopt(settings.progress_dir / "games.json")  # games saved before there was a library
     state.importing = asyncio.Lock()
-
-
-class PlyIn(BaseModel, extra="allow"):
-    uci: str  # plus san and grade, stored as they are
-
-
-class SnapshotIn(BaseModel, extra="allow"):
-    """The page's review of a game (ReviewSnapshot in frontend/src/board/game.ts), stored as it is."""
-
-    plies: list[PlyIn] = Field(max_length=2000)
-    userColor: Literal["white", "black"]
-
-
-class SaveGameIn(BaseModel):
-    snapshot: SnapshotIn
-    opponent: str | None = Field(None, max_length=100)
-    opponent_rating: int | None = Field(None, ge=0, le=4000)
-    assistance: Literal["coached", "graded", "unassisted"] | None = None
 
 
 class SiteIn(BaseModel):
@@ -54,10 +34,6 @@ class PgnIn(BaseModel):
     text: str = Field(max_length=MAX_PGN_CHARS)
     color: Literal["white", "black"] | None = None  # which side was the student's, if we had to ask
     me: str | None = Field(None, max_length=60)  # or the name they played under
-
-
-class ChosenIn(BaseModel):
-    ids: list[str] = Field(max_length=5000)
 
 
 def _library(request: Request) -> GameLibrary:
@@ -84,17 +60,6 @@ async def game(gid: str, request: Request) -> dict:
         **library.summary(gid), "uci": found["moves"], "clocks": found["clocks"], "snapshot": found["snapshot"],
         "report": library.report(gid),
     }
-
-
-@router.post("")
-async def save_game(body: SaveGameIn, request: Request) -> dict:
-    """Keep a game from its review. Its moves must make a legal game."""
-    replay([p.uci for p in body.snapshot.plies], (body.snapshot.model_extra or {}).get("fen"))
-    gid = _library(request).add_played(
-        body.snapshot.model_dump(), opponent=body.opponent, opponent_rating=body.opponent_rating, mode=body.assistance
-    )
-    _wake(request)
-    return {"id": gid}
 
 
 @router.delete("/{gid}")

@@ -639,7 +639,7 @@ class TacticsStore:
             "themes": {},  # tag: {"value", "deviation", "at", "done", "solved", "last": "1011"}
             "seen": {},  # puzzle: the day it was last answered
             "again": {},  # missed puzzle: {"due": ISO time, "solved": times since}
-            "days": {},  # day: [answered, solved]
+            "days": {},  # day: [answered, solved at the first try]
             "runs": [],  # {"at", "mode", "score", "seconds"}
             # What's being solved, so that a reload shows the same puzzle: "rated", "rated:harder" or tags: puzzle
             "current": {},
@@ -810,7 +810,7 @@ class TacticsStore:
         today = self._today()
         self.data["seen"][pid] = today
         answered, right = self.data["days"].get(today, (0, 0))
-        self.data["days"][today] = [answered + 1, right + clean]
+        self.data["days"][today] = [answered + 1, right + (clean and first_time)]
         self.data["current"] = {key: p for key, p in self.data["current"].items() if p != pid}
         self._save()
         return Recorded(self.rating, change, self.settled, None if clean else COMES_BACK[0])
@@ -845,7 +845,8 @@ class TacticsStore:
         return max((r["score"] for r in self.runs(mode)), default=None)
 
     def today(self) -> tuple[int, int]:
-        """How many puzzles were answered today, and solved at the first try."""
+        """How many puzzles were answered today, and how many of them were solved at the first try. Another go at one
+        that was answered before is work done, but not a first try."""
         answered, solved = self.data["days"].get(self._today(), (0, 0))
         return answered, solved
 

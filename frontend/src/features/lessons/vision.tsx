@@ -1,5 +1,5 @@
 import { Chess, type Square } from 'chess.js'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Arrow } from 'react-chessboard'
 import { BEST_ARROW } from '../../board/arrows'
 import type { BoardProps, Mark } from '../../board/Board'
@@ -12,6 +12,7 @@ import { Button, Callout, Card, Chip, Failed, Grid, Icon, Loading, Page, Progres
 import { visionApi, type VisionDrill, type VisionQuestion } from './api'
 import { useKeys } from './keys'
 import './lessons.css'
+import { halfTyped, typeKey } from './typed'
 import { useFetched } from './useFetched'
 import { useRun } from './useRun'
 
@@ -83,6 +84,16 @@ const EMPTY = '8/8/8/8/8/8/8/8 w - - 0 1'
 
 const FILES = [...'abcdefgh']
 const RANKS = [...'12345678']
+const TAP_OR_TYPE = 'Tap the squares, or type them: e4.'
+/** How each drill is answered, with or without a mouse. */
+const HOW_TO_ANSWER: Record<string, string> = {
+  loose: TAP_OR_TYPE, captures: TAP_OR_TYPE, knight: TAP_OR_TYPE, squares: TAP_OR_TYPE,
+  checks: 'Move the pieces, or type where from, then where to: g1 f3.',
+  names: 'Tap the letter and the number, or type them: e4.',
+  colours: 'Tap an answer, or press ← or →.',
+}
+/** After time's up, how long the keys of a square's name do nothing. Someone typing fast is still typing. */
+const HANDS_OFF = 1000
 const FROM_GAMES = ['loose', 'checks', 'captures']
 const squaresIn = (text: string) => (text.match(/\b[a-h][1-8]\b/g) ?? []) as Square[]
 
@@ -117,24 +128,42 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
     : phase === 'wrong' ? run.next : null
   const options = live && question?.kind === 'choice' ? question.options : []
   const choose = (option: string) => question && run.answer(option, wrongChoice(question))
-  // Naming a square: its letter waits here for its number. A quick player's next letter can come before the next question.
+  // A square can be typed wherever one is asked for. Its letter waits here for its number, and the whole name stays
+  // to be seen until the next question. A quick player's next letter can come before that question does.
   const naming = live && question?.kind === 'name'
-  const [letter, setLetter] = useState<string | null>(null)
+  const [typed, setTyped] = useState('')
+  const letter = halfTyped(typed)
   useEffect(() => {
-    if (!live) setLetter(null)
+    setTyped((was) => halfTyped(was) ?? '')
+  }, [question])
+  const [settled, setSettled] = useState(true)
+  useEffect(() => {
+    if (live) return setSettled(false)
+    setTyped('')
+    const wait = window.setTimeout(() => setSettled(true), HANDS_OFF)
+    return () => window.clearTimeout(wait)
   }, [live])
-  const file = (to: string) => phase !== 'wrong' && setLetter(to)
-  const rank = (to: string) => {
-    if (phase !== 'running' || !letter || !question) return
-    run.answer(`${letter}${to}`, `It's ${question.answer[0]}, not ${letter}${to}.`)
-    setLetter(null)
+  const typing = (live || !settled) && question !== undefined && question.kind !== 'choice'
+  const stage = useRef<HTMLDivElement>(null)
+  const type = (key: string) => {
+    const now = live && phase !== 'wrong' ? typeKey(typed, key) : null
+    if (now === null || !question) return
+    if (now.length === 2) {
+      if (phase !== 'running') return
+      if (question.kind === 'name') run.answer(now, `It's ${question.answer[0]}, not ${now}.`)
+      // The board gets a real click, so a typed square does just what a tapped one does, picking up a piece included.
+      else stage.current?.querySelector<HTMLElement>(`[data-square="${now}"]`)?.click()
+    }
+    setTyped(now)
   }
   useKeys(primary, {
     ...Object.fromEntries(options.map((o, i) => [String(i + 1), () => choose(o)])),
     ...(options.length === 2 ? { ArrowLeft: () => choose(options[0]), ArrowRight: () => choose(options[1]) } : {}),
-    ...(naming ? Object.fromEntries([...FILES.map((f) => [f, () => file(f)]), ...RANKS.map((r) => [r, () => rank(r)])]) : {}),
-    ...(live ? { Escape: run.stop } : {}),
     ...(phase === 'over' && upNext ? { a: run.start } : {}),
+    // Taken even when they do nothing, so F never turns the board round in the middle of a square's name.
+    ...(typing ? Object.fromEntries([...FILES, ...RANKS, 'Backspace'].map((key) => [key, () => type(key)])) : {}),
+    // The first Escape takes back a letter that's waiting.
+    ...(live ? { Escape: () => (letter ? setTyped('') : run.stop()) } : {}),
   })
 
   const shown = live ? question : undefined
@@ -171,6 +200,7 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
   }
 
   const tap = (square: string) => {
+    setTyped('')
     if (!question) return
     if (question.kind === 'route') run.hop(square)
     else if (question.kind === 'square') run.answer(square, `That's ${square}.`)
@@ -179,14 +209,17 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
   const board: BoardProps = {
     game, orientation: shown?.side ?? 'white', userColor: game.turn(), interactive: phase === 'running' && question?.kind === 'moves',
     lastMove: null, badge: null, arrows, marks, animate: false,
-    onMove: (uci) => run.answer(uci, notCheck(game, uci, question?.answer.length ?? 0)),
+    onMove: (uci) => {
+      setTyped('')
+      run.answer(uci, notCheck(game, uci, question?.answer.length ?? 0))
+    },
     onSquare: question?.kind === 'moves' ? undefined : tap,
     coordinates: shown && !shown.labels ? false : undefined,
     caption: blind && shown ? squaresIn(shown.prompt).join('  ·  ') : undefined,
   }
 
   return (
-    <div className={blind ? 'lessons-blind' : undefined}>
+    <div ref={stage} className={blind ? 'lessons-blind' : undefined}>
       <BoardStage title={drill.title} back={BACK} board={board} taken={false}>
         {live && question ? (
           <>
@@ -211,9 +244,15 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
             )}
             {naming && (
               <div className="lessons-names">
-                <Keys label="Letter" keys={FILES} chosen={letter} disabled={phase === 'wrong'} onPick={file} />
-                <Keys label="Number" keys={RANKS} disabled={phase === 'wrong' || !letter} onPick={rank} />
+                <Keys label="Letter" keys={FILES} chosen={letter} disabled={phase === 'wrong'} onPick={type} />
+                <Keys label="Number" keys={RANKS} disabled={phase === 'wrong' || !letter} onPick={type} />
               </div>
+            )}
+            {typing && !naming && (
+              <p className="lessons-typed">
+                {question.kind === 'moves' ? 'Or type from, then to' : 'Or type the square'}
+                <kbd className={letter ? 'half' : ''}>{typed}</kbd>
+              </p>
             )}
             {(question.kind === 'squares' || question.kind === 'moves') && (
               <p className="lessons-count">{answered.found.length} found{question.count ? ` of ${question.count}` : ''}</p>
@@ -265,6 +304,7 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
               />
             </div>
             <ul className="lessons-rules">
+              {HOW_TO_ANSWER[drill.id] && <li><Icon name="target" size={18} /> {HOW_TO_ANSWER[drill.id]}</li>}
               <li><Icon name="clock" size={18} /> {length(drill.seconds)}. The clock stops while you look at a mistake.</li>
               <li><Icon name="plus" size={18} /> A point for each right answer, and one off for each wrong one.</li>
               <li><Icon name="flag" size={18} /> {level < levels ? `${drill.goal} points move you up a level.` : `The goal at the top level is ${drill.goal} points.`}</li>

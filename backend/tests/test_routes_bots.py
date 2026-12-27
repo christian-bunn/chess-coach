@@ -208,5 +208,5 @@ def test_what_home_and_progress_read(client):
 
 
 def test_starting_level(client):
-    assert client.post("/api/bots/start", json={"rating": 1100}).json()["changed"]
+    assert client.app.state.play_rating.start_at(1100)
     assert client.get("/api/bots").json()["suggested"]["id"] == "ember"

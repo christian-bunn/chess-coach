@@ -62,9 +62,10 @@ const GROUPS: { title: string; keys: [ReactNode, string][] }[] = [
   {
     title: 'Board vision',
     keys: [
-      [<><kbd>a</kbd>–<kbd>h</kbd>, <kbd>1</kbd>–<kbd>8</kbd></>, 'Name the square: its letter, then its number'],
+      [<><kbd>a</kbd>–<kbd>h</kbd>, <kbd>1</kbd>–<kbd>8</kbd></>, 'A square, instead of tapping it: its letter, then its number. For a move, where from, then where to'],
       [<><kbd>←</kbd> <kbd>→</kbd></>, 'Light or dark: the first or the second answer'],
-      [<kbd>Esc</kbd>, 'Stop the run without saving it'],
+      [<kbd>Backspace</kbd>, 'Take back a letter you’ve typed'],
+      [<kbd>Esc</kbd>, 'Take back a typed letter, or stop the run without saving it'],
     ],
   },
 ]

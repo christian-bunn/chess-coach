@@ -43,20 +43,24 @@ export interface StageProps {
   children: ReactNode
 }
 
-// A flip is remembered with what it was made on for as long as the window is open, so a reload, or coming back to
-// the page, finds the board the way it was left. (Only flipped boards are written down.)
-const FLIPS = 'chess-coach.flip.'
-function wasFlipped(key: string): boolean {
+// A flip is remembered with what it was made on, in this browser, so a reload, coming back to the page, or opening
+// the app tomorrow finds the board the way it was left. Only the boards that are flipped are written down, and
+// only the latest of them: the oldest drop off the list.
+const FLIPS = 'chess-coach.flips'
+const MOST_FLIPS = 60
+function flips(): string[] {
   try {
-    return sessionStorage.getItem(FLIPS + key) === '1'
+    const kept: unknown = JSON.parse(localStorage.getItem(FLIPS) ?? '[]')
+    return Array.isArray(kept) ? kept.filter((k): k is string => typeof k === 'string') : []
   } catch {
-    return false
+    return []
   }
 }
+const wasFlipped = (key: string): boolean => flips().includes(key)
 function keepFlip(key: string, flipped: boolean) {
   try {
-    if (flipped) sessionStorage.setItem(FLIPS + key, '1')
-    else sessionStorage.removeItem(FLIPS + key)
+    const others = flips().filter((k) => k !== key)
+    localStorage.setItem(FLIPS, JSON.stringify(flipped ? [...others, key].slice(-MOST_FLIPS) : others))
   } catch {
     // for this page only, then
   }

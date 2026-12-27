@@ -308,6 +308,18 @@ def test_a_hint_is_half_and_comes_back(store):
     assert store.today() == (1, 0)
 
 
+def test_only_first_tries_count_as_solved_today(store):
+    missed = solve(store, 1, solved=False)[0]
+    right = solve(store, 1)[0]
+    assert store.today() == (2, 1)
+    store.record(missed.id, "theme", True)
+    store.record(right.id, "theme", True)
+    assert store.today() == (4, 1)
+    store.clock.now += timedelta(days=1)
+    store.record(missed.id, "rated", True)  # another day, and still not a first try
+    assert store.today() == (1, 0)
+
+
 def test_misses_come_back_later_and_then_leave(store):
     missed = solve(store, 1, solved=False)[0]
     assert store.missed() == []

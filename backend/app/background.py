@@ -43,7 +43,7 @@ log = logging.getLogger(__name__)
 SUMMARY_FIELDS = (
     "id", "source", "url", "played_at", "added", "color", "outcome", "ended", "result", "opponent", "opponent_rating",
     "rating", "time_control", "speed", "mode", "opening", "eco", "status", "accuracy", "opponent_accuracy", "puzzled",
-    "set_position",
+    "set_position", "mistakes_saved",
 )
 _ID = re.compile(r"[0-9a-f]{12}")  # so an id from outside can never be a path
 SAME_GAME_SECONDS = 120  # a game sent twice within this is one game
@@ -66,7 +66,8 @@ class GameLibrary:
     there was, for games played here: "coached", "graded" or "unassisted"); helped; opening; eco; moves (UCI); clocks;
     status ("waiting" to be analysed, "done", "stopped" by the student, or "failed"); snapshot, the review as the page
     takes it: {plies: [{uci, san, grade}], evals (one more than plies), userColor, result}, or None until there is
-    one; accuracy and opponent_accuracy; puzzled, the plies that have been made into puzzles.
+    one; accuracy and opponent_accuracy; puzzled, the plies that have been made into puzzles; mistakes_saved, True for a
+    game played here whose mistakes were saved as they happened, or have been since (see catch_up).
 
     A game that began from a position that was set up has it as `fen` in its snapshot, and `set_position` in the list. (So
     an imported one has a snapshot from the start, with no grades in it until it's been analysed.)
@@ -187,7 +188,9 @@ class GameLibrary:
             if kept["moves"] == moves and _set_up(kept) == (snapshot.get("fen") or None):
                 return g["id"]
         gid = secrets.token_hex(6)
-        self._keep_played(gid, iso(now), snapshot, opponent, opponent_rating, mode, seconds, time_control, clocks)
+        self._keep_played(
+            gid, iso(now), snapshot, opponent, opponent_rating, mode, seconds, time_control, clocks, mistakes_saved=True
+        )
         self._save_index()
         self._save_reports()
         return gid
@@ -195,7 +198,7 @@ class GameLibrary:
     def _keep_played(
         self, gid: str, at: str, snapshot: dict[str, Any], opponent: str | None, opponent_rating: int | None,
         mode: str | None, seconds: float | None = None, time_control: str | None = None,
-        clocks: list[float | None] | None = None,
+        clocks: list[float | None] | None = None, mistakes_saved: bool | None = None,
     ) -> None:
         moves, fen = [p["uci"] for p in snapshot["plies"]], snapshot.get("fen")
         board = chess.Board(fen) if fen else chess.Board()
@@ -214,7 +217,7 @@ class GameLibrary:
             "helped": mode == "coached",
             "opening": named.name if named else None, "eco": named.eco if named else None, "moves": moves,
             "snapshot": snapshot, "seconds": seconds, "time_control": control, "speed": speed,
-            "clocks": clocks if timed else None,
+            "clocks": clocks if timed else None, "mistakes_saved": mistakes_saved,
         }
         graded = [bool(p.get("grade")) for p in snapshot["plies"]]
         try:
@@ -318,11 +321,13 @@ class GameLibrary:
         return changed
 
     @_alone
-    def mark_puzzled(self, gid: str, plies: Iterable[int]) -> None:
-        """Note which of a game's moves have been made into puzzles, so they aren't again."""
+    def mark_puzzled(self, gid: str, plies: Iterable[int], all_saved: bool = False) -> None:
+        """Note which of a game's moves have been made into puzzles, so they aren't again. `all_saved`: there's nothing
+        more to save from this one."""
         game = self.get(gid)
         if game is not None:
-            self._save({**game, "puzzled": sorted({*game["puzzled"], *plies})})
+            saved = all_saved or game.get("mistakes_saved")
+            self._save({**game, "puzzled": sorted({*game["puzzled"], *plies}), "mistakes_saved": saved})
             self._save_index()
 
     @_alone
@@ -471,8 +476,7 @@ def save_puzzles(library: GameLibrary, store: PuzzleStore, untried: int = UNTRIE
     """Turn the clearest mistakes of the latest games into puzzles, while fewer than `untried` are waiting to be
     tried. Returns how many were added. Call it again when some have been done, to bring in the next ones.
     (Mistakes in games played here are saved as they happen.)"""
-    room = untried - sum(p.reviews == 0 for p in store.all())
-    added = 0
+    room, added = _room(store, untried), 0
     for summary in library.list():
         if added >= room:
             break
@@ -493,8 +497,43 @@ def save_puzzles(library: GameLibrary, store: PuzzleStore, untried: int = UNTRIE
     return added
 
 
-def _save_puzzle(store: PuzzleStore, game: dict[str, Any], ply: int) -> bool:
-    """Save the student's move at `ply` as a puzzle, as mistakes in live games are. False if it's there already."""
+def catch_up(library: GameLibrary, store: PuzzleStore, untried: int = UNTRIED_PUZZLES) -> int:
+    """Puzzles from the games played here from a position that was set up, before mistakes in those were saved as they
+    happen. Returns how many were added.
+
+    Each game is only done once, so a puzzle the student has removed since stays away: the game itself says when it's
+    done. One that hasn't been analysed, or that there's no room for yet, is left for another time."""
+    room, added = _room(store, untried), 0
+    for summary in library.list():
+        gid = summary["id"]
+        if summary["source"] != "app" or not summary["set_position"] or summary["mistakes_saved"]:
+            continue
+        report = library.report(gid)
+        if report is None or (game := library.get(gid)) is None:
+            continue
+        done, finished = [], True
+        for ply in (m["ply"] for m in clearest_mistakes(report) if m["ply"] not in game["puzzled"]):
+            if added >= room:
+                finished = False
+                break
+            done.append(ply)
+            try:
+                added += _save_puzzle(store, game, ply, start_over=False)
+            except (KeyError, IndexError, TypeError, ValueError, AssertionError):  # it won't read any better next time
+                log.warning("Can't make a puzzle of move %d in game %s; leaving it out", ply, gid)
+        if done or finished:
+            library.mark_puzzled(gid, done, all_saved=finished)
+    return added
+
+
+def _room(store: PuzzleStore, untried: int) -> int:
+    """How many more puzzles there's room for, with at most `untried` waiting to be tried."""
+    return untried - sum(p.reviews == 0 for p in store.all())
+
+
+def _save_puzzle(store: PuzzleStore, game: dict[str, Any], ply: int, start_over: bool = True) -> bool:
+    """Save the student's move at `ply` as a puzzle, as mistakes in live games are. False if it's there already.
+    Without `start_over`, one that's there is left exactly as it is."""
     moves, grade = game["moves"][: ply - 1], game["snapshot"]["plies"][ply - 1]["grade"]
     if not grade["best_move"]:
         return False
@@ -504,7 +543,7 @@ def _save_puzzle(store: PuzzleStore, game: dict[str, Any], ply: int) -> bool:
         board.push_uci(uci)
     known = store.get(puzzle_id(board.epd()))
     # Making the same mistake again starts a puzzle over, but not when the "again" was before it was saved.
-    if known is not None and (game["played_at"] or "") <= known.created:
+    if known is not None and (not start_over or (game["played_at"] or "") <= known.created):
         return False
     store.add(
         board.epd(), moves=moves, color=grade["color"], played=grade["uci"], played_san=grade["san"],
@@ -557,6 +596,7 @@ class Analyser:
 
     def wake(self) -> None:
         """Start on whatever's waiting. Call it when the server starts, and after games are added."""
+        self._catch_up()
         self._changed.set()
         if (self._task is None or self._task.done()) and self.library.with_status("waiting"):
             self._task = asyncio.create_task(self._run())
@@ -620,6 +660,15 @@ class Analyser:
 
     # ---- the work
 
+    def _catch_up(self) -> None:
+        """Save the mistakes that older games were never asked for. It costs nothing once that's done."""
+        if not self.library.settings["puzzles"] or (store := self._puzzles()) is None:
+            return
+        try:
+            catch_up(self.library, store)
+        except Exception:  # the server has to start, and the analysis to go on, whatever's wrong with an old game
+            log.exception("Couldn't make puzzles from the older games")
+
     def _busy_for(self) -> float:
         """Seconds until the app's own engine has been quiet for long enough (0 or less: it has)."""
         used = self._last_used()
@@ -680,6 +729,7 @@ class Analyser:
             self.library.finish(gid, snapshot, report)
             self._finished += 1
             self._problem = None
+            self._catch_up()  # that may have been one of them
             if self.library.settings["puzzles"] and (store := self._puzzles()) is not None:
                 save_puzzles(self.library, store)
         except _Dropped:

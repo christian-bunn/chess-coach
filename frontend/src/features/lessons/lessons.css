@@ -380,6 +380,31 @@
 .lessons-names button:disabled {
   opacity: 1;
 }
+/* The square being typed. The box is always there, so nothing moves when a key is pressed. */
+.lessons-typed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+.lessons-typed kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.6em;
+  height: 1.7em;
+  color: var(--text);
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+.lessons-typed .half {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.lessons-typed .half::after {
+  content: '_';
+  color: var(--muted);
+}
 .lessons-history {
   align-self: stretch;
   text-align: left;

@@ -130,8 +130,8 @@ or your results.
   win or the draw slip is caught at once and can be taken back, and the better move shown. The moves played can
   be stepped through, and your quickest win is kept.
 - **Board vision:** seven quick drills for seeing the board: loose pieces, every check, every capture, knight
-  routes, finding a named square, naming a marked one (from the keyboard: its letter, then its number), light or
-  dark. Scores are charted by level.
+  routes, finding a named square, naming a marked one, light or dark. Every one can be played from the
+  keyboard: type a square (its letter, then its number) instead of tapping it. Scores are charted by level.
 - **Opening explorer:** all 3,865 named openings, to look through, practise and keep in a repertoire, from any
   line you've reached on the board. Beside the book moves: what happened in your own games from this position,
   move by move, won, drawn and lost. The line is in the address, so it survives a reload and can be linked to.
@@ -179,7 +179,7 @@ Press **?** on any page for the list. The ones that work on every board:
 |---|---|
 | Left, Right | Back and forward through the moves, while you're solving or playing too |
 | Up, Down (or Home, End) | The first and the last position |
-| F | Turn the board round. It stays turned for that game, puzzle or page, through a reload, until you turn it back |
+| F | Turn the board round. It stays turned for that game, puzzle or page, even after the app is closed, until you turn it back |
 | Right-click and drag | Draw an arrow (Shift: red, Alt: blue, Ctrl: yellow) |
 | Right-click | Circle a square |
 | Enter, Space | The page's main button |
