@@ -9,6 +9,7 @@ import { buildGame, gameFrom, moveLabel, other, plyOffset, sideAt, toMove, type 
 import { GOOD_GRADES } from '../../board/grades'
 import { play } from '../../board/sounds'
 import { playApi, type PracticeOpening, type RecordedGame, type Threat } from './api'
+import { facedIntro, type FacedMove } from './faced'
 import { keepGame, keptGame, whenKeptElsewhere } from './kept'
 import { speak, stopSpeaking, whenQuiet } from './voice'
 
@@ -143,6 +144,12 @@ export interface GameState {
   startedFrom: string | null
   /** The opening the opponent is steered into, if the student chose one to practise. */
   practising: Pick<PracticeOpening, 'name' | 'moves'> | null
+  /** The opponent answers as the student's own opponents did, for as long as their games go. */
+  faced: boolean
+  /** Where its moves came from, in such a game. */
+  facedMoves: FacedMove[]
+  /** Whether the next game is to be one. */
+  facedNext: boolean
   /** How many moves there have to be before the student can offer a draw (again). */
   drawAgainAt: number
   /** The game is being played in another tab: this one only shows it, until the student comes back here. */
@@ -328,6 +335,9 @@ const INITIAL: GameState = {
   fen: null,
   startedFrom: null,
   practising: null,
+  faced: false,
+  facedMoves: [],
+  facedNext: false,
   drawAgainAt: 0,
   elsewhere: false,
 }
@@ -530,7 +540,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
   const runBot = async () => {
     const signal = pending.current.signal
     update((s) => ({ ...s, phase: 'bot', failed: null }))
-    const { plies, fen, level, practising, clock: before } = stateRef.current
+    const { plies, fen, level, practising, faced, clock: before } = stateRef.current
     const botSide = other(stateRef.current.userColor)
     const pause = thinkingTime(buildGame(plies, fen), plies, before && before[botSide])
     const asked = Date.now()
@@ -543,13 +553,13 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
     try {
       // The opponent waits for the comment on the student's move to be read, so the board stays in step with
       // the voice, and never answers instantly (thinkingTime). Its move is worked out meanwhile.
-      const reply = playApi.botMove(plies.map((p) => p.uci), level?.id ?? 'casual', practising?.moves, signal, fen)
+      const reply = playApi.botMove(plies.map((p) => p.uci), level?.id ?? 'casual', practising?.moves, signal, fen, faced)
       // What the move threatens is looked for as soon as it's known, while the opponent still seems to be thinking. A
       // look that fails costs the question and not the move.
       const looking = asksThreats(stateRef.current)
-        ? reply.then((grade) => playApi.threats([...plies.map((p) => p.uci), grade.uci], signal, fen)).catch(() => [])
+        ? reply.then(({ grade }) => playApi.threats([...plies.map((p) => p.uci), grade.uci], signal, fen)).catch(() => [])
         : []
-      const [grade] = await Promise.all([reply, whenQuiet(signal), wait(pause)])
+      const [{ grade, faced: source }] = await Promise.all([reply, whenQuiet(signal), wait(pause)])
       const threats = await Promise.race([looking, wait(MOST_THREAT_WAIT_MS).then((): Threat[] => [])])
       if (signal.aborted) return
       const thought = Math.min(Date.now() - asked, most)
@@ -578,6 +588,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
             plies: [...s.plies, { uci: grade.uci, san: grade.san, grade }],
             evals: [...s.evals.slice(0, grade.ply), grade.eval_after],
             messages: note ? [...s.messages, note] : s.messages,
+            facedMoves: source ? [...s.facedMoves, { ...source, at: grade.ply }] : s.facedMoves,
           },
           'user',
         ), threats),
@@ -657,7 +668,8 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
   }
 
   /** Start a game. Only a coached game gets comments, hints, retries and take-backs. `timing`: an id for
-   * timeControl(), or UNTIMED. `practising`: an opening for the opponent to steer into. */
+   * timeControl(), or UNTIMED. `practising`: an opening for the opponent to steer into. (Whether it answers as the
+   * student's own opponents did is setFaced's, for this and for playOnFrom.) */
   const newGame = (
     color: Side | 'random',
     level: Level,
@@ -689,10 +701,13 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
       level,
       id: newId(),
       practising,
+      faced: s.facedNext,
+      facedNext: s.facedNext,
       phase: userColor === 'white' ? 'user' : 'bot',
       messages: introduction(
         assistance, s.coachMode, timing, [],
-        practising ? `${level.name} will go along with the ${practising.name} for as long as you do.` : undefined,
+        s.facedNext ? facedIntro(level.name, practising?.name)
+          : practising ? `${level.name} will go along with the ${practising.name} for as long as you do.` : undefined,
       ),
     }))
     const signal = pending.current.signal
@@ -732,6 +747,8 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
       id: newId(),
       setPlies: plies.length,
       fen,
+      faced: s.facedNext,
+      facedNext: s.facedNext,
       clock: tc && newClock(tc),
       timing: tc?.id ?? UNTIMED,
       userColor: color,
@@ -739,7 +756,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
       plies,
       evals: Array(plies.length + 1).fill(null),
       phase: game.turn() === color[0] ? 'user' : 'bot',
-      messages: main ? introduction(assistance, s.coachMode, s.timeControl, moves, intro) : [message('info', intro)],
+      messages: main ? introduction(assistance, s.coachMode, s.timeControl, moves, s.facedNext ? `${intro} ${facedIntro(level.name)}` : intro) : [message('info', intro)],
     }))
     const signal = pending.current.signal
     api
@@ -830,6 +847,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
         plies: s.plies.slice(0, ply),
         setPlies: Math.min(s.setPlies, ply),
         evals: s.evals.slice(0, ply + 1),
+        facedMoves: s.facedMoves.filter((m) => m.at <= ply),
         phase: 'user',
         resigned: false,
         timedOut: null,
@@ -990,6 +1008,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
         id: s.id, bot: s.level.id, side: s.userColor, mode: s.assistance, result: s.outcome.result,
         seconds: Math.round(spent.current / 1000), started_from: s.startedFrom, set_plies: s.setPlies, snapshot: snapshot(s),
         ...timed,
+        ...(s.faced && { faced: true }),
         ...(s.threatLog.length > 0 && {
           threats_asked: s.threatLog.length, threats_spotted: s.threatLog.filter((t) => t.spotted).length,
         }),
@@ -1024,6 +1043,9 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
     update((s) => ({ ...s, timeControl: timing }))
     saveSetting(SETTING_KEYS.timeControl, timing)
   }
+
+  /** Whether the next game's opponent answers as the student's own opponents did. */
+  const setFaced = (facedNext: boolean) => update((s) => ({ ...s, facedNext }))
 
   /** Say what the game just started with playOnFrom is from. */
   const setStartedFrom = (startedFrom: string) => update((s) => ({ ...s, startedFrom }))
@@ -1163,7 +1185,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
     canOfferDraw: myTurn && played >= state.drawAgainAt,
     actions: {
       newGame, playMove, tryAgain, continueGame, retryFailed, requestIdea, revealPiece,
-      openReview, closeReview, resign, offerDraw, rewindTo, playOnFrom, setRetryMode, setCoachMode, setVoice, setTimeControl, setStartedFrom,
+      openReview, closeReview, resign, offerDraw, rewindTo, playOnFrom, setRetryMode, setCoachMode, setVoice, setTimeControl, setFaced, setStartedFrom,
       answerThreat, showThreat, setThreatChecks,
       recordAgain: () => void record(),
       takeBack: () => canTakeBack && rewindTo(lastTurn),

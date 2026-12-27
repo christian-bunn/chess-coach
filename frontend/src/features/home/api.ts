@@ -5,6 +5,7 @@ import type { GameSummary } from '../games/api'
 
 export type TaskKind =
   | 'mistakes' | 'lines' | 'openings' | 'tactics' | 'game' | 'new-line' | 'lesson' | 'endgame' | 'mate' | 'vision' | 'run' | 'finish'
+  | 'safe' | 'spot'
 
 export interface Task {
   /** The kind, and what it's about if there's a choice: "game", "tactics:fork". */

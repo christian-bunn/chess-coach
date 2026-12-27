@@ -89,6 +89,13 @@ set-up position is kept and reviewed like any other, and its mistakes become puz
 side may start well ahead, so it never counts towards your rating, your record against the bot, the milestones
 or your results.
 
+A bot can also open the way your real opponents do. Turn on "Openings your opponents play" on the New game page,
+and in each position it picks its reply from what your opponents played there in the games you've brought in, as
+often as they played it, and says so ("3... Nf6: played in 41 of your 100 games that got here"). When your games
+run out it says that too, and carries on as itself. Only games against real people count, with you on the same
+side, and a position needs two of them. Every opening course has a button that starts such a game from the
+course's position, so you practise the answers you really meet.
+
 ### Tactics
 
 30,670 puzzles from real games, from very easy to about 2800.
@@ -107,9 +114,12 @@ or your results.
   worse on the engine's line for it.
 - **Themes:** 60 of them (undefended pieces, forks, pins, skewers, back-rank mates and so on), each starting with
   what to look for and an example.
-- **Survival:** harder and harder until three misses, with one skip. A miss stays on the board, with the right
-  move drawn and the solution to step through, until you press Next. **Sprint:** as many as you can in three
-  minutes. Both end with every puzzle of the run, your accuracy and longest streak, and a chart of past runs.
+- **Survival:** harder and harder until three misses, with one skip. **Sprint:** as many as you can in three
+  minutes. In both, a miss stays on the board until you press Next, with the right move drawn, what was wrong with
+  yours and the solution to step through; a Sprint's clock stops while you look. A run is a mix: about one puzzle
+  in three is a checkmate (most of the easiest puzzles are, so a run used to be little else), and the others
+  change from one to the next. Both end with every puzzle of the run, your accuracy and longest streak, and a
+  chart of past runs.
 - **Your own mistakes:** positions from your games where you went wrong, each coming back on a schedule (a day,
   3 days, a week, two weeks, a month) until you get it right every time. Each one explains the engine's move the
   same way, and shows that the reply that punished your move in the game doesn't work against it. Each has its
@@ -122,6 +132,16 @@ or your results.
   drill. You play it out against a bot while the engine checks every move: one that lets the win slip is caught
   at once, with the reply that shows why, and can be taken back. Converting it means checkmate, or a decisive lead
   held for five moves. They come back on the same schedule as your mistakes, and turn up in the daily plan.
+- **Safe or not?** Moves you played in your own games, drawn as an arrow just before they're played. You say whether
+  it's safe or loses something, then see which: the reply that wins something and what it wins, or that the engine
+  finds nothing against it and what happens if the piece is taken. Ten to a round, about half of each sort, and the
+  ones you get wrong come back. Only clear cases are asked (at least two pawns' worth lost or a quick mate, against
+  moves that cost nothing but look risky), and each is checked again with a longer look first.
+- **Is there a tactic?** Ten positions from real games. About half hold a tactic and half don't, and nothing on the
+  board says which: material is level in all of them. Say whether there's something, then play: the tactic's first
+  move, or any sound move where there's nothing. The quiet ones are positions where a real player then went wrong,
+  after the engine has confirmed there was nothing to find, and you're told what happened in that game. It never
+  touches your tactics rating.
 
 ### Learn
 
@@ -143,9 +163,13 @@ or your results.
   to remember, then you play it out against the engine from one of 135 starting positions. A move that lets the
   win or the draw slip is caught at once and can be taken back, and the better move shown. The moves played can
   be stepped through, and your quickest win is kept.
-- **Board vision:** seven quick drills for seeing the board: loose pieces, every check, every capture, knight
-  routes, finding a named square, naming a marked one, light or dark. Every one can be played from the
-  keyboard: type a square (its letter, then its number) instead of tapping it. Scores are charted by level.
+- **Board vision:** eight drills for seeing the board: loose pieces, every check, every capture, knight
+  routes, finding a named square, naming a marked one, light or dark, and following a line in your head. Every
+  one can be played from the keyboard: type a square (its letter, then its number) instead of tapping it. Scores
+  are charted by level. The eighth, Follow the moves, shows a real position and a line of moves to play in your
+  head, from two moves up to ten, then asks about the board at the end (where a piece now stands, what was taken
+  and where, what's left unguarded) and plays the line out. Eight questions, no clock, and the coach's voice can
+  read the moves aloud.
 - **Opening explorer:** all 3,865 named openings, to look through, practise and keep in a repertoire, from any
   line you've reached on the board. Beside the book moves: what happened in your own games from this position,
   move by move, won, drawn and lost. The line is in the address, so it survives a reload and can be linked to.
@@ -170,6 +194,12 @@ or your results.
   deleted. Paste a position or a game, with its variations; copy or download the game as PGN, with them; save a
   board to come back to. The whole tree and which way the board faces are in the address. Every "Analyse this"
   in the app opens it on that position.
+- **Guess the move:** go through any game in your library, guessing one side's moves before you see them: one of
+  your own, or a master's brought in as PGN. The opening plays itself, then each guess is compared with the move
+  that was played: the same, as good, better (when the game's move was a slip), a little worse, or clearly worse
+  with the reply that shows why. Three points down to none, a best score kept for each game and side, and the
+  clearly worse guesses listed at the end to open on the analysis board. A game can be stopped early, and survives
+  a reload.
 - **Why not…?** On the analysis board, press it (or W) and make the move you're wondering about. Instead of being
   added, it's answered in words: whether it's as good as the engine's choice, a little worse or clearly worse,
   what the reply is and what that does, and what the engine would play, each with its line to step through. Like

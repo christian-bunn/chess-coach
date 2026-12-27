@@ -295,6 +295,19 @@ def test_accuracy_and_runs():
     assert charts(many, tz=UTC)["accuracy_average"].latest == sum(range(55, 65)) / 10  # the last ten only
 
 
+def test_a_round_counts_for_the_share_that_was_right():
+    """Safe or not, and Is there a tactic: a round has a score, and a guessed game has nothing to pass or fail."""
+    records = [on(back(2), kind="safe", ok=None, seconds=180, right=7, of=10),
+               on(back(1), kind="safe", ok=None, seconds=200, right=9, of=10),
+               on(back(1), kind="safe", ok=None, right=3),  # cut short: nothing to go by
+               on(back(1), kind="spot", ok=None, seconds=400, right=5, of=10),
+               on(back(1), kind="guess", ok=None, seconds=900, game="g", side="white")]
+    by_kind = {k.kind: k for k in totals(records, D, UTC)["week"]}
+    assert (by_kind["safe"].count, by_kind["safe"].success) == (3, 0.8)
+    assert by_kind["spot"].success == 0.5 and by_kind["guess"].success is None
+    assert by_kind["guess"].minutes == 15
+
+
 def test_threats_spotted():
     records = [on(back(3), kind="game", accuracy=60, threats=4, threats_spotted=3),
                on(back(2), kind="game", accuracy=70, threats=1, threats_spotted=1),  # too few to say anything

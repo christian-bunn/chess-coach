@@ -30,6 +30,9 @@ class Library:
         self.timing = time_control, clocks
         return f"library-{len(self.games)}"
 
+    def list(self):
+        return []
+
 
 class Analyser:
     def __init__(self):
@@ -153,6 +156,16 @@ def test_the_threats_a_coached_game_asked_about(client):
     assert records()[1]["detail"]["threats_spotted"] == 1
     client.post("/api/bots/games", json=finished(moves, id="game-0003"))
     assert "threats" not in records()[2]["detail"] and "threats_spotted" not in records()[2]["detail"]
+
+
+def test_a_game_that_followed_the_students_opponents_says_so(client):
+    moves = ucis(SIX_MOVES)
+    records = client.app.state.activity.records
+    first = client.post("/api/bots/games", json=finished(moves, faced=True)).json()
+    assert first["rated"] and records()[0]["detail"]["faced"] is True
+    for n, older in enumerate(({"faced": False}, {}), start=2):
+        client.post("/api/bots/games", json=finished(moves, id=f"game-000{n}", **older))
+        assert "faced" not in records()[-1]["detail"]
 
 
 def test_only_the_students_own_moves_count_after_a_set_position(client):

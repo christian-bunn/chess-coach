@@ -10,7 +10,8 @@ How it chooses, in order:
    lesson, so it takes the place of one thing to learn.
 3. Reviews that are due, your own mistakes first, for up to about 40% of what's left. A long backlog is spread out.
 4. A few tactics every day, on a theme that's costing games or that the student finds hard, or mixed.
-5. One thing to learn (two on a long day): a course line, a lesson, an endgame or checkmate drill, a vision drill.
+5. One thing to learn (two on a long day): a course line, a lesson, an endgame or checkmate drill, a vision drill, or
+   a round of Safe or not or of Is there a tactic.
    No new course line while more than a few old ones are due.
 6. More tactics and reviews with whatever time is left.
 
@@ -139,6 +140,8 @@ class Signals:
     drill: Drill | None = None  # the next one due, or else new
     lesson: Lesson | None = None  # the next one not finished
     vision: Vision | None = None
+    safe_ready: int = 0  # moves from their own games that a round of Safe or not could ask about
+    spot_ready: bool = False  # whether a round of Is there a tactic can be made
     opponent: Opponent | None = None  # None leaves games out of the plan
 
 
@@ -149,7 +152,7 @@ class Signals:
 class Task:
     id: str  # the kind, and what it's about if there's a choice: "game", "tactics:fork"
     kind: str  # "mistakes", "lines", "openings", "tactics", "game", "new-line", "lesson", "endgame", "mate",
-    #            "vision", "run" or "finish"
+    #            "vision", "safe", "spot", "run" or "finish"
     title: str
     why: str
     minutes: int  # about
@@ -160,7 +163,8 @@ class Task:
 
 
 REVIEWS = ("mistakes", "finish", "lines", "openings")
-LEARNING = ("new-line", "lesson", "endgame", "mate", "vision")
+LEARNING = ("new-line", "lesson", "endgame", "mate", "vision", "safe", "spot")
+SAFE_ROUND = 10  # the moves a round of Safe or not asks about
 
 
 def _about(kind: str, record: Mapping[str, Any]) -> str | None:
@@ -431,6 +435,18 @@ class _Planner:
                                lambda n: (f"Board vision: {vision.title}",
                                           vision.why or "A quick drill to help you see the whole board."),
                                weight * self._gap("vision")))
+        if s.safe_ready >= SAFE_ROUND:
+            weight = 1.5 * (2 if focus == "blunders" else 1)
+            ideas.append(_Idea("safe", "", "/tactics/safe", self._each("safe"), 1,
+                               lambda n: ("A round of Safe or not",
+                                          "Moves from your own games. Would each have been safe to play?"),
+                               weight * self._gap("safe")))
+        if s.spot_ready:
+            weight = 1.5 if focus in ("tactics", "games") else 1
+            ideas.append(_Idea("spot", "", "/tactics/spot", self._each("spot"), 1,
+                               lambda n: ("Is there a tactic? Ten positions",
+                                          "Some hold a tactic and some don't. As in a game, nobody says which."),
+                               weight * self._gap("spot")))
         return self._best_first(ideas)
 
     def _best_first(self, ideas: list[_Idea]) -> list[_Idea]:
@@ -549,7 +565,7 @@ class _Planner:
                 _Idea("run", "sprint", "/tactics/sprint", 3, 1,
                       lambda n: ("A quick Sprint", "As many puzzles as you can in three minutes.")),
             ]
-        ideas += [idea for idea in self.learning() if idea.kind == "vision"]
+        ideas += [idea for idea in self.learning() if idea.kind in ("vision", "safe", "spot")]
         if (game := self.game()) is not None:
             ideas.append(game)
         ideas = [idea for idea in ideas if idea.id not in planned]

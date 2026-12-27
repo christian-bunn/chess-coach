@@ -17,6 +17,7 @@ import { navigate, useRoute } from '../../router'
 import { useApp } from '../../state'
 import { Button, Chip, Icon, type IconName } from '../../ui'
 import { CoachPanel } from './CoachPanel'
+import { facedLine } from './faced'
 import { ResultCard } from './ResultCard'
 import { Setup } from './Setup'
 import { ASSISTANCE } from './useCoachGame'
@@ -65,8 +66,8 @@ export default function PlayPage() {
   const { parts, query } = useRoute()
   const { phase, plies, userColor, actions } = coach
   const from = parts[1] === 'from' && pending
-  // An address can say how to play as well as who: /play/new?bot=wren&time=10%2B5&mode=graded. (A bare + arrives as a
-  // space.)
+  // An address can say how to play as well as who: /play/new?bot=wren&time=10%2B5&mode=graded&faced=1. (A bare + arrives
+  // as a space. faced: 1 to have the bot open as the student's own opponents did, 0 not to.)
   const time = timeControl(query.get('time')?.replace(' ', '+') ?? '')?.id
   const mode = ASSISTANCE.find((m) => m === query.get('mode'))
   const settingUp = phase === 'setup' || parts[1] === 'new'
@@ -142,8 +143,10 @@ export default function PlayPage() {
         timing={time ?? coach.timeControl}
         from={from || undefined}
         position={query.get('fen')}
+        faced={{ 1: true, 0: false }[query.get('faced') ?? '']}
         playing={playing}
-        onStart={({ bot, color, assistance, timing, practising, fen }) => {
+        onStart={({ bot, color, assistance, timing, practising, fen, faced }) => {
+          actions.setFaced(faced)
           if (from) {
             actions.setTimeControl(timing)
             startPending(bot, assistance)
@@ -226,6 +229,7 @@ export default function PlayPage() {
   const canSwap = !coach.setPlies && !coach.fen && !coach.practising
   const rematch = (swap: boolean) => {
     if (!level) return
+    actions.setFaced(coach.faced)
     if (coach.setPlies || coach.fen) {
       const start = plies.slice(0, coach.setPlies).map((p) => p.uci)
       actions.playOnFrom(start, userColor, level, coach.assistance, `The same position again, against ${level.name}.`, coach.fen)
@@ -300,6 +304,7 @@ export default function PlayPage() {
           phase={phase}
           level={level}
           played={plies.length}
+          faced={facedLine(coach.facedMoves, plies, viewing ?? plies.length, coach.fen, level?.name ?? 'your opponent')}
           fen={coach.fen}
           greeting={plies.length - coach.setPlies < 2}
           canShowBest={!!coach.pendingRetry?.best_move}

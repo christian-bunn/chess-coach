@@ -18,6 +18,8 @@ const PAGES: Record<string, PageComponent> = {
   '/tactics': lazy(() => import('./features/tactics')),
   '/tactics/mistakes': lazy(() => import('./features/mistakes')),
   '/tactics/finish': lazy(() => import('./features/finish')),
+  '/tactics/safe': lazy(() => import('./features/safe')),
+  '/tactics/spot': lazy(() => import('./features/spot')),
   '/learn': lazy(() => import('./features/learn')),
   '/learn/courses': lazy(() => import('./features/courses')),
   '/learn/endgames': lazy(() => import('./features/endgames')),
@@ -27,6 +29,7 @@ const PAGES: Record<string, PageComponent> = {
   '/learn/explorer': lazy(() => import('./features/explorer')),
   '/analyse': lazy(() => import('./features/analyse')),
   '/analyse/games': lazy(() => import('./features/games')),
+  '/analyse/guess': lazy(() => import('./features/guess')),
   '/progress': lazy(() => import('./features/progress')),
   '/settings': lazy(() => import('./features/settings')),
 }

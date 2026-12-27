@@ -347,6 +347,23 @@
   line-height: 1.25;
   text-wrap: balance;
 }
+/* Follow the moves: the line to hold in your head, then to watch */
+.lessons-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 2px;
+  font-size: 1.2rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.lessons-moves span {
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+.lessons-moves .now {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
 .lessons-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;

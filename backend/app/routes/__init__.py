@@ -5,6 +5,12 @@ Features don't call each other. What Home and Progress need from one, its module
 `signals(state)`, its fields of app.today.Signals, for the daily plan; and, if it keeps a rating,
 `rating_history(state)`, [{"at": ISO time, "rating": number}, ...], oldest first."""
 
-from . import analyse, bots, core, courses, endgames, finish, games, home, lessons, mistakes, openings, tactics
+from . import (
+    analyse, bots, core, courses, endgames, finish, games, guess, home, lessons, mistakes, openings, safe, spot,
+    tactics,
+)
 
-FEATURES = (core, mistakes, games, openings, courses, tactics, endgames, finish, lessons, bots, analyse, home)
+FEATURES = (
+    core, mistakes, games, openings, courses, tactics, endgames, finish, safe, spot, guess, lessons, bots, analyse,
+    home,
+)

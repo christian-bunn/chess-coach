@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { navigate } from '../../router'
+import { useApp } from '../../state'
 import { fromNow } from '../../time'
 import { Button, Card, Chip, Icon, Page, Ring, Section } from '../../ui'
 import * as api from './api'
@@ -16,6 +17,7 @@ export function CoursePage({ course, forgotten }: {
   /** Lines (by id) were put back to new. */
   forgotten: (lines: string[], summary: api.Counts) => void
 }) {
+  const { playFrom } = useApp()
   const due = dueLines(course)
   const fresh = newLines(course)
   const { summary } = course
@@ -46,6 +48,13 @@ export function CoursePage({ course, forgotten }: {
             ) : (
               <Button variant="primary" size="large" icon="book" to="/learn/courses">Pick another course</Button>
             )}
+            <Button
+              icon="pawn" size="large"
+              title="A game from this position. The bot answers the way your real opponents did in the games you’ve brought in, as often as they did"
+              onClick={() => playFrom({ moves: course.position, side: course.side, name: course.name, back: `/learn/courses/${course.id}`, faced: true })}
+            >
+              Play it against what you face
+            </Button>
             <span className="muted">
               {due.length > 0
                 ? fresh.length > 0 && `Then ${count(fresh.length, 'new line')} to go.`

@@ -14,7 +14,8 @@ Kinds, and what goes in `detail`:
              the milestones for beating a bot), set_position (True when it began from a position that was set up,
              absent otherwise. Either side may have been far ahead, so it's time spent and nothing more: see
              progress.py), threats and threats_spotted (a coached game with threat checks on: how many threats it
-             asked about, and how many were spotted at the first click; both absent when none was asked)
+             asked about, and how many were spotted at the first click; both absent when none was asked),
+             faced (True when the bot was asked to open as the student's own opponents did, absent otherwise)
     tactic   one tactics puzzle. ok: solved at the first try.
              puzzle, puzzle_rating, themes [..], mode "rated"|"theme"|"survival"|"sprint", rating (after; rated only),
              again (True when they'd answered this puzzle before, absent otherwise. It's work done, but it isn't a
@@ -29,6 +30,11 @@ Kinds, and what goes in `detail`:
     mate     a checkmate drill. ok: solved. drill, pattern
     lesson   a fundamentals lesson finished. ok: True. lesson
     vision   a board-vision drill finished. drill, level, score
+    safe     a round of Safe or not: moves from the student's own games, judged before they're played. right, of
+    spot     a round of Is there a tactic: positions that may hold one or may not. right, of
+    guess    a game gone through guessing one side's moves, to the end or stopped after a handful. game, side,
+             score and of (points, and the most there were to get), guesses, and how many of them were the game's
+             move (same), better, as good (equal), a little worse (little) or clearly worse (clear), finished
 """
 
 from __future__ import annotations
@@ -42,7 +48,8 @@ from typing import Any
 from .storage import iso
 
 KINDS = frozenset(
-    {"game", "tactic", "run", "mistake", "line", "opening", "endgame", "finish", "mate", "lesson", "vision"}
+    {"game", "tactic", "run", "mistake", "line", "opening", "endgame", "finish", "mate", "lesson", "vision",
+     "safe", "spot", "guess"}
 )
 
 

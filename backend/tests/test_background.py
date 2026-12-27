@@ -136,6 +136,22 @@ class TestLibrary:
         assert set(again.list()[0]) == {*SUMMARY_FIELDS, "moves"} and again.list()[0]["moves"] == 7
         assert again.list()[0]["accuracy"] is not None and again.list()[0]["status"] == "done"
 
+    def test_a_list_from_before_the_players_name_was_kept_still_loads(self, tmp_path):
+        library = GameLibrary(tmp_path)
+        library.add(imported(pgn(HANGS_QUEEN, 1), pgn(SCHOLARS, 2, "1-0")))
+        run_all(library)
+        listed = library.list()
+        assert all(g["player"] for g in listed)
+        index = json.loads((tmp_path / "index.json").read_text())
+        for game in index["games"]:
+            del game["player"]
+        (tmp_path / "index.json").write_text(json.dumps(index))
+        for path in tmp_path.glob("*.json"):  # nothing is read again from the games themselves
+            if path.name not in ("index.json", "reports.json"):
+                path.write_text("{}")
+        old = GameLibrary(tmp_path)
+        assert old.list() == [{**g, "player": None} for g in listed]
+
     def test_the_index_and_reports_can_be_rebuilt(self, tmp_path):
         library = GameLibrary(tmp_path)
         library.add(imported(pgn(HANGS_QUEEN, 1), pgn(SCHOLARS, 2, "1-0")))

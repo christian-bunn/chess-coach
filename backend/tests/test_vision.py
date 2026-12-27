@@ -5,9 +5,10 @@ import chess
 import pytest
 
 from app.storage import read_json, write_json
+from app.tactics import load_puzzles
 from app.vision import (
-    DRILLS, LEVELS, Question, VisionStore, capturable, check, knight_distance, pool, question, questions,
-    suggested_drill, undefended,
+    DRILLS, DRILLS_BY_ID, LEVELS, Question, VisionStore, _asked, _follow, capturable, check, final_board, knight_distance,
+    notes, pool, question, questions, suggested_drill, undefended,
 )
 
 DRILL_IDS = [d.id for d in DRILLS]
@@ -126,6 +127,151 @@ def test_knight_levels_get_longer():
     assert shortest == [1, 2, 3, 3, 3]
     q = question("knight", 5, random.Random(4))
     assert q.avoid and not set(q.avoid) & set(q.answer)
+
+
+def followed(level, count=60):
+    return [question("follow", level, random.Random(seed)) for seed in range(count)]
+
+
+def played(fen, *sans):
+    """A line given in notation, played out."""
+    board, moves = chess.Board(fen), []
+    for san in sans:
+        moves.append(board.push_san(san))
+    return _follow(chess.Board(fen), moves)
+
+
+def asked(ask, line, level=1, seed=0):
+    return _asked(ask, line, level, random.Random(seed))
+
+
+def test_lines_to_follow_are_legal_and_come_from_real_games():
+    every = "|".join(" ".join(p.moves) for p in load_puzzles().all)
+    for level, (shortest, longest) in enumerate(((2, 2), (3, 4), (4, 5), (6, 7), (8, 10)), start=1):
+        for q in followed(level):
+            assert shortest <= len(q.line) <= longest and len(q.notation) == len(q.line)
+            board = chess.Board(q.fen)
+            assert board.is_valid() and q.side == ("white" if board.turn else "black")
+            for uci, written in zip(q.line, q.notation):
+                move = chess.Move.from_uci(uci)
+                assert move in board.legal_moves and written.split(".")[-1] == board.san(move)
+                board.push(move)
+            assert board.fen() == final_board(q).fen()
+            assert " ".join(q.line) in every
+
+
+def test_following_a_piece_worked_out_another_way():
+    """Each piece followed by its square alone, from the last move back to the first."""
+    for level, fewest, most in ((1, 1, 1), (2, 1, 1), (3, 2, 9), (4, 2, 9), (5, 3, 9)):
+        some = [q for q in followed(level) if q.ask in ("piece", "again")]
+        assert some
+        for q in some:
+            square, moved = q.answer[0], 0
+            for uci in reversed(q.line):
+                if uci[2:4] == square:
+                    square, moved = uci[:2], moved + 1
+            if moved == 0:
+                continue  # a rook that castled: see below
+            assert f"from {square} end up" in q.prompt and fewest <= moved <= most and square != q.answer[0]
+            assert q.told in check(q, ["a1" if q.answer[0] != "a1" else "a2"]).message
+
+
+def test_facts_at_the_end_of_a_line_worked_out_another_way():
+    seen = set()
+    for level in range(1, LEVELS + 1):
+        for q in followed(level):
+            seen.add(q.ask)
+            start, end = chess.Board(q.fen), final_board(q)
+            taken = []
+            board = start.copy()
+            for uci in q.line:
+                before = len(board.piece_map())
+                board.push_uci(uci)
+                taken.append(uci[2:4] if len(board.piece_map()) < before else None)
+            if q.ask == "taken":
+                assert [t for t in taken if t] == list(q.answer)
+            elif q.ask == "retaken":
+                assert {a for a, b in zip(taken, taken[1:]) if a and a == b} == set(q.answer)
+            elif q.ask in ("check", "uncovered"):
+                king = end.king(end.turn)
+                assert {chess.square_name(s) for s, p in end.piece_map().items()
+                        if p.color != end.turn and king in end.attacks(s)} == set(q.answer)
+                assert q.ask == "check" or q.answer[0] != q.line[-1][2:4]
+            elif q.ask in ("attacked", "loose"):
+                def fits(board):
+                    out = set()
+                    for s, p in board.piece_map().items():
+                        if p.color != (q.whose == "white") or p.piece_type in (chess.KING, chess.PAWN):
+                            continue
+                        near = {o.color for t, o in board.piece_map().items() if s in board.attacks(t)}
+                        if p.color not in near and (q.ask == "loose" or (not p.color) in near):
+                            out.add(chess.square_name(s))
+                    return out
+                assert fits(end) == set(q.answer) != fits(start)
+            elif q.ask == "captures":
+                assert q.whose == ("black" if end.turn else "white")
+                assert {chess.square_name(m.to_square) for m in end.legal_moves if end.is_capture(m)} == set(q.answer)
+    assert seen == {"piece", "again", "taken", "retaken", "check", "uncovered", "attacked", "loose", "captures"}
+
+
+def test_every_square_has_a_word_after_a_line():
+    for level in (3, 4, 5):
+        for q in followed(level, 30):
+            said = notes(q)
+            assert set(said) == (set(chess.SQUARE_NAMES) - set(q.answer) if q.kind == "squares" else set())
+            assert all(said.values()) and q.told
+            assert (q.count == len(q.answer)) if q.ask == "attacked" and level == 3 else q.count is None
+
+
+def test_castling_and_lines_that_leave_doubt():
+    castled = played("4k3/8/8/8/8/8/8/4K2R w K - 0 1", "O-O", "Ke7")
+    prompts = {asked("piece", castled, seed=s)[1]: asked("piece", castled, seed=s)[2] for s in range(30)}
+    assert prompts == {"Where does the king from e1 end up?": ["g1"], "Where does the rook from h1 end up?": ["f1"],
+                       "Where does the king from e8 end up?": ["e7"]}
+    # The pawn that's taken in passing isn't on the square it's taken from.
+    passing = played("4k3/3p4/8/4P3/8/8/8/4K3 b - - 0 1", "d5", "exd6")
+    assert asked("taken", passing) is None
+    assert {asked("piece", passing, seed=s)[1] for s in range(20)} == {"Where does the pawn from e5 end up?"}
+    # A pawn that's become a queen has no name of its own, and a double check has two answers.
+    assert asked("piece", played("8/P6k/8/8/8/8/8/K7 w - - 0 1", "a8=Q", "Kg7")) is None
+    double = played("4k3/8/8/8/4N3/8/8/K3R3 w - - 0 1", "Nf6+")
+    assert len(list(double.end.checkers())) == 2 and asked("check", double) is None
+    # Two captures, so there's no one square to name.
+    assert asked("taken", played("4k3/8/2p5/3p4/4P3/8/8/4K3 w - - 0 1", "exd5", "cxd5")) is None
+    assert asked("retaken", played("4k3/8/2p5/3p4/4P3/8/8/4K3 w - - 0 1", "exd5", "cxd5"))[2:4] == (
+        ["d5"], "It's on d5: 1.exd5, then 1...cxd5.")
+
+
+def test_wrong_answers_after_a_line():
+    # After 1.Nd5 the knight attacks the loose bishop on b4, and the knight on e7, which that bishop guards.
+    q = Question("follow", 3, "squares", "", ("b4",), fen="4k3/4n2p/8/8/1b6/2N5/8/6K1 w - - 0 1", line=("c3d5",),
+                 ask="attacked", whose="black", told="White attacks the bishop on b4, and nothing guards it.")
+    said = notes(q)
+    assert said["e7"] == "The knight on e7 is guarded by the bishop on b4."
+    assert said["c3"] == "There's nothing on c3 at the end."
+    assert said["d5"] == "The knight on d5 is White's."
+    assert said["h7"] == "Pawns don't count here." and said["e8"].startswith("Kings don't count")
+    assert check(q, []).message == "You missed the bishop on b4."
+
+
+def test_a_run_of_following_moves(tmp_path):
+    drill = DRILLS_BY_ID["follow"]
+    assert drill.questions == 8 and [d.id for d in DRILLS if d.questions] == ["follow"]
+    store = VisionStore(tmp_path / "vision.json")
+    assert store.record("follow", 1, right=7, wrong=1).next_level == 2
+    assert store.record("follow", 2, right=6, wrong=2).next_level == 2
+    assert store.record("follow", 2, right=4, wrong=4).next_level == 1
+
+
+def test_records_from_before_there_was_a_drill_for_following_moves(tmp_path):
+    path = tmp_path / "vision.json"
+    old = {"level": 3, "best": {"1": 9, "2": 11}, "runs": 5, "last": "2026-12-20T10:00:00+00:00"}
+    write_json(path, {"version": 1, "drills": {i: old for i in DRILL_IDS if i != "follow"}})
+    store = VisionStore(path)
+    assert suggested_drill(store)["id"] == "follow" and suggested_drill(store)["minutes"] == 4
+    store.record("follow", 1, right=8, wrong=0)
+    kept = read_json(path, None)["drills"]
+    assert all(kept[i] == old for i in DRILL_IDS if i != "follow") and kept["follow"]["best"] == {"1": 8}
 
 
 class Clock:

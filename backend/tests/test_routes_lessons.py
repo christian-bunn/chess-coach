@@ -90,6 +90,24 @@ def test_a_vision_run(client):
     assert client.get("/api/lessons/vision").json()["drills"][0]["level"] == 2
 
 
+def test_a_run_of_following_moves(client):
+    drill = next(d for d in client.get("/api/lessons/vision").json()["drills"] if d["id"] == "follow")
+    assert drill["questions"] == 8 and drill["history"] == []
+    questions = client.get("/api/lessons/vision/follow/questions", params={"level": 4, "n": 12, "seed": 5}).json()
+    assert len(questions) == 12
+    for q in questions:
+        assert 6 <= len(q["line"]) == len(q["notation"]) <= 7 and q["fen"] and q["told"]
+        if q["kind"] == "squares":
+            assert len(q["notes"]) == 64 - len(q["answer"])
+    result = client.post("/api/lessons/vision/follow/runs", json={"level": 1, "right": 7, "wrong": 1, "seconds": 171.4}).json()
+    assert (result["score"], result["next_level"]) == (6, 2)
+    [record] = client.app.state.activity.records()
+    assert (record["kind"], record["detail"]) == ("vision", {"drill": "follow", "level": 1, "score": 6})
+    # The timed drills have no line, and no number of questions.
+    q = client.get("/api/lessons/vision/loose/questions", params={"level": 1, "n": 1}).json()[0]
+    assert q["line"] == q["notation"] == [] and q["told"] == ""
+
+
 def test_the_last_runs_of_a_vision_drill(client):
     log = client.app.state.activity
     log.add("vision", drill="loose", score=3)  # from before the level was logged

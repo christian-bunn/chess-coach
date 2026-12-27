@@ -25,13 +25,14 @@ Records = Iterable[Mapping[str, Any]]
 RatingHistory = Iterable[tuple[str, float]]  # (ISO time, the rating from then on), oldest first
 
 ONE_DAY = timedelta(days=1)
-KIND_ORDER = ("game", "tactic", "run", "mistake", "line", "opening", "endgame", "finish", "mate", "lesson", "vision")
+KIND_ORDER = ("game", "tactic", "run", "mistake", "safe", "spot", "line", "opening", "endgame", "finish", "mate",
+              "lesson", "vision", "guess")
 
 # About how many minutes each thing takes: for planning a day, and for records that don't say how long they took.
 TYPICAL_MINUTES = {"game": 15, "tactic": 1, "mistake": 1, "line": 2, "opening": 2, "endgame": 5, "finish": 6,
-                   "mate": 3, "lesson": 6, "vision": 2, "run": 4}
+                   "mate": 3, "lesson": 6, "vision": 2, "run": 4, "safe": 4, "spot": 6, "guess": 15}
 # The most one record can count for: past this, the page was left open.
-MOST_MINUTES = {"game": 90, "lesson": 30, "endgame": 30, "finish": 30}
+MOST_MINUTES = {"game": 90, "lesson": 30, "endgame": 30, "finish": 30, "safe": 20, "spot": 30, "guess": 90}
 MOST_MINUTES_OTHERWISE = 10
 RUN_MODES = ("survival", "sprint")
 
@@ -170,12 +171,16 @@ def _score(record: Mapping[str, Any]) -> float | None:
     """1 for a success, 0 for a miss, and half for a drawn game, as in a tournament. None if it doesn't count either
     way: a game from a position that was set up may have been won before it began, runs and vision drills have a score
     instead, a lesson can only be finished, a line's first run-through has the moves shown, and a tactic they've answered
-    before isn't a first try."""
+    before isn't a first try. A round of Safe or not, or of Is there a tactic, counts for the share of it that was right."""
     if record["kind"] == "game":
         if record["detail"].get("set_position"):
             return None
         return 0.5 if record["ok"] is None else float(record["ok"])
     detail = record["detail"]
+    if record["kind"] in ("safe", "spot"):
+        right, of = detail.get("right"), detail.get("of")
+        whole = isinstance(right, int) and isinstance(of, int) and 0 <= right <= of and of > 0
+        return right / of if whole else None
     if record["ok"] is None or record["kind"] in ("run", "lesson", "vision") or detail.get("mode") == "learn":
         return None
     if record["kind"] == "tactic" and detail.get("again"):

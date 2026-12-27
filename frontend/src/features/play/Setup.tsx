@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { MOST_INCREMENT, MOST_MINUTES, TIME_CONTROLS, UNTIMED, timeControl } from '../../board/clock'
 import { Board } from '../../board/Board'
 import { squaresOf, type Side } from '../../board/game'
+import { Link } from '../../router'
 import { useApp, type PlayFromRequest } from '../../state'
 import { Button, Chip, Failed, Icon, Loading, Page, Stat, Tabs, type IconName } from '../../ui'
 import { playApi, type Bot, type BotWithRecord, type Opponents, type PracticeOpening } from './api'
 import { BotAvatar } from './BotAvatar'
+import { FEWEST_GAMES } from './faced'
 import { isNormalStart, readPosition, useStartingPoint } from './position'
 import type { Assistance } from './useCoachGame'
 import './play.css'
@@ -26,6 +28,8 @@ export interface Choices {
   practising: PracticeOpening | null
   /** The position to start from, if one was set up. */
   fen: string | null
+  /** The bot answers as the student's own opponents did, for as long as their games go. */
+  faced: boolean
 }
 
 interface SetupProps {
@@ -37,6 +41,8 @@ interface SetupProps {
   from?: PlayFromRequest
   /** A position to begin with in the box for one (an address like /play/new?fen=...). */
   position?: string | null
+  /** Whether the bot is to open as the student's own opponents did, if the address says (/play/new?faced=1). */
+  faced?: boolean
   /** Who's being played now: starting this game ends that one. */
   playing: string | null
   onStart: (choices: Choices) => void
@@ -44,12 +50,14 @@ interface SetupProps {
 }
 
 const KEY = 'chess-coach.new-game'
-/** The colour and the opening chosen last time. (The help and the time are remembered with the game.) */
-function remembered(): { color: Side | 'random'; practice: string } {
+interface Remembered { color: Side | 'random'; practice: string; faced: boolean }
+/** The colour and the openings chosen last time. (The help and the time are remembered with the game.) */
+function remembered(): Remembered {
+  const usual: Remembered = { color: 'white', practice: '', faced: false }
   try {
-    return { color: 'white', practice: '', ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as object) }
+    return { ...usual, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as object) }
   } catch {
-    return { color: 'white', practice: '' }
+    return usual
   }
 }
 
@@ -66,18 +74,20 @@ export function Setup(props: SetupProps) {
   const title = props.from ? 'Play on from here' : 'New game'
   if (error) return <Page title={title}><Failed error={error} onRetry={load} /></Page>
   if (!found) return <Page title={title}><Loading what="Finding your opponents…" /></Page>
-  return <Choosing {...props} {...found} title={title} />
+  const { faced: games, ...rest } = found
+  return <Choosing {...props} {...rest} games={games} title={title} />
 }
 
 function Choosing({
-  wanted, assistance: lastAssistance, timing: lastTiming, from, position, playing, onStart, onCancel, bots, rating, suggested,
-  openings, title,
-}: SetupProps & Opponents & { title: string }) {
+  wanted, assistance: lastAssistance, timing: lastTiming, from, position, faced: asked, games, playing, onStart, onCancel, bots, rating,
+  suggested, openings, title,
+}: SetupProps & Omit<Opponents, 'faced'> & { games: Opponents['faced']; title: string }) {
   const { connection } = useApp()
   const [last] = useState(remembered)
   const [botId, setBotId] = useState(() => (bots.some((b) => b.id === wanted) ? wanted : suggested.id))
   const [color, setColor] = useState<Side | 'random'>(last.color)
   const [practice, setPractice] = useState(last.practice)
+  const [wantsFaced, setWantsFaced] = useState(asked ?? last.faced)
   const [assistance, setAssistance] = useState(lastAssistance)
   const [timing, setTiming] = useState(lastTiming)
   // A time control of their own, as it's typed; null when it's one of the buttons.
@@ -106,6 +116,12 @@ function Choosing({
   const practising = from || typed !== null ? null : (mine.find((o) => o.id === practice) ?? null)
   const toMove: Side = point.game?.turn() === 'b' ? 'black' : 'white'
 
+  // The games there are to open from, on the side they'll have. The choice is kept while there are too few.
+  const side = from ? from.side : color
+  const toFollow = side === 'random' ? Math.max(games.white, games.black) : games[side]
+  const canFollow = toFollow >= FEWEST_GAMES
+  const faced = wantsFaced && canFollow
+
   // Focused, so Enter starts the game straight away: once, as soon as it can be pressed.
   const startRow = useRef<HTMLDivElement>(null)
   const focused = useRef(false)
@@ -116,14 +132,13 @@ function Choosing({
   }, [point.checking])
 
   const start = () => {
-    if (!from && typed === null) {
-      try {
-        localStorage.setItem(KEY, JSON.stringify({ color, practice: practising?.id ?? '' }))
-      } catch {
-        // not remembered; fine
-      }
+    try {
+      const chosen = !from && typed === null ? { color, practice: practising?.id ?? '' } : { color: last.color, practice: last.practice }
+      localStorage.setItem(KEY, JSON.stringify({ ...chosen, faced: wantsFaced }))
+    } catch {
+      // not remembered; fine
     }
-    onStart({ bot, color, assistance, timing, practising, fen })
+    onStart({ bot, color, assistance, timing, practising, fen, faced })
   }
 
   return (
@@ -186,6 +201,26 @@ function Choosing({
               </select>
             </Choice>
           )}
+          <div className="play-choice">
+            <div className="play-faced">
+              <h3 id="play-faced">Openings your opponents play</h3>
+              <button
+                type="button" role="switch" className="switch" aria-checked={faced} aria-labelledby="play-faced" aria-describedby="play-faced-says"
+                disabled={!canFollow} onClick={() => setWantsFaced(!wantsFaced)}
+              >
+                <span />
+              </button>
+            </div>
+            <p className="play-note" id="play-faced-says">
+              {canFollow
+                ? `${bot.name} answers with what your real opponents played, as often as they played it, then goes its own way. ${drawsOn(side, games)}`
+                : <>
+                    {toFollow === 0 ? 'There are no games to go by yet' : 'One game isn’t enough to go by'}
+                    {side === 'random' ? '' : ` with you as ${COLOURS[side]}`}. <Link to="/analyse/games/import">Bring in your games</Link> from
+                    Chess.com or Lichess first.
+                  </>}
+            </p>
+          </div>
           {!from && (typed === null ? (
             <Button className="play-place" size="small" variant="quiet" icon="pawn" onClick={() => setTyped('')}>Start from a position</Button>
           ) : (
@@ -283,6 +318,7 @@ function Choosing({
               {[
                 from ? COLOURS[from.side] : COLOURS[color], MODES.find((m) => m.id === assistance)?.label,
                 badClock ? null : (timeControl(timing)?.label ?? 'No clock'), practising?.name,
+                faced && 'Openings your opponents play',
                 fen && 'From a position',
               ].filter(Boolean).join(' · ')}
             </p>
@@ -296,6 +332,14 @@ function Choosing({
       </div>
     </Page>
   )
+}
+
+/** How many games a bot that follows the student's opponents has to go by. */
+function drawsOn(side: Side | 'random', games: Opponents['faced']): string {
+  const count = (n: number) => `${n} ${n === 1 ? 'game' : 'games'}`
+  return side === 'random'
+    ? `It draws on the ${count(games.white + games.black)} you’ve brought in: ${games.white} as White, ${games.black} as Black.`
+    : `It draws on the ${count(games[side])} you’ve brought in as ${COLOURS[side]}.`
 }
 
 function Choice({ label, children }: { label: string; children: ReactNode }) {

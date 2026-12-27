@@ -6,7 +6,7 @@ import { homeApi, type Plan, type Task, type TaskKind } from './api'
 
 const ICONS: Record<TaskKind, IconName> = {
   mistakes: 'refresh', lines: 'book', openings: 'compass', tactics: 'target', game: 'pawn', 'new-line': 'book',
-  lesson: 'bulb', endgame: 'king', mate: 'crown', vision: 'eye', run: 'bolt', finish: 'flag',
+  lesson: 'bulb', endgame: 'king', mate: 'crown', vision: 'eye', run: 'bolt', finish: 'flag', safe: 'shield', spot: 'question',
 }
 
 const howMuch = (task: Task) => (task.amount > 1 ? `${task.done} of ${task.amount} done` : null)

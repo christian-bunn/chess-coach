@@ -263,6 +263,24 @@ def test_the_other_features_own_words_are_used():
     assert tasks["game"].why == "Rated about 1000. You won your last game."
 
 
+def test_a_round_of_safe_or_not_or_is_there_a_tactic_can_be_the_thing_to_learn(tmp_path):
+    """Each is offered only when it can be played, and a finished round is the task done."""
+    bare = Signals(tactics=Tactics(1100), opponent=Opponent("rosie", "Rosie", 1000))
+    assert not {"safe", "spot"} & set(kinds(plan(bare, minutes=30)))
+    assert "safe" not in kinds(plan(replace(bare, safe_ready=9), minutes=30))  # not a round's worth
+
+    safe = {t.kind: t for t in plan(replace(bare, safe_ready=40), minutes=30, focus="blunders").tasks}["safe"]
+    assert (safe.page, safe.amount, safe.title) == ("/tactics/safe", 1, "A round of Safe or not")
+    spot = {t.kind: t for t in plan(replace(bare, spot_ready=True), minutes=30, focus="tactics").tasks}["spot"]
+    assert (spot.page, spot.amount) == ("/tactics/spot", 1) and spot.why.endswith(".")
+
+    student = Student(tmp_path, signals=replace(bare, safe_ready=40), profile=Profile(minutes=30, focus="blunders"))
+    task = next(t for t in student.look()["tasks"] if t["kind"] == "safe")
+    assert not task["complete"]
+    student.log.add("safe", seconds=200, right=7, of=10)
+    assert next(t for t in student.look()["tasks"] if t["kind"] == "safe")["complete"]
+
+
 def test_a_win_that_got_away_is_in_the_plan_when_its_due():
     due = replace(EVERYTHING, finish_due=3)
     for minutes in (20, 30, 45, 60):

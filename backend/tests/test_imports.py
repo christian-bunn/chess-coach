@@ -50,6 +50,7 @@ class TestChessCom:
             ("slow.and.steady", "white", "draw", "agreement"),
         ]
         assert found.skipped == {"variant": 1, "unreadable": 1}  # Chess960, and one without its moves
+        assert {g.player.lower() for g in found.games} == {"pat_learner"}  # the name on the student's side is kept
         latest, mate, daily = found.games
         assert latest.result == "You ran out of time. Your opponent wins." and latest.speed == "blitz"
         assert (latest.rating, latest.opponent_rating, latest.time_control) == (948, 905, "180+2")

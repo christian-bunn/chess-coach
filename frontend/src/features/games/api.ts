@@ -19,6 +19,9 @@ export interface GameSummary {
   result: string | null
   opponent: string
   opponent_rating: number | null
+  /** The name on the student's side in a game that was brought in, once that was kept: in a game from a PGN file it
+   * may be somebody else. */
+  player?: string | null
   speed: Speed | null
   /** How much help there was, in games played here. */
   mode: 'coached' | 'graded' | 'unassisted' | null

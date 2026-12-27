@@ -1,11 +1,12 @@
-"""Board vision: quick timed drills that build the skill of simply seeing what's on the board.
+"""Board vision: quick drills that build the skill of simply seeing what's on the board.
 
-Seven drills, each with five levels. `question` makes one question from a seeded random generator, so the same seed
+Eight drills, each with five levels. `question` makes one question from a seeded random generator, so the same seed
 always gives the same question, and every answer is worked out by python-chess, never written down. Three drills
 need real-looking positions; those come from data/lessons/positions.json, taken from weakened Stockfish playing
-itself (tools/check_lessons.py --make-pool).
+itself (tools/check_lessons.py --make-pool). The last drill, Follow the moves, needs a line of moves as well as a
+position, so it takes both from the tactics puzzles.
 
-A run lasts a fixed time. It scores a point for each right answer and loses one for each wrong answer, so guessing
+A run lasts a fixed time, or in Follow the moves a fixed number of questions. It scores a point for each right answer and loses one for each wrong answer, so guessing
 gets you nowhere. A good run moves the drill up a level and a poor one moves it down (VisionStore.record).
 """
 
@@ -25,7 +26,9 @@ import chess
 
 from .activity import local_day
 from .facts import PIECE_NAMES
+from .grading import numbered_san
 from .storage import fill, iso, opened, write_json
+from .tactics import load_puzzles
 
 POOL = Path(__file__).resolve().parents[1] / "data" / "lessons" / "positions.json"
 LEVELS = 5
@@ -37,8 +40,9 @@ class Drill:
     title: str
     why: str
     how: str
-    seconds: int  # how long a run lasts
+    seconds: int  # how long a run lasts (about how long, when it's a number of questions)
     goal: int  # the score that moves you up a level
+    questions: int | None = None  # a run of this many questions with no clock, instead of a timed one
 
 
 DRILLS: tuple[Drill, ...] = (
@@ -63,6 +67,9 @@ DRILLS: tuple[Drill, ...] = (
     Drill("colours", "Light or dark?",
           "A bishop only ever sees one colour. Knowing a square's colour without looking helps you plan with it.",
           "Picture the board and answer without looking.", 60, 20),
+    Drill("follow", "Follow the moves",
+          "Working out a line means seeing a board that isn't there yet. This is practice at holding it in your head.",
+          "Play the moves in your head, then answer for the board as it stands after them.", 240, 6, questions=8),
 )
 DRILLS_BY_ID = {drill.id: drill for drill in DRILLS}
 
@@ -166,6 +173,12 @@ class Question:
     target: str | None = None
     avoid: tuple[str, ...] = ()
     moves: int | None = None  # the fewest moves the route can take
+    # Follow the moves only. The answer is about the position after `line`; `fen` is the one before it.
+    line: tuple[str, ...] = ()  # UCI
+    notation: tuple[str, ...] = ()  # the same moves as they're written: "23...Rxe2", "24.Qf8+", "Kh7"
+    ask: str | None = None  # what's asked: see _FOLLOW
+    whose: str | None = None  # "white" or "black", when it's about one side's pieces
+    told: str = ""  # the answer in words, for afterwards
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -182,7 +195,7 @@ class Verdict:
 
 @cache
 def pool() -> tuple[str, ...]:
-    """The positions the last three drills draw from (EPD: a FEN without its move counters)."""
+    """The positions that loose pieces, checks and captures draw from (EPD: a FEN without its move counters)."""
     return tuple(json.loads(POOL.read_text(encoding="utf-8"))["positions"])
 
 
@@ -341,6 +354,184 @@ def _knight_question(level: int, rng: random.Random) -> Question:
     )
 
 
+# Follow the moves: how many moves by either side, and what can be asked after them.
+#   piece      where a piece that moved once stands now (it's named by the square it starts on)
+#   again      the same for a piece that moved at least twice, or three times at level 5
+#   taken      the square of the only capture
+#   retaken    the square where something was taken and at once taken back
+#   check      the one piece giving check
+#   uncovered  the same, when it isn't the piece that moved last
+#   attacked   one side's pieces that are attacked and not guarded
+#   loose      one side's pieces that nothing is guarding
+#   captures   everything the side to move could take
+_FOLLOW: dict[int, tuple[int, int, tuple[str, ...]]] = {
+    1: (2, 2, ("piece", "taken", "check")),
+    2: (3, 4, ("piece", "taken", "check")),
+    3: (4, 5, ("again", "again", "retaken", "uncovered", "attacked")),
+    4: (6, 7, ("again", "attacked", "loose")),
+    5: (8, 10, ("again", "attacked", "loose", "captures")),
+}
+_SIDES = {chess.WHITE: "white", chess.BLACK: "black"}
+
+
+@cache
+def _long_enough(plies: int) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """The puzzles with at least this many moves: a position from a real game, and a line that follows from it."""
+    return tuple((p.fen, p.moves) for p in load_puzzles().all if len(p.moves) >= plies)
+
+
+@dataclass(frozen=True)
+class _Followed:
+    """A line played out, with what happened on the way."""
+
+    start: chess.Board
+    end: chess.Board
+    line: tuple[chess.Move, ...]
+    notation: tuple[str, ...]  # as the line is written: Black's moves carry a number only at its start
+    numbered: tuple[str, ...]  # every move with its number, for naming one on its own
+    paths: dict[chess.Square, list[chess.Square]]  # each piece still there that moved, by its first square
+    captures: tuple[chess.Square | None, ...]  # where each move took something, if it did
+    en_passant: bool
+    promoted: bool
+
+
+def _follow(start: chess.Board, line: Iterable[chess.Move]) -> _Followed:
+    board, line = start.copy(stack=False), tuple(line)
+    notation: list[str] = []
+    numbers: list[str] = []
+    captures: list[chess.Square | None] = []
+    paths = {square: [square] for square in board.piece_map()}  # by the square each piece is on now
+    en_passant = promoted = False
+    for move in line:
+        numbers.append(numbered_san(board, move))
+        notation.append(numbers[-1] if board.turn == chess.WHITE or not notation else board.san(move))
+        captures.append(move.to_square if board.is_capture(move) else None)
+        promoted |= move.promotion is not None
+        if board.is_en_passant(move):
+            en_passant = True
+            del paths[chess.square(chess.square_file(move.to_square), chess.square_rank(move.from_square))]
+        if board.is_castling(move):
+            rank, short = chess.square_rank(move.from_square), board.is_kingside_castling(move)
+            rook = paths.pop(chess.square(7 if short else 0, rank))
+            paths[chess.square(5 if short else 3, rank)] = [*rook, chess.square(5 if short else 3, rank)]
+        paths[move.to_square] = [*paths.pop(move.from_square), move.to_square]
+        board.push(move)
+    moved = {path[0]: path for path in paths.values() if len(path) > 1}
+    return _Followed(start, board, line, tuple(notation), tuple(numbers), moved, tuple(captures), en_passant, promoted)
+
+
+def _attacked(board: chess.Board, color: chess.Color) -> list[chess.Square] | None:
+    """`color`'s pieces that are attacked and not guarded, or None if a check or a pin leaves any doubt about it."""
+    if board.is_check() or not _defence_is_clear(board):
+        return None
+    loose, takes = undefended(board, color), capturable(board, color)
+    if any(bool(board.attackers(not color, square)) != (square in takes) for square in loose):
+        return None  # attacked, but only by something that's pinned
+    return [square for square in loose if square in takes]
+
+
+def _asked(ask: str, f: _Followed, level: int, rng: random.Random) -> tuple[str, str, list[str], str, str | None] | None:
+    """The kind of question, its prompt, answer and explanation, and whose pieces it's about. None if the line doesn't
+    suit it, or leaves the answer in doubt."""
+    end = f.end
+    if ask in ("piece", "again"):
+        if f.promoted:
+            return None  # "the pawn from b7" would be a queen by now
+        suits = (lambda n: n == 1) if ask == "piece" else (lambda n: n >= (3 if level == LEVELS else 2))
+        paths = [p for p in f.paths.values() if suits(len(p) - 1) and p[0] != p[-1]]
+        if not paths:
+            return None
+        path = [chess.square_name(s) for s in rng.choice(paths)]
+        name = f"the {PIECE_NAMES[end.piece_type_at(chess.parse_square(path[-1]))]} from {path[0]}"
+        return "square", f"Where does {name} end up?", [path[-1]], f"T{name[1:]} ends up on {path[-1]}: {' – '.join(path)}.", None
+    if ask in ("taken", "retaken"):
+        if f.en_passant:
+            return None  # the pawn that's taken isn't where the taker lands
+        if ask == "taken":
+            squares = [s for s in f.captures if s is not None]
+            if len(squares) != 1:
+                return None
+            by = f.numbered[f.captures.index(squares[0])]
+            square = chess.square_name(squares[0])
+            return "square", "One thing is taken along the way. On which square?", [square], f"The capture is on {square}: {by}.", None
+        back = [i for i in range(1, len(f.line)) if f.captures[i] is not None and f.captures[i] == f.captures[i - 1]]
+        if len({f.captures[i] for i in back}) != 1:
+            return None
+        square = chess.square_name(f.captures[back[0]])
+        return ("square", "Something is taken and at once taken back. On which square?", [square],
+                f"It's on {square}: {f.numbered[back[0] - 1]}, then {f.numbered[back[0]]}.", None)
+    if ask in ("check", "uncovered"):
+        checkers = list(end.checkers())
+        if len(checkers) != 1 or (ask == "uncovered" and checkers[0] == f.line[-1].to_square):
+            return None
+        square = chess.square_name(checkers[0])
+        side = _SIDES[end.turn].capitalize()
+        return ("square", f"{side} ends up in check. Where is the piece that's giving it?", [square],
+                f"{side}'s king is in check from {_name(end, square)}.", None)
+    # The rest are about everything on the board, and have to have changed: otherwise the board in front of the student
+    # already shows the answer.
+    if ask == "captures":
+        color = not end.turn
+        found = _found("captures", end, _PositionLevel())
+        before, most = names(capturable(f.start, color)), 5
+    else:
+        color = rng.choice((chess.WHITE, chess.BLACK))
+        if ask == "attacked":
+            squares = _attacked(end, color)
+            was = [s for s in undefended(f.start, color) if f.start.attackers(not color, s)]
+        else:
+            squares = undefended(end, color) if _defence_is_clear(end) else None
+            was = undefended(f.start, color)
+        found, before, most = None if squares is None else names(squares), names(was or ()), 4 if ask == "loose" else 3
+    if not found or found == before or len(found) > most:
+        return None
+    whose, them = _SIDES[color], _SIDES[not color].capitalize()
+    side, listed = whose.capitalize(), _join([_name(end, s) for s in found])
+    if ask == "captures":
+        return ("squares", f"It's {them}'s move at the end. Tap everything {them} could take.", found,
+                f"{them} could take {listed}.", whose)
+    if ask == "loose":
+        return ("squares", f"At the end, tap every {side} piece that nothing is guarding. (Not pawns.)", found,
+                f"Nothing guards {listed}.", whose)
+    if level == 3:
+        prompt = f"One of {side}'s pieces ends up attacked and not guarded. Tap it. (Not pawns.)" if len(found) == 1 \
+            else f"{_NUMBERS[len(found)].capitalize()} of {side}'s pieces end up attacked and not guarded. Tap them. (Not pawns.)"
+    else:
+        prompt = f"At the end, tap every {side} piece that's attacked and not guarded. (Not pawns.)"
+    return "squares", prompt, found, f"{them} attacks {listed}, and nothing guards {'it' if len(found) == 1 else 'them'}.", whose
+
+
+def _follow_question(level: int, rng: random.Random) -> Question:
+    shortest, longest, asks = _FOLLOW[level]
+    ask = rng.choice(asks)  # chosen first, so the rarer questions come up as often as the others
+    while True:
+        plies = rng.randint(shortest, longest)
+        fen, moves = rng.choice(_long_enough(plies))
+        skip = rng.randint(0, len(moves) - plies)
+        start = chess.Board(fen)
+        for uci in moves[:skip]:
+            start.push_uci(uci)
+        start.clear_stack()
+        followed = _follow(start, (chess.Move.from_uci(uci) for uci in moves[skip:skip + plies]))
+        asked = _asked(ask, followed, level, rng)
+        if asked is not None:
+            break
+    kind, prompt, answer, told, whose = asked
+    return Question(
+        "follow", level, kind, prompt, tuple(answer), fen=start.fen(), side=_SIDES[start.turn],
+        count=len(answer) if ask == "attacked" and level == 3 else None,
+        line=tuple(m.uci() for m in followed.line), notation=followed.notation, ask=ask, whose=whose, told=told,
+    )
+
+
+def final_board(q: Question) -> chess.Board:
+    """The position a question is about: after its line, if it has one."""
+    board = chess.Board(q.fen)
+    for uci in q.line:
+        board.push_uci(uci)
+    return board
+
+
 def question(drill: str, level: int, rng: random.Random) -> Question:
     """A question for a drill at a level (1 to 5), from a seeded random generator."""
     if drill not in DRILLS_BY_ID:
@@ -349,6 +540,7 @@ def question(drill: str, level: int, rng: random.Random) -> Question:
         raise ValueError(f"There's no level {level}")
     make: Callable[[int, random.Random], Question] | None = {
         "squares": _square_question, "names": _name_question, "colours": _colour_question, "knight": _knight_question,
+        "follow": _follow_question,
     }.get(drill)
     return make(level, rng) if make else _position_question(drill, level, rng)
 
@@ -387,7 +579,9 @@ def guarded_by(board: chess.Board, square: str) -> str | None:
 
 def _explain(q: Question, missed: list[str], extra: list[str]) -> str:
     """One specific thing about a wrong answer to a position question."""
-    board = chess.Board(q.fen)
+    board = final_board(q)
+    if q.drill == "follow" and extra:
+        return _explain_followed(q, board, extra[0])
     if q.drill == "checks":
         if extra:
             move = chess.Move.from_uci(extra[0])
@@ -409,6 +603,23 @@ def _explain(q: Question, missed: list[str], extra: list[str]) -> str:
     return f"You missed {_join([_name(board, s) for s in missed])}."
 
 
+def _explain_followed(q: Question, end: chess.Board, square: str) -> str:
+    """Why a square isn't an answer once the moves have been played."""
+    piece, name = end.piece_at(chess.parse_square(square)), _name(end, square)
+    if piece is None:
+        return f"There's nothing on {square} at the end."
+    if _SIDES[piece.color] != q.whose:
+        return f"{name[0].upper()}{name[1:]} is {_SIDES[piece.color].capitalize()}'s."
+    if q.ask == "captures":
+        return f"Nothing can take {name}."
+    if piece.piece_type == chess.KING:
+        return "Kings don't count here: they can't be taken."
+    if piece.piece_type == chess.PAWN:
+        return "Pawns don't count here."
+    guard = guarded_by(end, square)
+    return f"{name[0].upper()}{name[1:]} is guarded by {guard}." if guard else f"Nothing attacks {name}."
+
+
 def check(q: Question, given: Iterable[str]) -> Verdict:
     """Mark an answer: a list of what was tapped, picked or played (see Question)."""
     answers = list(dict.fromkeys(given))
@@ -423,6 +634,8 @@ def check(q: Question, given: Iterable[str]) -> Verdict:
         message = _explain(q, missed, extra)
     elif q.kind == "square":
         message = f"That's {extra[0]}." if extra else "No square tapped."
+        if q.told:
+            message = f"{message} {q.told}"
     elif q.kind == "name":
         message = f"It's {q.answer[0]}."
     else:
@@ -432,11 +645,12 @@ def check(q: Question, given: Iterable[str]) -> Verdict:
 
 def notes(q: Question) -> dict[str, str]:
     """For a position question answered by tapping: what to say about each piece that isn't an answer. Sent along
-    with the question, so a wrong tap is explained at once."""
+    with the question, so a wrong tap is explained at once. After a line of moves an empty square needs a word too: the
+    student can't see that it's empty."""
     if q.kind != "squares":
         return {}
-    pieces = chess.Board(q.fen).piece_map()
-    return {s: _explain(q, [], [s]) for s in names(pieces) if s not in q.answer}
+    squares = chess.SQUARE_NAMES if q.line else names(chess.Board(q.fen).piece_map())
+    return {s: _explain(q, [], [s]) for s in squares if s not in q.answer}
 
 
 def _shades(prompt: str) -> str:

@@ -83,6 +83,8 @@ export interface VisionDrill {
   seconds: number
   /** The score that moves you up a level. */
   goal: number
+  /** A run of this many questions with no clock, instead of a timed one. */
+  questions: number | null
   level: number
   /** Best scores by level. */
   best: Record<string, number>
@@ -110,7 +112,13 @@ export interface VisionQuestion {
   avoid: string[]
   /** The fewest moves the knight needs. */
   moves: number | null
-  /** What to say about each piece that isn't an answer. */
+  /** Follow the moves only: the question is about the position after these moves (UCI). Empty in the other drills. */
+  line: string[]
+  /** The same moves as they're written: "23...Rxe2", "24.Qf8+", "Kh7". */
+  notation: string[]
+  /** The answer in words, for afterwards. */
+  told: string
+  /** What to say about each piece that isn't an answer; after a line of moves, about every other square. */
   notes: Record<string, string>
 }
 

@@ -8,6 +8,8 @@ const KINDS: Record<string, { name: string; icon: IconName }> = {
   tactic: { name: 'Tactics puzzles', icon: 'target' },
   run: { name: 'Survival and Sprint', icon: 'bolt' },
   mistake: { name: 'Your own mistakes', icon: 'refresh' },
+  safe: { name: 'Safe or not', icon: 'shield' },
+  spot: { name: 'Is there a tactic', icon: 'question' },
   finish: { name: 'Wins that got away', icon: 'flag' },
   line: { name: 'Course lines', icon: 'book' },
   opening: { name: 'Repertoire openings', icon: 'compass' },
@@ -15,6 +17,7 @@ const KINDS: Record<string, { name: string; icon: IconName }> = {
   mate: { name: 'Checkmates', icon: 'crown' },
   lesson: { name: 'Lessons', icon: 'bulb' },
   vision: { name: 'Board vision', icon: 'eye' },
+  guess: { name: 'Guess the move', icon: 'bubble' },
 }
 
 /** Where the time went, and how it's going, by kind of practice. */

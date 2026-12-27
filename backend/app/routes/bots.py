@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from ..bots import BOTS, PlayRating, Suggestion, find_bot, practice_openings
 from ..config import Settings
+from ..faced import games_to_follow
 from ..insights import accuracy
 from ..openings import opening
 from ..today import Opponent
@@ -51,13 +52,14 @@ def _suggested(found: Suggestion) -> dict:
 @router.get("")
 async def opponents(request: Request) -> dict:
     """Everything for choosing an opponent: the bots, the student's record against each, their rating, who to play
-    next, and the openings a bot can be steered into."""
+    next, the openings a bot can be steered into, and how many games there are for it to open as their opponents did."""
     mine: PlayRating = request.app.state.play_rating
     return {
         "bots": [{**bot.card(), "record": mine.against(bot.id)} for bot in BOTS],
         "rating": mine.summary(),
         "suggested": _suggested(mine.suggest()),
         "openings": practice_openings(),
+        "faced": games_to_follow(request.app.state.library),
     }
 
 
@@ -89,6 +91,7 @@ class FinishedGameIn(BaseModel):
     # Threat checks in a coached game: how many threats it asked about, and how many were spotted at the first try.
     threats_asked: int = Field(0, ge=0)
     threats_spotted: int = Field(0, ge=0)
+    faced: bool = False  # the bot was asked to open as the student's own opponents did
     snapshot: PlayedSnapshot
 
 
@@ -130,6 +133,7 @@ async def finished_game(body: FinishedGameIn, request: Request) -> dict:
             **({"started_from": started_from} if started_from else {}), **({"set_position": True} if fen else {}),
             **({"threats": body.threats_asked, "threats_spotted": min(body.threats_spotted, body.threats_asked)}
                if body.threats_asked else {}),
+            **({"faced": True} if body.faced else {}),
         )
         library_id = await _add_to_library(state, body, bot)
     return {"recorded": True, "rated": game.rated, "before": game.before, "after": game.after,

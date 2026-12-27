@@ -74,6 +74,8 @@ class ImportedGame:
     moves: list[str]  # UCI
     clocks: list[float | None] | None  # seconds the player had left after each move
     fen: str | None = None  # the position it began from, if that was set up
+    player: str | None = None  # the name on the student's side, as the game gives it: in a game from a PGN file that
+    #                            may be somebody else, whose moves the student wants to go through
 
 
 @dataclass
@@ -363,6 +365,7 @@ def _imported(
         moves=raw.moves,
         clocks=raw.clocks if timed else None,
         fen=raw.fen,
+        player=h.get(me) or None,
     )
 
 

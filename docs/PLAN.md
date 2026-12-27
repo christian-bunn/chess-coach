@@ -208,6 +208,42 @@ browser on a copy of the real progress folder: a threat check answered wrong and
 the owner's own game, two imported games turned into drills and a slip caught, a three-move line typed and
 credited, and a question asked on the analysis board.
 
+## Five more, and two changes to runs (27 December 2026)
+
+Asked for by the owner the same day. Built by five agents in parallel, each in its own files, then wired, tried in
+the browser on a copy of the progress folder with fifty real games brought in, and fixed where that showed something.
+
+- **Safe or not?** (`safe.py`, `routes/safe.py`, `features/safe`, `progress/safe.json`, activity kind `safe`): moves
+  from the student's own games, judged before they're played. Unsafe: 10 points of winning chances and two pawns'
+  worth net, or a mate within three. Safe: under 2 points, nothing lost, and risky to look at. The first 8 plies,
+  book moves, forced moves and recaptures are left out of both sorts; each is checked at depth 22 before it's asked.
+- **Is there a tactic?** (`spot.py`, `routes/spot.py`, `features/spot`, `progress/spot.json`, kind `spot`): puzzles,
+  and the positions before other puzzles' mistakes, seen from the side about to go wrong. Both sorts only with level
+  material, nobody in check and five legal moves, because material alone gave the sort away. Quiet means the three
+  best moves within 5 points, 30 to 70%, no mate, and nothing won within ten half-moves. The page is sent nothing
+  that says which sort a position is until it's answered.
+- **Follow the moves** (`vision.py`, `features/lessons/useLine.ts`): an eighth vision drill. Lines are stretches of
+  puzzle lines, 2 plies at level 1 to 8-10 at level 5; eight questions, no clock.
+- **Guess the move** (`guess.py`, `routes/guess.py`, `features/guess`, `progress/guess.json`, kind `guess`): one
+  comparison a guess with `why_not`'s thresholds; 3, 2, 1, 0 points. Imported games now keep the name on the
+  student's side (`player`), so a master game shows both names.
+- **Openings your opponents play** (`faced.py`, `OwnGames.at(among=)`, `faced` on `/api/bot-move`, the switch in
+  `play/Setup.tsx`, `?faced=1`): the bot's reply drawn from the brought-in games in proportion, two games at least.
+- **Runs**: a miss waits for Next in Survival and in Sprint, whose clock stops meanwhile (`paused`, `pausedAt` in the
+  kept run). A run is mixed by kind (`tactics.run_kind`): one puzzle in three a checkmate, the others varied.
+- Found on the way: `facts._material_loss` could name the wrong piece after a run of captures on one square
+  ("puts your queen on d4" of a bishop's move), in the coach's comments and reviews. Fixed.
+
+The new drills can be the day's thing to learn in the plan (`safe_ready`, `spot_ready`), and Progress counts them.
+A puzzle used in Is there a tactic is passed over by the tactics trainer afterwards (`TacticsStore.met_elsewhere`).
+
+1251 backend tests pass (one skipped, the voice model). Typecheck and production build pass. With this many tests
+that use the real engine, three groups side by side starve its time-capped searches and two older tests fail
+(`test_threat_check`, `test_no_opening_leaves_a_bot_badly_off`); run the suite in one go, or in two groups at most.
+Tried by hand: a whole round of Is there a tactic (every answer path) and of Safe or not, Follow the moves at
+levels 1 and 5 and at phone width, a game guessed, stopped and reloaded, a game against a bot opening as the
+imported opponents did, and a Sprint miss stopping and restarting the clock.
+
 ## Where it stands (26 December 2026)
 
 All of it is built, on the `full-app` branch. Checked at the end:

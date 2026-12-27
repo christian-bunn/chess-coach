@@ -64,6 +64,20 @@ class TestWhyBad:
             "so after 10...Qxd1 11.Raxd1, 11...Nxa4 wins it."
         )
 
+    def test_the_piece_lost_at_the_end_of_a_trade_isnt_the_one_that_moved(self):
+        # 10...Bxd4 11.Qxd4 Qxd4 12.Bxd4: the last capture on d4 takes the queen that came there, not the bishop.
+        board = chess.Board("3q2k1/5ppp/8/2b5/3P4/4B3/5PPP/3Q2K1 b - - 0 10")
+        move = board.parse_san("Bxd4")
+        after_board = board.copy()
+        after_board.push(move)
+        pv, b = [], after_board.copy()
+        for san in ("Qxd4", "Qxd4", "Bxd4"):
+            pv.append(b.parse_san(san))
+            b.push(pv[-1])
+        after = Analysis(after_board.turn, Cp(250), (Line(Cp(250), tuple(pv)),))
+        r = why_bad(board, move, grade_move(board, move, fake_analysis(board, ("Bb6", Cp(0))), after), tuple(pv))
+        assert r.kind == "loses" and r.piece is None  # nothing says "10...Bxd4 puts your queen on d4"
+
     def test_good_moves_have_no_reason(self):
         board = board_after("e4", "e5")
         g = grade(board, "Nf3", fake_analysis(board, ("Nf3", Cp(40))), Cp(-40), "Nc6")

@@ -17,6 +17,8 @@ interface CoachPanelProps {
   played: number
   /** Where the game began, if it was from a position that was set up. */
   fen: string | null
+  /** Where the opponent's move came from, when it's answering as the student's own opponents did. */
+  faced: string | null
   /** The game has only just begun, so the opponent says hello. */
   greeting: boolean
   canShowBest: boolean
@@ -50,7 +52,7 @@ const HINTS: Record<number, { title: string; icon: IconName }> = {
 
 /** Beside a game in progress: who it's against, what the coach has to say (the newest first and biggest), and hints. */
 export function CoachPanel(props: CoachPanelProps) {
-  const { messages, phase, level, played, fen, greeting, coached, onPreview } = props
+  const { messages, phase, level, played, fen, faced, greeting, coached, onPreview } = props
   const newest = messages.at(-1)
   const older = messages.slice(0, -1).reverse()
   const bot = asBot(level)
@@ -73,6 +75,7 @@ export function CoachPanel(props: CoachPanelProps) {
           <p className={phase === 'user' && !greeting ? 'play-your-move' : ''}>{greeting && bot ? `“${bot.greeting}”` : status}</p>
         </div>
       </div>
+      {faced && <p className="play-note">{faced}</p>}
       <div className="play-feed">
         <div aria-live="polite">
           {newest && (

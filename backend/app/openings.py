@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
@@ -267,10 +268,13 @@ class OwnGames:
         except ValueError:
             pass  # a move that makes no sense: what came before it still counts
 
-    def at(self, library: GameLibrary, board: chess.Board, color: str) -> dict[str, Any]:
+    def at(
+        self, library: GameLibrary, board: chess.Board, color: str, among: Callable[[dict[str, Any]], bool] | None = None,
+    ) -> dict[str, Any]:
         """The games the student played as `color` that reached the position on `board` (by any move order): how many
         and how they went, the same for each move played from it (most games first), and the latest few of them, each
-        with how many moves in it was. `counted` is false further into a game than is looked up."""
+        with how many moves in it was. `counted` is false further into a game than is looked up. `among` picks which games
+        count, by their summaries: all of them, without it."""
         with self._lock:
             if library is not self._library:
                 self._start_again(library)
@@ -285,7 +289,7 @@ class OwnGames:
         by_move: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)  # a position that came up twice counts once
         for gid, ply, uci in seen:
             game = library.summary(gid)
-            if game is None or game["color"] != color:
+            if game is None or game["color"] != color or (among and not among(game)):
                 continue
             games[gid] = game
             first.setdefault(gid, ply)

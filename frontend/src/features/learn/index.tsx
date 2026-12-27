@@ -123,7 +123,7 @@ const PARTS: Part[] = [
     to: '/learn/vision',
     icon: 'eye',
     title: 'Board vision',
-    text: 'Quick drills for seeing the board: squares, knight moves, undefended pieces.',
+    text: 'Short drills for seeing the board: squares, knight moves, undefended pieces, and following a line in your head.',
     standing: async () => {
       const { drills, levels, next } = await request<{
         drills: { id: string; title: string; level: number; runs: number }[]

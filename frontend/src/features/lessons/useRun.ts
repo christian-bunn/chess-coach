@@ -23,8 +23,14 @@ interface Answered {
 }
 const NOTHING: Answered = { found: [], bad: null, message: '' }
 
-/** A timed run of a drill. Questions come in batches with their answers, so there's never a wait, and the clock stops
- * while the student looks at what went wrong. */
+/** In a run without a clock, the most time one question counts for (seconds): a page left open isn't practice. */
+const LONGEST_LOOK = 120
+/** The most the server takes for one run. */
+const LONGEST_RUN = 3600
+
+/** A run of a drill: timed, or a number of questions with no clock. Questions come in batches with their answers, so
+ * there's never a wait, and the clock stops while the student looks at what went wrong. In a run without a clock nothing
+ * goes on by itself: every answer, right or wrong, stays up until the student moves on. */
 export function useRun(drill: VisionDrill, level: number) {
   const [phase, setPhase] = useState<RunPhase>('ready')
   const [questions, setQuestions] = useState<VisionQuestion[]>([])
@@ -46,6 +52,10 @@ export function useRun(drill: VisionDrill, level: number) {
   const timer = useRef(0)
   const asking = useRef<object | null>(null)
   const question: VisionQuestion | undefined = questions[at]
+  /** How many questions a run without a clock has. */
+  const length = drill.questions
+  /** The time spent on a run without a clock, and how much of it on the question that's up (seconds). */
+  const spent = useRef({ all: 0, here: 0 })
 
   const fetchMore = useCallback((fresh: boolean) => {
     if (asking.current) return
@@ -93,7 +103,7 @@ export function useRun(drill: VisionDrill, level: number) {
 
   // The clock. It stands still while a mistake is being looked at, and when the page is out of sight
   // or the next question isn't here yet.
-  const ticking = (phase === 'running' || phase === 'right') && question !== undefined
+  const ticking = length === null && (phase === 'running' || phase === 'right') && question !== undefined
   useEffect(() => {
     if (!ticking) return
     let before = performance.now()
@@ -106,12 +116,28 @@ export function useRun(drill: VisionDrill, level: number) {
     return () => window.clearInterval(tick)
   }, [ticking])
 
+  // Without a clock the time is still kept, for the activity log.
+  const counting = length !== null && (phase === 'running' || phase === 'right' || phase === 'wrong') && question !== undefined
+  useEffect(() => {
+    if (!counting) return
+    let before = performance.now()
+    const tick = window.setInterval(() => {
+      const now = performance.now()
+      const passed = document.hidden ? 0 : Math.min((now - before) / 1000, LONGEST_LOOK - spent.current.here)
+      before = now
+      spent.current.here += passed
+      spent.current.all += passed
+    }, 500)
+    return () => window.clearInterval(tick)
+  }, [counting])
+
   const save = () => {
     const run = current.current
     if (saving.current || !run) return
     saving.current = true
     setUnsaved(null)
-    visionApi.finish(drill.id, { level, right, wrong, seconds: drill.seconds }).then(
+    const seconds = length === null ? drill.seconds : Math.min(LONGEST_RUN, Math.round(spent.current.all))
+    visionApi.finish(drill.id, { level, right, wrong, seconds }).then(
       (saved) => {
         setSaves((n) => n + 1)
         if (current.current === run) setResult(saved)
@@ -125,11 +151,14 @@ export function useRun(drill: VisionDrill, level: number) {
   }
   useEffect(() => {
     if (left > 0 || !ticking) return
+    finish()
+  }, [left, ticking])
+  const finish = () => {
     window.clearTimeout(timer.current)
     setPhase('over')
     play('end')
     save()
-  }, [left, ticking])
+  }
 
   const start = () => {
     if (questions.length === 0) return
@@ -147,6 +176,7 @@ export function useRun(drill: VisionDrill, level: number) {
     setResult(null)
     setError(null)
     setLeft(drill.seconds)
+    spent.current = { all: 0, here: 0 }
     setPhase('running')
     play('start')
   }
@@ -163,12 +193,14 @@ export function useRun(drill: VisionDrill, level: number) {
     setPhase('ready')
   }
 
-  const next = useCallback(() => {
+  const next = () => {
+    if (length !== null && at + 1 >= length) return finish()
     window.clearTimeout(timer.current)
+    spent.current.here = 0
     setAt((i) => i + 1)
     setAnswered(NOTHING)
     setPhase('running')
-  }, [])
+  }
 
   const good = (found: string[]) => {
     if (!question) return
@@ -177,7 +209,7 @@ export function useRun(drill: VisionDrill, level: number) {
     setStreak((n) => n + 1)
     setPhase('right')
     play('move')
-    timer.current = window.setTimeout(next, ON_AFTER[question.kind])
+    if (length === null) timer.current = window.setTimeout(next, ON_AFTER[question.kind])
   }
   const mistake = (found: string[], bad: string, message: string) => {
     if (!question) return
@@ -185,7 +217,7 @@ export function useRun(drill: VisionDrill, level: number) {
     setWrong((n) => n + 1)
     setStreak(0)
     setPhase('wrong')
-    if (quick(question.kind)) timer.current = window.setTimeout(next, LOOK_FOR)
+    if (length === null && quick(question.kind)) timer.current = window.setTimeout(next, LOOK_FOR)
   }
 
   /** An answer, or part of one: a square, an option or a move. `message` says what's wrong with it, if it is. */
@@ -224,7 +256,7 @@ export function useRun(drill: VisionDrill, level: number) {
   }
 
   return {
-    phase, question, answered, right, wrong, streak, left, result, error, unsaved, saves, save, score: Math.max(0, right - wrong),
+    phase, question, at, answered, right, wrong, streak, left, result, error, unsaved, saves, save, score: Math.max(0, right - wrong),
     loading: questions.length === 0 && !error, start, stop, next, answer, hop, retry: () => fetchMore(phase === 'ready'),
   }
 }

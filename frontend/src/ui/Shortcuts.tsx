@@ -32,6 +32,13 @@ const GROUPS: { title: string; keys: [ReactNode, string][] }[] = [
     ],
   },
   {
+    title: 'Safe or not, and Is there a tactic',
+    keys: [
+      [<><kbd>S</kbd> <kbd>L</kbd></>, 'Safe or not: it’s safe, or it loses something'],
+      [<><kbd>S</kbd> <kbd>N</kbd></>, 'Is there a tactic: there’s something, or nothing special'],
+    ],
+  },
+  {
     title: 'Playing a bot',
     keys: [
       [<>Move early</>, 'A move made while your opponent is thinking is played the moment it’s your turn, if it’s still possible'],
@@ -65,7 +72,8 @@ const GROUPS: { title: string; keys: [ReactNode, string][] }[] = [
     title: 'Board vision',
     keys: [
       [<><kbd>a</kbd>–<kbd>h</kbd>, <kbd>1</kbd>–<kbd>8</kbd></>, 'A square, instead of tapping it: its letter, then its number. For a move, where from, then where to'],
-      [<><kbd>←</kbd> <kbd>→</kbd></>, 'Light or dark: the first or the second answer'],
+      [<><kbd>←</kbd> <kbd>→</kbd></>, 'Light or dark: the first or the second answer. Follow the moves: step through the line once you’ve answered'],
+      [<kbd>R</kbd>, 'Follow the moves: hear the moves again, with the coach’s voice on'],
       [<kbd>Backspace</kbd>, 'Take back a letter you’ve typed'],
       [<kbd>Esc</kbd>, 'Take back a typed letter, or stop the run without saving it'],
     ],

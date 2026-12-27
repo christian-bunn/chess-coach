@@ -18,6 +18,8 @@ export interface PlayFromRequest {
   name: string
   /** The page to go back to if they change their mind. */
   back: string
+  /** Ask for the bot to open the way the student's real opponents did (the switch on the page can still turn it off). */
+  faced?: boolean
 }
 
 interface AppState {
@@ -104,7 +106,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const read = request.fen ? readPosition(request.fen) : null
           const fen = read && 'fen' in read ? read.fen : request.fen
           setPending({ ...request, fen: fen && !isNormalStart(fen) ? fen : null })
-          navigate('/play/from')
+          navigate(request.faced ? '/play/from?faced=1' : '/play/from')
         },
         startPending: (level, assistance) => {
           if (!pending) return

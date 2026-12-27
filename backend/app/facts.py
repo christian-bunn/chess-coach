@@ -121,8 +121,9 @@ def _material_loss(board: chess.Board, move: chess.Move, grade: MoveGrade, line:
     reply_san = numbered_san(b, capture)
     lead = " ".join(lead_in) or None
     name, where = PIECE_NAMES[victim.piece_type], chess.square_name(square)
-    # Has the piece stayed put since the student's move? Only then is it "the piece the move left there".
-    unmoved = all(m.from_square != square for m in line[:i])
+    # Has the piece stayed put since the student's move? Only then is it "the piece the move left there". After a
+    # run of captures on one square, the piece that's lost there is the one that took last, not the one that moved.
+    unmoved = all(square not in (m.from_square, m.to_square) for m in line[:i])
     if square == move.to_square and unmoved:
         return Reason("hung", label, reply_san, name, where, lead_in=lead)
     was_attacked = unmoved and board.piece_at(square) == victim and board.is_attacked_by(not mover, square)

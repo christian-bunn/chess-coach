@@ -1,0 +1,159 @@
+/* Guess the move: what the styles of the games list and the endgame drills don't cover. */
+
+.guess-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  min-height: 58px;
+  padding: 10px 14px;
+}
+.guess-game {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.guess-game .muted {
+  font-size: 0.9rem;
+}
+.guess-sides {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.guess-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 104px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  text-align: center;
+  text-decoration: none;
+}
+.guess-side:hover {
+  background: var(--raised);
+}
+.guess-side > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+.guess-side small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.guess-scheme {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.guess-scheme strong {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-right: 8px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+.guess-tally {
+  font-variant-numeric: tabular-nums;
+}
+.guess-tally strong {
+  font-family: var(--display);
+  font-size: 1.6rem;
+}
+.guess-stop {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.92rem;
+}
+
+/* Not by colour alone: full, most of the way, some of it, and hollow. */
+.guess-dots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-height: 12px;
+}
+.guess-dots li {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  border: 1px solid var(--good);
+}
+.guess-dots .full {
+  background: var(--good);
+}
+.guess-dots .most {
+  background: linear-gradient(to top, var(--good) 66%, transparent 66%);
+}
+.guess-dots .some {
+  border-color: var(--accent);
+  background: linear-gradient(to top, var(--accent) 33%, transparent 33%);
+}
+.guess-dots .none {
+  border: 3px solid var(--bad);
+}
+.guess-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.guess-worse h3 {
+  margin-bottom: 4px;
+}
+.guess-worse ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.guess-worse a {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  text-decoration: none;
+}
+.guess-worse a:hover {
+  background: var(--raised);
+}
+
+@media (max-width: 760px) {
+  .guess-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .guess-side {
+    flex: 1;
+    min-width: 0;
+  }
+}

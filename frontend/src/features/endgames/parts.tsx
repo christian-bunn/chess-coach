@@ -92,10 +92,10 @@ export function useLook(total: number, phase: string) {
 }
 
 /** The number that goes in front of the move at 0-based ply `i`, counted from `fen`; nothing for Black's, unless it
- * comes first. */
-function moveNumber(fen: string, i: number, first: boolean): string {
+ * comes first. A drill's first move is move 1; `start` is for a position that is move 28 of a game. */
+function moveNumber(fen: string, i: number, first: boolean, start = 1): string {
   const black = fen.split(' ')[1] === 'b' ? 1 : 0
-  const n = Math.floor((i + black) / 2) + 1
+  const n = Math.floor((i + black) / 2) + start
   return i % 2 === black ? `${n}.` : first ? `${n}…` : ''
 }
 
@@ -103,9 +103,17 @@ function moveNumber(fen: string, i: number, first: boolean): string {
 export const lineText = (fen: string, from: number, line: string[]) =>
   line.map((san, i) => `${moveNumber(fen, from + i, i === 0)} ${san}`.trim()).join(' ')
 
-/** The moves so far, on one line that wraps. Choosing one shows the board after it. */
-export function Line({ fen, moves, at, onStep }: { fen: string; moves: string[]; at: number; onStep: (ply: number) => void }) {
+/** The moves so far, on one line that wraps. Choosing one shows the board after it. With `inGame` they're numbered
+ * as the game they're from numbers them (the move number in `fen`), and not from 1. */
+export function Line({ fen, moves, at, onStep, inGame = false }: {
+  fen: string
+  moves: string[]
+  at: number
+  onStep: (ply: number) => void
+  inGame?: boolean
+}) {
   const text = useMemo(() => sans(moves, fen), [moves, fen])
+  const start = inGame ? Number(fen.split(' ')[5]) || 1 : 1
   const box = useRef<HTMLParagraphElement>(null)
   // The move on the board is kept in view, without scrolling anything else.
   useEffect(() => {
@@ -119,7 +127,7 @@ export function Line({ fen, moves, at, onStep }: { fen: string; moves: string[];
   return (
     <p className="endgames-moves" ref={box} role="group" aria-label="Moves">
       {text.map((san, i) => {
-        const number = moveNumber(fen, i, i === 0)
+        const number = moveNumber(fen, i, i === 0, start)
         return (
           <span key={i}>
             {number && <i>{number}</i>}

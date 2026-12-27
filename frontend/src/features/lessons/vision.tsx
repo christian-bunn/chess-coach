@@ -4,6 +4,8 @@ import type { Arrow } from 'react-chessboard'
 import { BEST_ARROW } from '../../board/arrows'
 import type { BoardProps, Mark } from '../../board/Board'
 import { BoardStage } from '../../board/BoardStage'
+import { StepButtons } from '../../board/StepButtons'
+import { useMoveKeys } from '../../board/useMoveKeys'
 import { dayNumber } from '../home/days'
 import { LineChart } from '../progress/LineChart'
 import '../progress/progress.css'
@@ -14,11 +16,14 @@ import { useKeys } from './keys'
 import './lessons.css'
 import { halfTyped, typeKey } from './typed'
 import { useFetched } from './useFetched'
+import { useApp } from '../../state'
+import { toRead, useLine, useReadAloud } from './useLine'
 import { useRun } from './useRun'
 
 const BACK = { to: '/learn/vision', label: 'Board vision' }
 const ICONS: Record<string, IconName> = {
   loose: 'eye', checks: 'bolt', captures: 'target', knight: 'compass', squares: 'search', names: 'pawn', colours: 'layers',
+  follow: 'forward',
 }
 
 /** /learn/vision: the drills. /learn/vision/<drill>?level=3: one of them. */
@@ -32,7 +37,7 @@ function Drills() {
   return (
     <Page
       title="Board vision" back={{ to: '/learn', label: 'Learn' }}
-      intro="A minute or two of quick questions. The better you see the board, the fewer pieces you leave to be taken."
+      intro="A few minutes of short questions. The better you see the board, the fewer pieces you leave to be taken."
     >
       {error && <Failed error={error} onRetry={again} />}
       {!value && !error && <Loading />}
@@ -91,10 +96,11 @@ const HOW_TO_ANSWER: Record<string, string> = {
   checks: 'Move the pieces, or type where from, then where to: g1 f3.',
   names: 'Tap the letter and the number, or type them: e4.',
   colours: 'Tap an answer, or press ← or →.',
+  follow: TAP_OR_TYPE,
 }
 /** After time's up, how long the keys of a square's name do nothing. Someone typing fast is still typing. */
 const HANDS_OFF = 1000
-const FROM_GAMES = ['loose', 'checks', 'captures']
+const FROM_GAMES = ['loose', 'checks', 'captures', 'follow']
 const squaresIn = (text: string) => (text.match(/\b[a-h][1-8]\b/g) ?? []) as Square[]
 
 /** The position a question is asked on: a real one, a lone knight, or an empty board. */
@@ -122,9 +128,21 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
     setLevel(to)
     navigate(`/learn/vision/${drill.id}?level=${to}`, { replace: true })
   }
+  // Follow the moves: an answer, right or wrong, is followed by its line played out on the board.
+  const following = live && question !== undefined && question.line.length > 0
+  const told = following && phase !== 'running'
+  const line = useLine(following ? question : undefined, told)
+  useMoveKeys(told
+    ? { back: () => line.step(line.at - 1), forward: () => line.step(line.at + 1), first: () => line.step(0), last: () => line.step(line.of) }
+    : null)
+  const { coach, voiceAvailable } = useApp()
+  const aloud = coach.voice && voiceAvailable
+  const readAgain = useReadAloud(following && !told && aloud ? toRead(question.notation) : null)
+  const lastOne = drill.questions !== null && run.at + 1 >= drill.questions
   const upNext = result && result.next_level !== level ? result.next_level : null
   const primary = phase === 'ready' || phase === 'over'
     ? (upNext ? () => pick(upNext) : run.start)
+    : told ? (line.seen ? run.next : () => line.step(line.of))
     : phase === 'wrong' ? run.next : null
   const options = live && question?.kind === 'choice' ? question.options : []
   const choose = (option: string) => question && run.answer(option, wrongChoice(question))
@@ -146,7 +164,7 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
   const typing = (live || !settled) && question !== undefined && question.kind !== 'choice'
   const stage = useRef<HTMLDivElement>(null)
   const type = (key: string) => {
-    const now = live && phase !== 'wrong' ? typeKey(typed, key) : null
+    const now = live && phase !== 'wrong' && !told ? typeKey(typed, key) : null
     if (now === null || !question) return
     if (now.length === 2) {
       if (phase !== 'running') return
@@ -160,6 +178,7 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
     ...Object.fromEntries(options.map((o, i) => [String(i + 1), () => choose(o)])),
     ...(options.length === 2 ? { ArrowLeft: () => choose(options[0]), ArrowRight: () => choose(options[1]) } : {}),
     ...(phase === 'over' && upNext ? { a: run.start } : {}),
+    ...(following && !told && aloud ? { r: readAgain } : {}),
     // Taken even when they do nothing, so F never turns the board round in the middle of a square's name.
     ...(typing ? Object.fromEntries([...FILES, ...RANKS, 'Backspace'].map((key) => [key, () => type(key)])) : {}),
     // The first Escape takes back a letter that's waiting.
@@ -169,7 +188,8 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
   const shown = live ? question : undefined
   const knight = shown?.kind === 'route' ? (answered.found.at(-1) ?? shown.start) : null
   const wrong = phase === 'wrong'
-  const game = useMemo(() => positionOf(drill.id, shown, knight, wrong), [drill.id, shown, knight, wrong])
+  const position = useMemo(() => positionOf(drill.id, shown, knight, wrong), [drill.id, shown, knight, wrong])
+  const game = line.game ?? position
   const blind = drill.id === 'colours' && live && phase !== 'wrong'
 
   const marks: Record<string, Mark> = {}
@@ -188,9 +208,12 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
       marks[shown.target] = phase === 'right' ? 'good' : 'chosen'
     }
     if (shown.kind === 'square' || shown.kind === 'squares') {
-      if (phase === 'wrong') for (const square of shown.answer) marks[square] = 'info'
-      for (const square of answered.found) marks[square] = 'good'
-      if (answered.bad) marks[answered.bad] = 'bad'
+      // After a line the answers are about its last position, so they're marked there and not on the way.
+      if (phase === 'wrong' && (!following || line.atEnd)) for (const square of shown.answer) marks[square] = 'info'
+      if (!told || line.at === 0 || line.atEnd) {
+        for (const square of answered.found) marks[square] = 'good'
+        if (answered.bad) marks[answered.bad] = 'bad'
+      }
     }
     if (shown.kind === 'moves') {
       const found = phase === 'wrong' ? shown.answer : answered.found
@@ -201,14 +224,14 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
 
   const tap = (square: string) => {
     setTyped('')
-    if (!question) return
+    if (!question || told) return
     if (question.kind === 'route') run.hop(square)
-    else if (question.kind === 'square') run.answer(square, `That's ${square}.`)
+    else if (question.kind === 'square') run.answer(square, following ? `You said ${square}.` : `That's ${square}.`)
     else if (question.kind === 'squares' && (question.answer.includes(square) || question.notes[square])) run.answer(square, question.notes[square] ?? '')
   }
   const board: BoardProps = {
     game, orientation: shown?.side ?? 'white', userColor: game.turn(), interactive: phase === 'running' && question?.kind === 'moves',
-    lastMove: null, badge: null, arrows, marks, animate: false,
+    lastMove: line.lastMove, badge: null, arrows, marks, animate: line.glide,
     onMove: (uci) => {
       setTyped('')
       run.answer(uci, notCheck(game, uci, question?.answer.length ?? 0))
@@ -220,10 +243,22 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
 
   return (
     <div ref={stage} className={blind ? 'lessons-blind' : undefined}>
-      <BoardStage title={drill.title} back={BACK} board={board} taken={false}>
+      <BoardStage
+        title={drill.title} back={BACK} board={board} taken={false}
+        under={following && <StepButtons at={line.at} of={told ? line.of : 0} onStep={line.step} />}
+      >
         {live && question ? (
           <>
-            <Clock left={run.left} total={drill.seconds} stopped={phase === 'wrong'} />
+            {drill.questions === null
+              ? <Clock left={run.left} total={drill.seconds} stopped={phase === 'wrong'} />
+              : <p className="lessons-count">Question {run.at + 1} of {drill.questions}</p>}
+            {following && (
+              <p className="lessons-moves" aria-label="The moves">
+                {question.notation.map((move, i) => (
+                  <span key={i} className={told && line.at === i + 1 ? 'now' : ''}>{move}</span>
+                ))}
+              </p>
+            )}
             <p className="lessons-ask">{question.prompt}</p>
             {options.length > 0 && (
               <div className="lessons-pair">
@@ -248,7 +283,7 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
                 <Keys label="Number" keys={RANKS} disabled={phase === 'wrong' || !letter} onPick={type} />
               </div>
             )}
-            {typing && !naming && (
+            {typing && !naming && !told && (
               <p className="lessons-typed">
                 {question.kind === 'moves' ? 'Or type from, then to' : 'Or type the square'}
                 <kbd className={letter ? 'half' : ''}>{typed}</kbd>
@@ -263,17 +298,24 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
               </p>
             )}
             <div className="lessons-reply" aria-live="polite">
-              {phase === 'wrong' && <Callout tone="bad" title="Not quite">{answered.message}</Callout>}
+              {phase === 'wrong' && <Callout tone="bad" title="Not quite">{answered.message}{following && ` ${question.told}`}</Callout>}
+              {told && phase === 'right' && <Callout tone="good" title="Right">{question.told}</Callout>}
             </div>
             <div className="lessons-actions">
-              {phase === 'wrong' && <Button variant="primary" size="large" onClick={run.next}>Go on</Button>}
+              {told && !line.seen && <Button variant="primary" size="large" onClick={() => line.step(line.of)}>Skip to the end</Button>}
+              {(told ? line.seen : phase === 'wrong') && (
+                <Button variant="primary" size="large" onClick={run.next}>{told && lastOne ? 'See your score' : 'Go on'}</Button>
+              )}
+              {following && !told && aloud && (
+                <Button icon="sound" onClick={readAgain} title="Read the moves again (R)">Hear it again</Button>
+              )}
               <Button variant="quiet" icon="cross" onClick={run.stop} title="Stop this run (Esc). Nothing is saved.">Stop</Button>
             </div>
             <Score score={run.score} goal={drill.goal} streak={run.streak} />
           </>
         ) : phase === 'over' ? (
           <div className="lessons-over">
-            <p className="muted">Time's up</p>
+            <p className="muted">{drill.questions === null ? "Time's up" : 'That was the last question'}</p>
             <strong className="lessons-big" key={run.score}>{run.score}</strong>
             <p>{run.right} right, {run.wrong} wrong</p>
             {run.unsaved && <Failed error={`Your score isn't saved yet. ${run.unsaved}`} onRetry={run.save} />}
@@ -305,7 +347,10 @@ function Drill({ drill, levels, chosen, onFinished }: { drill: VisionDrill; leve
             </div>
             <ul className="lessons-rules">
               {HOW_TO_ANSWER[drill.id] && <li><Icon name="target" size={18} /> {HOW_TO_ANSWER[drill.id]}</li>}
-              <li><Icon name="clock" size={18} /> {length(drill.seconds)}. The clock stops while you look at a mistake.</li>
+              {drill.questions === null
+                ? <li><Icon name="clock" size={18} /> {length(drill.seconds)}. The clock stops while you look at a mistake.</li>
+                : <li><Icon name="clock" size={18} /> {drill.questions} questions and no clock. After each one, the moves are played out on the board.</li>}
+              {drill.id === 'follow' && aloud && <li><Icon name="sound" size={18} /> The coach reads the moves aloud. Press R to hear them again.</li>}
               <li><Icon name="plus" size={18} /> A point for each right answer, and one off for each wrong one.</li>
               <li><Icon name="flag" size={18} /> {level < levels ? `${drill.goal} points move you up a level.` : `The goal at the top level is ${drill.goal} points.`}</li>
             </ul>

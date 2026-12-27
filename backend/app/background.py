@@ -43,8 +43,10 @@ log = logging.getLogger(__name__)
 SUMMARY_FIELDS = (
     "id", "source", "url", "played_at", "added", "color", "outcome", "ended", "result", "opponent", "opponent_rating",
     "rating", "time_control", "speed", "mode", "opening", "eco", "status", "accuracy", "opponent_accuracy", "puzzled",
-    "set_position", "mistakes_saved",
+    "set_position", "mistakes_saved", "player",
 )
+# The ones that came later. A list written before them is still good: they're simply not known for those games.
+LATER_FIELDS = ("player",)
 _ID = re.compile(r"[0-9a-f]{12}")  # so an id from outside can never be a path
 SAME_GAME_SECONDS = 120  # a game sent twice within this is one game
 
@@ -67,7 +69,8 @@ class GameLibrary:
     status ("waiting" to be analysed, "done", "stopped" by the student, or "failed"); snapshot, the review as the page
     takes it: {plies: [{uci, san, grade}], evals (one more than plies), userColor, result}, or None until there is
     one; accuracy and opponent_accuracy; puzzled, the plies that have been made into puzzles; mistakes_saved, True for a
-    game played here whose mistakes were saved as they happened, or have been since (see catch_up).
+    game played here whose mistakes were saved as they happened, or have been since (see catch_up); player, the name
+    on the student's side in an imported game (None in a game played here, and in games brought in before it was kept).
 
     A game that began from a position that was set up has it as `fen` in its snapshot, and `set_position` in the list. (So
     an imported one has a snapshot from the start, with no grades in it until it's been analysed.)
@@ -91,8 +94,9 @@ class GameLibrary:
         index = self._read("index.json")
         self.settings |= {k: v for k, v in _part(index, "settings", dict).items()
                           if isinstance(v, type(self.settings.get(k, v)))}
-        self._index = {g["id"]: g for g in _part(index, "games", list)
-                       if isinstance(g, dict) and g.keys() >= set(SUMMARY_FIELDS) and g["id"] in on_disk}
+        self._index = {g["id"]: {**dict.fromkeys(LATER_FIELDS), **g} for g in _part(index, "games", list)
+                       if isinstance(g, dict) and g.keys() >= set(SUMMARY_FIELDS) - set(LATER_FIELDS)
+                       and g["id"] in on_disk}
         self._reports = {k: r for k, r in _part(self._read("reports.json"), "reports", dict).items()
                          if k in on_disk and isinstance(r, dict) and r.get("version") == REPORT_VERSION}
         # Whatever's missing or makes no sense is read from the games themselves (all of it, if those files are gone).

@@ -145,6 +145,14 @@ def test_own_games_follow_the_library(tmp_path):
     assert own.at(GameLibrary(tmp_path / "two"), chess.Board(), "white")["games"] == 0  # another library altogether
 
 
+def test_own_games_can_be_only_some_of_them(tmp_path):
+    library, own = own_library(tmp_path), OwnGames()
+    found = own.at(library, chess.Board(), "white", among=lambda game: game["outcome"] == "win")
+    assert found["games"] == 1 and [(m["san"], m["games"]) for m in found["moves"]] == [("e4", 1)]
+    assert [g["opponent"] for g in found["recent"]] == ["Rival 1"]
+    assert own.at(library, chess.Board(), "white")["games"] == 3  # it's only for that one look
+
+
 def test_a_position_repeated_in_a_game_counts_once(tmp_path):
     library = GameLibrary(tmp_path)
     library.add(imported(pgn("1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6", 1, "1/2-1/2")))

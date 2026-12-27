@@ -3,6 +3,8 @@ import { navigate, useRoute } from '../../router'
 import { useApp } from '../../state'
 import { Button, Card, Chip, Failed, Grid, Icon, Loading, Page, Section, Tabs, type IconName } from '../../ui'
 import { finish, type DrillList } from '../finish/api'
+import { safe, type Summary as SafeSummary } from '../safe/api'
+import { spot, type Summary as SpotSummary } from '../spot/api'
 import { tactics, type Overview, type ThemeRecord } from './api'
 import { RatingPath } from './RatingPath'
 import { Strength } from './Strength'
@@ -17,10 +19,14 @@ export function Hub() {
   // Null while they aren't known. The page does without them if they can't be had.
   const [daily, setDaily] = useState<boolean | null>(null)
   const [toFinish, setToFinish] = useState<DrillList['summary'] | null>(null)
+  const [toJudge, setToJudge] = useState<SafeSummary | null>(null)
+  const [toSpot, setToSpot] = useState<SpotSummary | null>(null)
   const load = () => {
     setError(null)
     tactics.daily().then(({ done }) => setDaily(done), () => {})
     finish.list().then(({ summary }) => setToFinish(summary), () => {})
+    safe.summary().then(setToJudge, () => {})
+    spot.summary().then(setToSpot, () => {})
     tactics.overview().then(setFound, (e: Error) => setError(e.message))
   }
   useEffect(() => {
@@ -61,6 +67,15 @@ export function Hub() {
           <Way
             to="/tactics/finish" icon="flag" title="Finish it off" text="Games you were winning and didn’t win. Win them this time."
             note={toFinish?.due ? `${toFinish.due} due` : toFinish?.total ? `${toFinish.total} saved` : null} due={!!toFinish?.due}
+          />
+          <Way
+            to="/tactics/safe" icon="shield" title="Safe or not?" text="Moves from your own games, just before you play them. Safe, or does it lose something?"
+            note={!toJudge ? null : !toJudge.enough ? 'Needs more games' : toJudge.last ? `Last round ${toJudge.last.right} of ${toJudge.last.of}` : `${toJudge.ready} ready`}
+          />
+          <Way
+            to="/tactics/spot" icon="question" title="Is there a tactic?" text="Ten positions. Some hold a tactic and some don’t, and nobody says which."
+            note={!toSpot ? null : toSpot.answered !== null ? `${toSpot.answered} of ${toSpot.of} done` : toSpot.last ? `Last round ${toSpot.last.right} of ${toSpot.last.of}` : null}
+            due={toSpot != null && toSpot.answered !== null}
           />
           {found.missed > 0 && (
             <Way

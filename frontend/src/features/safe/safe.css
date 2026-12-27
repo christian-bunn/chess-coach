@@ -1,0 +1,38 @@
+/* Safe or not: what the tactics panel's styles don't cover. */
+
+.safe-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.safe-answers .btn {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+.safe-split {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.safe-split > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.safe-split dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1000px) {
+  /* Straight under the board, before anything there is to read. */
+  .tactics-panel > .safe-answers {
+    order: 0;
+  }
+}
+@media (max-width: 760px) {
+  /* No keys to press on a phone, and the answers fit beside each other without them. */
+  .safe-answers kbd {
+    display: none;
+  }
+}

@@ -12,7 +12,8 @@ const FINISHED_FOR = 30 * 60_000
 const FIELDS = [
   'id', 'userColor', 'level', 'plies', 'evals', 'phase', 'messages', 'pendingRetry', 'retryingPly', 'hints', 'failed',
   'assistance', 'resigned', 'clock', 'timedOut', 'outcome', 'recorded', 'setPlies', 'startedFrom', 'practising',
-  'timing', 'clocks', 'drawAgainAt', 'fen', 'threatCheck', 'threatLog', 'standingThreat', // an older version's games don't have these
+  'timing', 'clocks', 'drawAgainAt', 'fen', 'threatCheck', 'threatLog', 'standingThreat',
+  'faced', 'facedMoves', // an older version's games don't have these
 ] as const satisfies readonly (keyof GameState)[]
 type Kept = Pick<GameState, (typeof FIELDS)[number]>
 
@@ -62,6 +63,9 @@ export function keptGame(): { game: Kept; spent: number } | null {
         threatCheck: game.threatCheck ?? null,
         threatLog: game.threatLog ?? [],
         standingThreat: game.standingThreat ?? null,
+        // Or follow the student's own opponents.
+        faced: game.faced ?? false,
+        facedMoves: game.facedMoves ?? [],
         phase: game.phase === 'threat' && !game.threatCheck ? 'user' : game.phase,
         // What was still being fetched is gone; a result that was on its way is sent again (it only counts once).
         messages: game.messages.filter((m) => !m.loading),

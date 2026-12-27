@@ -45,6 +45,16 @@ export interface Opponents {
   rating: { rating: number; settled: boolean; best: number | null; games: number }
   suggested: Suggested
   openings: PracticeOpening[]
+  /** How many brought-in games against people there are for a bot to open from, by the side the student had. */
+  faced: Record<Side, number>
+}
+
+/** Where a bot's move came from, in a game that follows the student's own opponents (backend/app/faced.py). */
+export interface Faced {
+  /** How many of their games had this move here. 0: the games had run out, and it's the bot's own. */
+  games: number
+  /** How many of their games got to the position it was played in. */
+  of: number
 }
 
 /** What came of recording a finished game. */
@@ -88,6 +98,8 @@ export interface FinishedGame {
   /** The threats a coached game asked about, and how many were spotted at the first try. Left out if there were none. */
   threats_asked?: number
   threats_spotted?: number
+  /** The bot was asked to open as the student's own opponents did. */
+  faced?: boolean
   snapshot: ReviewSnapshot
 }
 
@@ -96,7 +108,7 @@ export const asBot = (level: Level | null): Bot | null => (level && 'avatar' in 
 
 const opponents = () =>
   request<Omit<Opponents, 'bots'> & { bots: Omit<BotWithRecord, 'elo' | 'description'>[] }>('/bots').then(
-    (found): Opponents => ({ ...found, bots: found.bots.map((b) => ({ ...b, elo: b.rating, description: b.about })) }),
+    (found): Opponents => ({ ...found, faced: found.faced ?? { white: 0, black: 0 }, bots: found.bots.map((b) => ({ ...b, elo: b.rating, description: b.about })) }),
   )
 
 export const playApi = {
@@ -106,10 +118,15 @@ export const playApi = {
   suggested: (): Promise<Bot> =>
     opponents().then(({ bots, suggested }) => bots.find((b) => b.id === suggested.id) ?? bots[0]),
   /** `opening`: a line being practised, which the bot plays its side of. `fen`: where the moves start from, if not the
-   * normal starting position. */
-  botMove: (moves: string[], level: string, opening: string[] | undefined, signal?: AbortSignal, fen?: string | null) =>
-    request<MoveGrade>('/bot-move', { moves, level, opening, fen }, signal).then(
-      (grade): MoveGrade => ({ ...grade, ply: moves.length + 1 }),
+   * normal starting position. `faced`: answer as the student's own opponents did, where their games go. */
+  botMove: (
+    moves: string[], level: string, opening: string[] | undefined, signal?: AbortSignal, fen?: string | null, faced = false,
+  ) =>
+    request<MoveGrade & { faced?: Faced | null }>('/bot-move', { moves, level, opening, fen, faced }, signal).then(
+      // Apart from the grade, which is kept with the game.
+      ({ faced: source, ...grade }): { grade: MoveGrade; faced: Faced | null } => ({
+        grade: { ...grade, ply: moves.length + 1 }, faced: source ?? null,
+      }),
     ),
   /** What the last of `moves` threatens, the main thing first. Empty when there's nothing real to ask about. */
   threats: (moves: string[], signal?: AbortSignal, fen?: string | null) =>

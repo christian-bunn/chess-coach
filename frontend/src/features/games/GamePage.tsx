@@ -98,12 +98,21 @@ export function GamePage({ id }: { id: string }) {
       address={address}
       headers={headersOf(game)}
       link={game.url && (game.source === 'chess.com' || game.source === 'lichess') ? { href: game.url, label: `See it on ${SOURCES[game.source]}` } : null}
-      actions={<Delete id={id} />}
+      actions={<><GuessIt id={id} side={game.color} /><Delete id={id} /></>}
     />
   )
 }
 
 /** Deleting can't be undone, so it takes a second click. */
+/** The way in to going through the game again, guessing one side's moves (features/guess). */
+function GuessIt({ id, side }: { id: string; side: 'white' | 'black' }) {
+  return (
+    <Button size="small" variant="quiet" icon="bubble" to={`/analyse/guess/${encodeURIComponent(id)}?side=${side}`} title="Go through this game again, guessing the moves before you see them">
+      Guess the moves
+    </Button>
+  )
+}
+
 function Delete({ id }: { id: string }) {
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -175,7 +184,7 @@ function Waiting({ game, subtitle, onDone }: { game: FullGame; subtitle: string;
       title={`You and ${game.opponent}`}
       back={back()}
       meta={<><span>{subtitle}</span>{opening && <span className="opening-name">{opening}</span>}</>}
-      actions={<Delete id={game.id} />}
+      actions={<><GuessIt id={game.id} side={game.color} /><Delete id={game.id} /></>}
       board={{
         game: gameFrom(game.uci.slice(0, at), fen), orientation: game.color, interactive: false, userColor: 'w', lastMove: last, badge: null,
         arrows: [], onMove: () => {}, animate: false,

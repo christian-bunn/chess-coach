@@ -17,6 +17,7 @@ from ..advice import HINT_LEVELS, Threatened, also_loose, hint, threat_holds, wh
 from ..bots import BOTS, DEFAULT_BOT, choose_move, find_bot
 from ..coach import describe_opponent_move, describe_user_move
 from ..engine import Analysis, EngineService
+from ..faced import Faced, on_the_way, reply
 from ..facts import real_threat
 from ..grading import Eval, MoveGrade, san_line
 from ..guide import plan
@@ -32,6 +33,7 @@ ALSO_TIME = 0.2
 class BotMoveIn(MovesIn):
     level: str = DEFAULT_BOT  # a bot's id, or one of the old levels' (app/levels.py)
     opening: list[str] | None = Field(None, max_length=100)  # a line the student is practising (UCI, from the start)
+    faced: bool = False  # answer as the student's own opponents did, for as long as their games go (app/faced.py)
 
 
 class AnalyseIn(MovesIn):
@@ -45,6 +47,13 @@ class HintIn(MovesIn):
 
 class SpeechIn(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_TEXT)
+
+
+@dataclass
+class BotMoveOut(MoveGrade):
+    # Where the move came from, when the bot was asked to answer as the student's opponents did. None when it wasn't,
+    # or while it's still steering for the opening they chose to practise.
+    faced: Faced | None = None
 
 
 @dataclass
@@ -200,7 +209,7 @@ async def grade(body: MovesIn, request: Request) -> MoveGrade:
 
 
 @router.post("/api/bot-move")
-async def bot_move(body: BotMoveIn, request: Request) -> MoveGrade:
+async def bot_move(body: BotMoveIn, request: Request) -> BotMoveOut:
     """The bot's move, and its grade."""
     bot = find_bot(body.level)
     if bot is None:
@@ -208,12 +217,17 @@ async def bot_move(body: BotMoveIn, request: Request) -> MoveGrade:
     board = replay(body.moves, body.fen)
     if _is_over(board):
         raise HTTPException(409, "The game is over")
-    engines = engine_service(request)
-    # The analysis of the current position is usually cached already; if not, run it alongside.
-    move, _ = await asyncio.gather(choose_move(engines, board, bot, opening=body.opening), engines.analyse(board))
+    engines, state = engine_service(request), request.app.state
+    move, source = None, None
+    if body.faced and not on_the_way(board, body.opening):
+        # In a thread: the first time, every game has to be read.
+        move, source = await asyncio.to_thread(reply, state.own_games, state.library, board)
+    if move is None:
+        # The analysis of the current position is usually cached already; if not, run it alongside.
+        move, _ = await asyncio.gather(choose_move(engines, board, bot, opening=body.opening), engines.analyse(board))
     result = await grade_played(engines, board, move)
     result.message = describe_opponent_move(result, board)
-    return result
+    return BotMoveOut(**vars(result), faced=source)
 
 
 @router.post("/api/hint")

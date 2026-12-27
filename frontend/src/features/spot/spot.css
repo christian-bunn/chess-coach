@@ -1,0 +1,22 @@
+/* Is there a tactic: the two answers, and what there is to look at afterwards. The rest is from tactics.css, and the
+ * engine's lines are from analyse.css. */
+
+.spot-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.spot-answers .btn {
+  min-height: 56px;
+  padding-inline: 0.6em;
+}
+.spot-lines button.current {
+  background: var(--hover);
+  font-weight: 680;
+}
+/* On a phone the answers come straight after the question. */
+@media (max-width: 1000px) {
+  .tactics-panel > .spot-answers {
+    order: 0;
+  }
+}
