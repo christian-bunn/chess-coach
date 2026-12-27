@@ -182,7 +182,15 @@ class Bot:
 
 # The skills were set from about 3,700 games on 26 December 2026 (tools/calibrate_bots.py). In the last two rounds,
 # 2,200 games with skills a little either side of these, every bot came out within about 130 points of the rating shown,
-# in the right order, give or take 60 to 150 points. Change a style or how moves are chosen, and they need doing again.
+# in the right order, give or take 60 to 150 points. Seven of them (Pebble, Biscuit, Thistle, Wren, Cobbler, Bramble
+# and Kestrel) had been set between measured neighbours, so on 27 December all eleven were measured at exactly these
+# skills, 1,869 games in all, 144 to 433 each. What that found, with the rating shown first:
+#   Pebble 400: 326 (give or take 124)   Biscuit 550: 560 (101)   Thistle 700: 619 (96)   Wren 850: 840 (88)
+#   Cobbler 1000: 948 (84)   Ember 1150: 1166 (69)   Bramble 1300: 1283 (40)   Kestrel 1450: 1407 (34)
+#   Marlow 1600: 1569 (48)   Sable 1800: 1827 (67)   Orrin 2000: 1991 (84)
+# All in the right order, and none more than about 80 points from its rating, so the skills stay as they are. Below
+# 1320 there's no fixed strength to measure against, so those rest on the bots' results against each other.
+# Change a style or how moves are chosen, and they need doing again.
 BOTS: tuple[Bot, ...] = (
     Bot("pebble", "Pebble", "Just learnt how the pieces move, and loves them all equally.", 400, -1160,
         STYLES["explorer"],

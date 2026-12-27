@@ -166,6 +166,9 @@ And last, everything that was still on a list anywhere:
   `start.sh` asks it whether the app is up.
 - **Every board-vision drill takes the keyboard:** a square is typed (its letter, then its number) instead of
   tapped, and a move as two squares.
+- **All eleven bots measured at their own skills:** 1,869 games (`tools/calibrate_bots.py`). Each came out in the
+  right order and within about 80 points of the rating it shows (the figures are beside `BOTS` in `app/bots.py`),
+  so nothing needed changing.
 
 Tried by hand in the browser at the end, on a copy of the real progress folder: a whole coached game from a set-up
 position (kept, reviewed from its own first position, its blunder saved as a puzzle as it happened, and that puzzle
