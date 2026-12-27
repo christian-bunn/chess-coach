@@ -30,7 +30,7 @@ const ABOUT = {
   sprint: {
     name: 'Sprint', icon: 'bolt',
     what: 'Three minutes. Solve as many as you can.',
-    how: ['Short puzzles, getting harder as you go.', 'A miss doesn’t end it, but it costs you time.', 'Look at checks and captures first, and trust what you see.'],
+    how: ['Short puzzles, getting harder as you go.', 'A miss doesn’t end it. The clock stops while you look at the right move, and starts again when you go on.', 'Look at checks and captures first, and trust what you see.'],
   },
 } as const
 
@@ -46,7 +46,14 @@ interface Going {
   best: number | null
   /** The one skip of a Survival has been used. */
   skipped?: boolean
+  /** A Sprint's clock stops while a miss is looked at: how long it has been stopped in all (ms), and since when it's
+   * stopped now. */
+  paused?: number
+  pausedAt?: number | null
 }
+
+/** How long a Sprint's clock has run (ms). */
+const ran = (run: Going, now = Date.now()) => (run.pausedAt ?? now) - run.started - (run.paused ?? 0)
 
 interface Saved { best: number | null; record: boolean; recent: number[] }
 
@@ -89,7 +96,7 @@ export function Run({ mode }: { mode: RunMode }) {
     )
   }
   const finish = (run: Going) => {
-    const ms = mode === 'sprint' ? Math.min(Date.now() - run.started, SPRINT_MS) : (run.spent ?? 0)
+    const ms = mode === 'sprint' ? Math.min(ran(run), SPRINT_MS) : (run.spent ?? 0)
     const done: Over = {
       id: run.started, score: run.results.filter(Boolean).length,
       seconds: Math.min(LONGEST, Math.max(0, Math.round(ms / 1000))),
@@ -105,7 +112,14 @@ export function Run({ mode }: { mode: RunMode }) {
     return (
       <Running
         key={going.started} mode={mode} going={going} onFinish={finish}
-        onResult={(solved, spent) => setGoing((run) => run && { ...run, spent, results: [...run.results, solved] })}
+        onResult={(solved, spent) => setGoing((run) => run && {
+          ...run, spent, results: [...run.results, solved],
+          // The clock of a Sprint stops at a miss, until they go on.
+          pausedAt: mode === 'sprint' && !solved ? Date.now() : run.pausedAt,
+        })}
+        onGoOn={() => setGoing((run) => (run && run.pausedAt != null
+          ? { ...run, paused: (run.paused ?? 0) + Math.max(0, Date.now() - run.pausedAt), pausedAt: null }
+          : run))}
         // Without it in the list, the next one takes its place.
         onSkip={() => setGoing((run) => run && { ...run, skipped: true, puzzles: run.puzzles.filter((_, i) => i !== run.results.length) })}
       />
@@ -150,10 +164,12 @@ function Ready({ mode, onStart, starting, error }: { mode: RunMode; onStart: () 
   )
 }
 
-function Running({ mode, going, onResult, onSkip, onFinish }: {
+function Running({ mode, going, onResult, onGoOn, onSkip, onFinish }: {
   mode: RunMode
   going: Going
   onResult: (solved: boolean, spent: number) => void
+  /** The miss has been looked at: a Sprint's clock starts again. */
+  onGoOn: () => void
   onSkip: () => void
   onFinish: (run: Going) => void
 }) {
@@ -185,6 +201,7 @@ function Running({ mode, going, onResult, onSkip, onFinish }: {
 
   /** On to the next puzzle, or to the results if that was the last. */
   const moveOn = () => {
+    onGoOn()
     const { results, puzzles } = latest.current
     const lost = mode === 'survival' && results.filter((r) => !r).length >= LIVES
     if (lost || results.length >= puzzles.length) finish()
@@ -202,29 +219,29 @@ function Running({ mode, going, onResult, onSkip, onFinish }: {
       tactics.result(answered.id, mode, answer).catch(() => {})
     },
     onDone: (_, solved) => {
-      // A miss in a Survival stays on the board until they say so: there's no clock, and it's worth a look.
-      if (mode === 'survival' && !solved) return
-      timer.current = setTimeout(moveOn, solved ? PAUSE : 0)
+      // A miss stays on the board until they say so: it's worth a look. (A Sprint's clock is stopped meanwhile.)
+      if (!solved) return
+      timer.current = setTimeout(moveOn, PAUSE)
     },
   })
-  // Reloaded between the last miss and the results.
+  // Reloaded between the last miss and the results, or while a miss was being looked at: the next puzzle is up, so the
+  // clock goes again.
   useEffect(() => {
     if ((mode === 'survival' && misses >= LIVES) || at >= going.puzzles.length) finish()
+    else onGoOn()
   }, [])
 
   const about = ABOUT[mode]
+  /** The run waits here for the Next button. */
   const missed = solver.solved === false && (solver.status === 'showing' || solver.status === 'done')
-  /** A Survival waits here for the Next button. */
-  const waiting = missed && mode === 'survival'
-  const wasLast = misses >= LIVES || going.results.length >= going.puzzles.length
+  const wasLast = (mode === 'survival' && misses >= LIVES) || going.results.length >= going.puzzles.length
   const [stopping, setStopping] = useState(false)
-  useKeys(missed, waiting ? moveOn : solver.skip)
+  useKeys(missed, moveOn)
   useMoveKeys(puzzleSteps(solver))
   return (
     <BoardStage
       title={about.name} back={BACK} board={solver.board} taken={false} flipKey={`puzzle ${puzzle.id}`}
-      // In a Sprint the keys are enough: there's no time to reach for buttons.
-      under={mode === 'survival' && <StepButtons at={solver.at} of={solver.reach} onStep={solver.step} />}
+      under={<StepButtons at={solver.at} of={solver.reach} onStep={solver.step} />}
       actions={stopping ? (
         <span className="tactics-stop" role="group" aria-label="End this run?">
           <span>End this run?</span>
@@ -240,7 +257,7 @@ function Running({ mode, going, onResult, onSkip, onFinish }: {
           <p className="tactics-count"><strong key={score}>{score}</strong><span className="muted">solved</span></p>
           {mode === 'survival'
             ? <Lives left={LIVES - misses} />
-            : <Countdown ends={going.started + SPRINT_MS} onEnd={finish} />}
+            : <Countdown ends={going.started + SPRINT_MS + (going.paused ?? 0)} stoppedAt={going.pausedAt ?? null} onEnd={finish} />}
         </div>
         <div className="tactics-task">
           <span className={`tactics-side ${puzzle.side}`} aria-hidden />
@@ -249,7 +266,7 @@ function Running({ mode, going, onResult, onSkip, onFinish }: {
             <span className="muted">{missed ? `Puzzle rating ${puzzle.rating}` : `Puzzle ${at + 1}${solver.answer > 0 ? `, move ${solver.answer + 1}` : ''}`}</span>
           </div>
         </div>
-        {waiting && (
+        {missed && (
           <>
             {solver.verdict?.result === 'wrong' && solver.verdict.text && <Callout tone="bad">{solver.verdict.text}</Callout>}
             <div className="tactics-buttons">
@@ -259,7 +276,7 @@ function Running({ mode, going, onResult, onSkip, onFinish }: {
         )}
         {solver.lookingBack && <LookingBack solver={solver} />}
         {(solver.verdict?.result === 'close' || solver.verdict?.result === 'unchecked') && solver.status !== 'checking' && <Callout tone="info">{solver.verdict.text}</Callout>}
-        {mode === 'survival' && !waiting && !going.skipped && at < going.puzzles.length - 1 && (
+        {mode === 'survival' && !missed && !going.skipped && at < going.puzzles.length - 1 && (
           <div className="tactics-buttons">
             <Button size="small" icon="forward" title="You can skip one puzzle a run" onClick={onSkip} disabled={solver.status !== 'solving'}>Skip this one</Button>
           </div>
@@ -286,11 +303,13 @@ function Lives({ left }: { left: number }) {
   )
 }
 
-function Countdown({ ends, onEnd }: { ends: number; onEnd: () => void }) {
+/** A Sprint's clock. While it's stopped (`stoppedAt`, the time it stopped at) it shows what was left then, and can't run out. */
+function Countdown({ ends, stoppedAt, onEnd }: { ends: number; stoppedAt: number | null; onEnd: () => void }) {
   const [now, setNow] = useState(Date.now)
   const end = useRef(onEnd)
   end.current = onEnd
   useEffect(() => {
+    if (stoppedAt !== null) return
     const tick = () => {
       setNow(Date.now())
       if (Date.now() >= ends) end.current()
@@ -298,11 +317,11 @@ function Countdown({ ends, onEnd }: { ends: number; onEnd: () => void }) {
     tick()
     const timer = setInterval(tick, 200)
     return () => clearInterval(timer)
-  }, [ends])
-  const left = Math.max(0, Math.ceil((ends - now) / 1000))
+  }, [ends, stoppedAt])
+  const left = Math.max(0, Math.ceil((ends - (stoppedAt ?? now)) / 1000))
   return (
-    <p className={`tactics-clock ${left <= 10 ? 'low' : ''}`} role="timer">
-      <Icon name="clock" /> {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
+    <p className={`tactics-clock ${stoppedAt !== null ? 'stopped' : left <= 10 ? 'low' : ''}`} role="timer" title={stoppedAt !== null ? 'The clock is stopped until you go on' : undefined}>
+      <Icon name={stoppedAt !== null ? 'pause' : 'clock'} /> {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
     </p>
   )
 }

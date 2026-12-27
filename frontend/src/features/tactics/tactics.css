@@ -312,8 +312,9 @@
   flex-wrap: wrap;
   gap: 10px;
 }
-/* Beside the board the panel scrolls, and the way on stays in sight under a long explanation. */
-@media (min-width: 1101px) {
+/* Beside the board the panel scrolls, and the way on stays in sight under a long explanation. (Up to 1000px wide the
+   panel is under the board: see the end of this file.) */
+@media (min-width: 1001px) {
   .tactics-buttons.after {
     position: sticky;
     bottom: -16px;
@@ -565,6 +566,10 @@
 .tactics-clock.low,
 .tactics-clock.low .icon {
   color: var(--bad);
+}
+/* Stopped while a miss is looked at. */
+.tactics-clock.stopped {
+  color: var(--muted);
 }
 .tactics-best {
   display: flex;

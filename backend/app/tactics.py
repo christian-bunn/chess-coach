@@ -179,6 +179,14 @@ class PuzzleSet:
         return sorted(chosen, key=lambda p: p.rating)
 
 
+def run_kind(puzzle: Puzzle) -> str:
+    """What a puzzle counts as when a run is mixed: "mate" for any checkmate, or else the first of RUN_KINDS among its
+    themes, or "other"."""
+    if any("mate" in theme.lower() for theme in puzzle.themes):
+        return "mate"
+    return next((kind for kind in RUN_KINDS if kind in puzzle.themes), "other")
+
+
 @cache
 def load_puzzles() -> PuzzleSet:
     """The app's puzzle set (read once: it takes a fraction of a second)."""
@@ -581,6 +589,16 @@ HISTORY = 3000  # rating points kept in full; older ones are thinned to one a da
 # Survival and Sprint are the same climb every time, whatever the student's rating, so scores can be compared.
 CLIMB = {"survival": (450, 25), "sprint": (400, 22)}  # the first puzzle's rating, and how much harder each one is
 RUN_LENGTH = 100
+# A run is mixed by what its puzzles are about. Below about 800 most of the puzzles there are end in checkmate, and a run
+# drawn from them as they come is one checkmate after another: so a checkmate is one kind, whatever its pattern, and
+# only one puzzle in this many is one.
+A_MATE_EVERY = 3
+RUN_KINDS = (
+    "fork", "pin", "skewer", "discoveredAttack", "doubleCheck", "hangingPiece", "trappedPiece", "deflection",
+    "attraction", "capturingDefender", "intermezzo", "xRayAttack", "promotion", "advancedPawn", "sacrifice",
+    "defensiveMove", "quietMove",
+)
+RUN_WIDER = 4  # how many times further to look for a kind that hasn't just been
 DAILY = (1000, 1500)  # the ratings the puzzle of the day is drawn from
 DAILY_ANSWERS = 3  # and the most moves there are to find in it
 HARDEST = 2700
@@ -632,6 +650,9 @@ class TacticsStore:
     ):
         self.path, self.puzzles, self.start, self.clock = path, puzzles, start, clock
         self.rng = rng or random.Random()
+        # Puzzles the student has met in another feature, which sets this (Is there a tactic shows their solutions).
+        # They're passed over like the ones done here, so that none of them comes up as new.
+        self.met_elsewhere: Callable[[], Collection[str]] = tuple
         empty: dict[str, Any] = {
             "version": 1,
             "rating": None,  # {"value", "deviation", "at", "done"} once there is one
@@ -734,7 +755,7 @@ class TacticsStore:
     def _fresh(self, level: float, count: int, theme: str | None = None, most_answers: int = 99,
                skip: Collection[str] = ()) -> list[Puzzle]:
         """Puzzles near a level that haven't been done, or if there are none left, any."""
-        unseen = {*self.data["seen"], *skip, *self.data["current"].values()}
+        unseen = {*self.data["seen"], *skip, *self.data["current"].values(), *self.met_elsewhere()}
         return (self.puzzles.near(level, count, theme, unseen, most_answers)
                 or self.puzzles.near(level, count, theme, skip, most_answers))
 
@@ -751,17 +772,34 @@ class TacticsStore:
         return [self.puzzles.by_id[pid] for _, pid in due if pid in self.puzzles.by_id]
 
     def run(self, mode: str) -> list[Puzzle]:
-        """The puzzles for a Survival or Sprint, each harder than the last."""
+        """The puzzles for a Survival or Sprint, each harder than the last, and a mix of kinds: one in three a
+        checkmate, and the others about something the last couple weren't, where there's one to be had."""
         start, step = CLIMB[mode]
         chosen: dict[str, Puzzle] = {}
+        lately: deque[str] = deque(maxlen=2)  # what the last puzzles that weren't checkmates were about
         for i in range(RUN_LENGTH):
-            # Sprint is about speed, so its puzzles are short.
-            most = 99 if mode == "survival" else 1 if i < 8 else 2
-            pool = self._fresh(min(HARDEST, start + step * i), POOL, most_answers=most, skip=chosen)
+            # Sprint is about speed, so its puzzles are short: two moves to find at most, and its first checkmates are
+            # in one. (Hardly anything but a checkmate is over in one move, so the others get their two from the start.)
+            most = 99 if mode == "survival" else 2
+            level = min(HARDEST, start + step * i)
+            pool = self._fresh(level, POOL, most_answers=most, skip=chosen)
             if not pool:
                 break
-            puzzle = self.rng.choice(pool)
+            mate = i % A_MATE_EVERY == A_MATE_EVERY - 1
+            in_one = mate and mode == "sprint" and i < 8
+
+            def right_kind(found: list[Puzzle], new: bool) -> list[Puzzle]:
+                return [p for p in found if (run_kind(p) == "mate") == mate and not (new and run_kind(p) in lately)
+                        and (p.answers == 1 or not in_one)]
+
+            fits = right_kind(pool, True)
+            if not fits:
+                wider = self._fresh(level, POOL * RUN_WIDER, most_answers=most, skip=chosen)
+                fits = right_kind(wider, True) or right_kind(wider, False)
+            puzzle = self.rng.choice(fits or pool)
             chosen[puzzle.id] = puzzle
+            if run_kind(puzzle) != "mate":
+                lately.append(run_kind(puzzle))
         return sorted(chosen.values(), key=lambda p: p.rating)
 
     # Recording

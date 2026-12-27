@@ -15,7 +15,7 @@ import pytest
 from app.engine import Line
 from app.tactics import (
     BETWEEN_REPEATS, COMES_BACK, DAILY, ENOUGH, GROUPS, PATTERNS, RUN_LENGTH, SETTLED, START_DEVIATION, TELLING, THEMES, Puzzle,
-    PuzzleSet, Strength, TacticsStore, after_puzzle, example, expected, judge, load_puzzles, rested, story,
+    PuzzleSet, Strength, TacticsStore, after_puzzle, example, expected, judge, load_puzzles, rested, run_kind, story,
 )
 
 spec = importlib.util.spec_from_file_location(
@@ -402,6 +402,33 @@ def test_a_run_climbs(store, mode):
     assert ratings[0] < 550 and ratings[-1] > 2200
     if mode == "sprint":
         assert max(p.answers for p in run) == 2
+
+
+@pytest.mark.parametrize("mode", ["survival", "sprint"])
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_a_run_is_a_mix_and_not_one_checkmate_after_another(tmp_path, puzzles, mode, seed):
+    """Most of the easiest puzzles end in checkmate, and that's where a run begins."""
+    run = TacticsStore(tmp_path / "tactics.json", puzzles, clock=Clock(), rng=random.Random(seed)).run(mode)
+    kinds = [run_kind(p) for p in run[:30]]
+    assert 8 <= kinds.count("mate") <= 12  # about one in three
+    assert len(set(kinds)) >= 6
+    for a, b, c in zip(kinds, kinds[1:], kinds[2:]):
+        assert not a == b == c  # nothing three times running
+    if mode == "sprint":
+        assert all(p.answers == 1 for p in run[:8] if run_kind(p) == "mate")
+
+
+def test_what_a_puzzle_counts_as_in_a_run(puzzles):
+    assert {run_kind(p) for p in puzzles.by_theme["backRankMate"][:50]} == {"mate"}
+    assert run_kind(next(p for p in puzzles.by_theme["fork"] if not any("ate" in t for t in p.themes))) == "fork"
+
+
+def test_puzzles_met_in_another_feature_are_passed_over(store):
+    """Is there a tactic shows a puzzle's solution, so it shouldn't then come up as a new one."""
+    met = {p.id for p in store.puzzles.near(store.start(), 400)}
+    store.met_elsewhere = lambda: met
+    assert not {store.next().puzzle.id for _ in range(1)} & met
+    assert not {p.id for p in store.run("survival")[:20]} & met
 
 
 def test_best_scores(store):
