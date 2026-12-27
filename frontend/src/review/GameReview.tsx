@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Classification, MoveGrade } from '../api'
 import { gameFrom, moveLabel, startOf, type ReviewSnapshot } from '../board/game'
 import { GRADE_META } from '../board/grades'
+import { analyseAddress } from '../board/links'
 import type { MoveRef } from '../board/moveRefs'
 import { MoveRefText } from '../board/MoveRefText'
 import { useApp } from '../state'
@@ -14,6 +15,7 @@ import {
   REVIEW_GRADES, costliest, countGrades, hadBetter, keyMoments, notBest, numberedLine, sideGrades, withoutAnswer, withoutGrade,
 } from './review'
 import { Story } from './Story'
+import { YourOpening } from './YourOpening'
 import type { Practice } from './useReviewPractice'
 
 interface GameReviewProps {
@@ -69,6 +71,7 @@ export function GameReview({
   return (
     <div className="rev">
       <Story review={review} report={report} onRetry={onRetryReport} onShow={onShow} />
+      <YourOpening review={review} trying={practice?.ply ?? null} onPreview={onPreview} />
 
       <section aria-label="The graph">
         <ChanceGraph review={review} selected={practice?.ply ?? at} onSelect={onSelect} />
@@ -227,6 +230,12 @@ function SelectedMove({ review, ply, here, withBest, onBest, onPreview, analyseL
           {withBest ? 'Hide best move' : 'Best move'}
         </Button>
         <Button size="small" variant="quiet" icon="search" to={analyseLink}>Analyse from here</Button>
+        <Button
+          size="small" variant="quiet" icon="bulb" title="Try another move in place of this one, and hear what the engine makes of it"
+          to={`${analyseAddress({ fen: review.fen ?? undefined, moves: review.plies.map((p) => p.uci), at: Math.max(0, ply - 1), side: review.userColor })}&ask=1`}
+        >
+          Why not another move?
+        </Button>
         {!over && (
           <Button
             size="small" variant="quiet" icon="pawn"

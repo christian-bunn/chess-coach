@@ -68,7 +68,10 @@ attacks or leaving a piece loose, and not by playing a random move.
 Three kinds of game:
 
 - **Coached:** every move graded as you play, comments at the moments that matter, a retry when you slip, hints
-  in steps (the idea, the piece, the move) and take-backs.
+  in steps (the idea, the piece, the move) and take-backs. And threat checks: when the bot's move threatens to
+  win something or to mate, the board waits until you've clicked what's threatened, then says what it is. It only
+  asks when the engine finds a real threat, the clock stops while it does, and the game counts how many you
+  spotted at the first click.
 - **Graded:** grades and the evaluation bar, but no help.
 - **Unassisted:** a real game. Nothing until it's over.
 
@@ -110,6 +113,14 @@ or your results.
   3 days, a week, two weeks, a month) until you get it right every time. Each one explains the engine's move the
   same way, and shows that the reply that punished your move in the game doesn't work against it. Each has its
   own address, hints, a link to the game it came from, and the arrows walk back through that game.
+- **Calculate first:** a switch on any puzzle. The pieces stay where they are while you enter the whole line,
+  your moves and the replies you expect, by tapping or typing squares; each shows as a numbered arrow. Then it's
+  checked and played out: a wrong move of yours is a miss as usual, a reply you didn't foresee is shown and you
+  carry on from there, and a line seen to the end before anything moved is counted as that.
+- **Finish it off:** the last position you were still winning in any game you went on to draw or lose, kept as a
+  drill. You play it out against a bot while the engine checks every move: one that lets the win slip is caught
+  at once, with the reply that shows why, and can be taken back. Converting it means checkmate, or a decisive lead
+  held for five moves. They come back on the same schedule as your mistakes, and turn up in the daily plan.
 
 ### Learn
 
@@ -122,7 +133,9 @@ or your results.
   line with the moves shown, play it from memory, and it comes back on its own schedule. Step back at any point
   to reread why a move is played; a line you slip on comes round once more before the session ends; a good move
   the course doesn't use isn't held against you; a chapter can be practised whole, and a line or a course put
-  back to new.
+  back to new. And the courses follow you into your games: every review says how far the game followed a course,
+  who left it and with what, and what the course plays there, with a button to practise that line. Leave a line
+  you'd learned in a game you play here, and it comes back the next day.
 - **Checkmates:** 14 patterns (back rank, ladder, smothered, Arabian, Anastasia's and the rest): what each looks
   like, then solving it, then finding it in real games.
 - **Endgames:** 27 drills from mating with two rooks up to Lucena and Philidor. Each gives the idea and the steps
@@ -145,8 +158,8 @@ or your results.
   button to practise it), then the graph, the moments worth trying again, and every move. The move you're on has
   the coach's comment, the engine's better line and what the move allowed, each move of them pointable. N and P
   go to the next and previous mistake, the best-move arrow stays on as you step, and the game plays itself
-  through on request. From any move: analyse from here, play on from here against a bot, or take the game away
-  as PGN.
+  through on request. From any move: analyse from here, ask why not another move, play on from here against a
+  bot, or take the game away as PGN.
 - **Patterns:** the mistakes that keep coming back across your games, worst first, each with an example. It says
   so when there are too few games to be sure, and doesn't invent a reason for a mistake that has none it can show.
 - **Analysis board:** any position, both sides, the engine's lines as you go, each move of them to point at or
@@ -156,10 +169,14 @@ or your results.
   deleted. Paste a position or a game, with its variations; copy or download the game as PGN, with them; save a
   board to come back to. The whole tree and which way the board faces are in the address. Every "Analyse this"
   in the app opens it on that position.
+- **Why not…?** On the analysis board, press it (or W) and make the move you're wondering about. Instead of being
+  added, it's answered in words: whether it's as good as the engine's choice, a little worse or clearly worse,
+  what the reply is and what that does, and what the engine would play, each with its line to step through. Like
+  the puzzle explanations, every sentence comes from an engine line or the board.
 
 ### Progress
 
-Ratings and accuracy over time, your Survival and Sprint runs, a 12-week calendar, where your time goes, your
+Ratings and accuracy over time, the share of threats you spot, your Survival and Sprint runs, a 12-week calendar, where your time goes, your
 strongest and weakest tactic themes once there are enough puzzles to say, what your games say, your results by
 colour and opening, and 28 milestones for real improvement (a first win against a 1000-rated bot, a tactics
 rating of 1400, a clean game) and not for clicking.
@@ -168,7 +185,7 @@ rating of 1400, a clean game) and not for clicking.
 
 What you want most and how long you have, dark or light, four board colours, three sets of pieces (Classic,
 Modern and Letters; the last two are drawn for this app), how fast the pieces move, always promoting to a queen,
-moves made ahead of time, sounds and how loud, the coach's voice, how the coach behaves in a coached game, whether
+moves made ahead of time, threat checks, sounds and how loud, the coach's voice, how the coach behaves in a coached game, whether
 the next puzzle comes by itself, the evaluation bar, and a copy of all your progress to download.
 
 ### Keys and the mouse
@@ -185,7 +202,7 @@ Press **?** on any page for the list. The ones that work on every board:
 | Enter, Space | The page's main button |
 
 Puzzles add H (hint), S (solution) and R (again); the review N and P (next and previous mistake); the analysis
-board L (engine), X (threat) and Space (play the best move).
+board L (engine), X (threat), W (why not a move) and Space (play the best move).
 
 ## How moves are graded
 
@@ -215,8 +232,9 @@ Everything of yours is in `progress/`, which git ignores:
 | `profile.json`, `today.json` | Your answers to the setup questions, and today's plan |
 | `activity.jsonl` | One line for everything you finish. The plan, the streak and the charts come from it |
 | `puzzles.json` | Positions from your own mistakes, and when each is due |
+| `finish.json` | Won positions that got away, and when each is due |
 | `tactics.json`, `play.json` | Your tactics and playing ratings, with their histories |
-| `courses/`, `repertoire.json` | Course lines and openings you've learned, and when each is due |
+| `courses/`, `repertoire.json` | Course lines and openings you've learned, and when each is due (and which games have been checked against the courses) |
 | `lessons.json`, `vision.json`, `endgames.json` | Lessons done, drill levels and bests |
 | `games/` | Every game, one file each, with its review |
 | `milestones.json` | When each milestone was reached |
@@ -257,7 +275,9 @@ backend/app/
   bots.py levels.py  The opponents, how they choose moves, and your playing rating
   tactics.py         The puzzle set, choosing the next one, your tactics rating
   puzzles.py         Puzzles from your own mistakes, with spaced repetition
-  solution.py        Why a puzzle's solution works, a move at a time
+  solution.py why_not.py
+                     Why a puzzle's solution works, a move at a time, and what's wrong (or not) with any move
+  finish.py          Won positions that weren't won, as drills to play out
   courses.py repertoire.py openings.py
                      Opening courses, your repertoire, and the named openings
   lessons.py vision.py endgames.py
@@ -277,8 +297,8 @@ frontend/src/
   board/             The board, the layout of a page with a board, clocks, sounds, grades, and what every page
                      with a line of moves shares: the arrow keys (useMoveKeys), the step buttons, analysis links
   review/            The game review, used by Play and Analyse
-  features/<name>/   One folder per page: home, play, tactics, mistakes, learn, courses, lessons, endgames,
-                     explorer, analyse, games, progress, settings
+  features/<name>/   One folder per page: home, play, tactics, mistakes, finish, learn, courses, lessons,
+                     endgames, explorer, analyse, games, progress, settings
 start.sh  "Chess Coach.command"   Start the app      dev.sh  Run it for working on it
 ```
 

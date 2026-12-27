@@ -4,7 +4,7 @@ import type { GameSummary } from '../games/api'
 // Types mirror backend/app/routes/home.py, and the today, profile and progress modules behind it.
 
 export type TaskKind =
-  | 'mistakes' | 'lines' | 'openings' | 'tactics' | 'game' | 'new-line' | 'lesson' | 'endgame' | 'mate' | 'vision' | 'run'
+  | 'mistakes' | 'lines' | 'openings' | 'tactics' | 'game' | 'new-line' | 'lesson' | 'endgame' | 'mate' | 'vision' | 'run' | 'finish'
 
 export interface Task {
   /** The kind, and what it's about if there's a choice: "game", "tactics:fork". */
@@ -138,7 +138,9 @@ export interface Progress {
   minutes_a_day: number
   streak: Streak
   week: Week
-  charts: Record<'tactics' | 'playing' | 'accuracy' | 'accuracy_average' | 'survival' | 'sprint', Series>
+  charts: Record<'tactics' | 'playing' | 'accuracy' | 'accuracy_average' | 'survival' | 'sprint', Series> &
+    /** The share of threat checks spotted, game by game, and over the last ten. Absent from an older server. */
+    Partial<Record<'threats' | 'threats_average', Series>>
   calendar: { day: string; count: number; minutes: number }[]
   totals: Record<Period, KindTotal[]>
   milestones: Milestone[]

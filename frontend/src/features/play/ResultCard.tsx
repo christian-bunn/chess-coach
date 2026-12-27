@@ -18,6 +18,8 @@ interface ResultCardProps {
   userColor: Side
   assistance: Assistance
   recorded: RecordedGame | 'sending' | 'failed' | null
+  /** The threats the game asked about, and how many were spotted at the first try. */
+  threats: { asked: number; spotted: number }
   canReview: boolean
   onReview: () => void
   onRematch: () => void
@@ -33,7 +35,8 @@ function headline(outcome: Outcome, level: Level | null): string {
 
 /** How the game went, and what to do next. */
 export function ResultCard({
-  outcome, level, levels, plies, setPlies, setUp, userColor, assistance, recorded, canReview, onReview, onRematch, onSwap, onRecordAgain,
+  outcome, level, levels, plies, setPlies, setUp, userColor, assistance, recorded, threats, canReview, onReview, onRematch,
+  onSwap, onRecordAgain,
 }: ResultCardProps) {
   const buttons = useRef<HTMLDivElement>(null)
   useEffect(() => buttons.current?.querySelector('button')?.focus({ preventScroll: true }), [])
@@ -70,6 +73,12 @@ export function ResultCard({
             </div>
           )}
         </dl>
+      )}
+      {threats.asked > 0 && (
+        <p title="Found at the first try, when the coach asked">
+          {threats.asked > 1 ? `You spotted ${threats.spotted} of ${threats.asked} threats.`
+            : threats.spotted ? 'The coach asked about one threat, and you spotted it.' : 'The coach asked about one threat, and you missed it.'}
+        </p>
       )}
       <p className="play-note" role="status">
         {recorded === 'failed' ? "This game's result couldn't be saved."

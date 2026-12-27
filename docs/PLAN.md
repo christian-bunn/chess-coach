@@ -178,6 +178,36 @@ reload.
 
 1022 backend tests pass (one skipped, the voice model). Typecheck and production build pass.
 
+## Five ways to train that the big sites don't have (27 December 2026)
+
+Asked for by the owner once the rest was done. Each is engine-grounded like everything else.
+
+- **Threat checks** in coached games (`advice.whats_threatened`, `POST /api/threat-check`, the `threat` phase in
+  `useCoachGame`): after a bot move that leaves a real threat, the board waits for a click on what's threatened.
+  Only real threats (the null-move search, material or a mate within three), never the same one twice, the clock
+  stopped, a premove dropped. The tally goes with the finished game and is charted on Progress.
+- **Where you left your course** (`courses.parting`, `POST /api/courses/check`, `review/YourOpening.tsx`): every
+  review says how far the game followed a course, who left and with what, and what the course plays, by position
+  so a transposition isn't leaving. A learned line left in a game played here comes back the next day, once per
+  game (`progress/courses/games-looked-at.json`).
+- **Finish it off** (`finish.py`, `routes/finish.py`, `features/finish`, `progress/finish.json`): the last won
+  position (80% or better) of any game drawn or lost, coached ones included, played out against a bot with the
+  engine judging each move. A slip is 60% or less. Converted is checkmate, or 95% held for five moves; from 90%
+  or more only checkmate counts. Forty moves. The mistake puzzles' schedule, and a task in the daily plan.
+- **Calculate first** (`features/tactics/entered.ts`, `Calculate.tsx`, the `playing` status in `usePuzzle`): a
+  switch on any puzzle. The line is entered as numbered arrows on an unmoving board, then checked against the
+  puzzle and played out. The result is decided by the student's own moves exactly as before; a line of two or more
+  moves seen to the end is recorded as calculated.
+- **Why not…?** (`why_not.py`, `POST /api/analyse/why-not`, `features/analyse/WhyNot.tsx`): any move on the
+  analysis board answered in words from the engine's line for it and the board: as good, a little worse (5 to 10
+  points of winning chances), clearly worse (10 or more, or a mate allowed), with the reply, what it costs, and
+  what the engine would play. Opened from the review too.
+
+1116 backend tests pass (one skipped, the voice model). Typecheck and production build pass. Each was tried in the
+browser on a copy of the real progress folder: a threat check answered wrong and then right, the course note on
+the owner's own game, two imported games turned into drills and a slip caught, a three-move line typed and
+credited, and a question asked on the analysis board.
+
 ## Where it stands (26 December 2026)
 
 All of it is built, on the `full-app` branch. Checked at the end:

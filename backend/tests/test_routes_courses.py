@@ -1,12 +1,14 @@
 """The courses' endpoints: a line learned, reviewed and put back, what's next, and what the daily plan is told."""
 
 import json
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.activity import ActivityLog
+from app.background import GameLibrary
 from app.config import find_stockfish
 from app.courses import courses
 from app.main import app
@@ -27,10 +29,13 @@ def served():
 @pytest.fixture
 def client(served, tmp_path):
     """The API with a student who hasn't done anything yet."""
+    kept = served.app.state.library
+    served.app.state.library = GameLibrary(tmp_path / "games")
     served.app.state.courses_dir = tmp_path / "courses"
     served.app.state.course_progress = {}
     served.app.state.activity = ActivityLog(tmp_path / "activity.jsonl")
-    return served
+    yield served
+    served.app.state.library = kept
 
 
 def test_the_library(client):
@@ -99,3 +104,40 @@ def test_the_daily_plan_is_told(client):
     told = signals(state)
     assert [(due.course, due.due) for due in told["lines_due"]] == [("ponziani", 1)]
     assert told["new_line"].title == courses()[0].lines[1].title  # the new line isn't the one that's due
+
+
+# 1.e4 e5 2.Nf3 Nc6 3.c3 Nf6 4.d3, where the course plays 4.d4
+LEFT = ["e2e4", "e7e5", "g1f3", "b8c6", "c2c3", "g8f6", "d2d3"]
+
+
+def test_where_a_game_left_the_course(client):
+    found = client.post("/api/courses/check", json={"moves": LEFT, "color": "white"}).json()
+    parting = found["parting"]
+    assert (parting["who"], parting["ply"], parting["followed"], parting["played"]) == ("you", 6, 3, "d2d3")
+    assert parting["expected"][0]["san"] == "d4" and parting["expected"][0]["why"]
+    assert parting["lines"][0]["course"] == "ponziani" and not parting["begun"] and found["back"] is None
+    nothing = client.post("/api/courses/check", json={"moves": ["b2b3"], "color": "white"}).json()
+    assert nothing == {"parting": None, "back": None}
+    assert client.post("/api/courses/check", json={"moves": ["e2e5"], "color": "white"}).status_code == 400
+
+
+def test_a_game_played_here_brings_a_learned_line_back(client):
+    line = courses()[0].lines[0].id
+    url = f"/api/courses/ponziani/lines/{line}"
+    client.post(f"{url}/learn")
+    due = client.post(f"{url}/review", json={"mistakes": 0}).json()["line"]["due"]
+    progress = client.app.state.course_progress["ponziani"]
+    progress.lines[line].due = "2099-01-01T00:00:00+00:00"  # a long way off
+    snapshot = {"plies": [{"uci": uci, "san": "", "grade": {"san": ""}} for uci in LEFT], "userColor": "white", "result": None}
+    client.app.state.library.add_played(snapshot, opponent="Rosie", opponent_rating=800, mode="graded")
+
+    # Without the review being opened: the next thing that asks about the courses finds it.
+    signals(client.app.state)
+    assert abs((datetime.fromisoformat(progress.lines[line].due) - datetime.fromisoformat(due)).total_seconds()) < 60
+    assert progress.lines[line].lapses == 1  # tomorrow
+    found = client.post("/api/courses/check", json={"moves": LEFT, "color": "white"}).json()
+    assert found["back"] == progress.lines[line].due and found["parting"]["lines"][0]["line"] == line
+    assert progress.lines[line].lapses == 1
+    # Practised since: the game has nothing to do with when it's due any more.
+    progress.lines[line].due = "2099-01-01T00:00:00+00:00"
+    assert client.post("/api/courses/check", json={"moves": LEFT, "color": "white"}).json()["back"] is None

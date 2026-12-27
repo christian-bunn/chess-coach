@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from typing import Literal
 
 import chess
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ..config import Settings
-from ..courses import Course, CourseProgress, course as find_course, courses as all_courses, due_lines, next_new, next_up
+from ..courses import (
+    Course, CourseProgress, GamesLookedAt, course as find_course, courses as all_courses, due_lines, look_at_games, next_new,
+    next_up, parting,
+)
 from ..today import LinesDue, NewLine
-from .common import activity
+from .common import activity, replay
 
 router = APIRouter()
 
@@ -20,6 +24,8 @@ def setup(state, settings: Settings) -> None:
     all_courses()  # read them now, so opening the page doesn't wait
     state.courses_dir = settings.progress_dir / "courses"
     state.course_progress = {}  # course id -> CourseProgress, loaded the first time it's asked for
+    state.games_looked_at = None  # GamesLookedAt, the same
+    _look(state)  # now, so that on the very first start the games so far are told from the ones to come
 
 
 def signals(state) -> dict:
@@ -41,6 +47,13 @@ class LineReviewIn(LineLearnIn):
     mistakes: int = Field(ge=0, le=1000)
 
 
+class GameIn(BaseModel):
+    """A game to read against the courses. (The page doesn't ask about one from a position that was set up.)"""
+
+    moves: list[str] = Field(max_length=2000)  # UCI, from the normal start
+    color: Literal["white", "black"]  # the student's
+
+
 def _course(cid: str) -> Course:
     found = find_course(cid)
     if found is None:
@@ -48,15 +61,33 @@ def _course(cid: str) -> Course:
     return found
 
 
-def _progress(state, c: Course) -> CourseProgress:
+def _opened(state, c: Course) -> CourseProgress:
     loaded: dict[str, CourseProgress] = state.course_progress
     if c.id not in loaded:
         loaded[c.id] = CourseProgress.load(state.courses_dir / f"{c.id}.json")
     return loaded[c.id]
 
 
+def _look(state) -> GamesLookedAt:
+    """Read any games played here since the last time against the courses, which can bring a line back. It's done
+    whenever the courses are asked for anything, so what they say always counts the latest game."""
+    path = state.courses_dir / "games-looked-at.json"
+    looked: GamesLookedAt | None = getattr(state, "games_looked_at", None)
+    if looked is None or looked.path != path:
+        looked = state.games_looked_at = GamesLookedAt.load(path)
+    if (library := getattr(state, "library", None)) is not None:
+        look_at_games(library, looked, {c.id: _opened(state, c) for c in all_courses()})
+    return looked
+
+
+def _progress(state, c: Course) -> CourseProgress:
+    _look(state)
+    return _opened(state, c)
+
+
 def _all_progress(state) -> dict[str, CourseProgress]:
-    return {c.id: _progress(state, c) for c in all_courses()}
+    _look(state)
+    return {c.id: _opened(state, c) for c in all_courses()}
 
 
 def _course_line(c: Course, lid: str):
@@ -90,6 +121,20 @@ async def what_next(request: Request) -> dict:
     progress = _all_progress(request.app.state)
     found = next_up(progress)
     return {"next": found and asdict(found), "due": [asdict(line) for line in due_lines(progress)]}
+
+
+@router.post("/api/courses/check")
+async def check_game(body: GameIn, request: Request) -> dict:
+    """Where a game parted from the courses (courses.Parting), for its review: {"parting", "back"}. `parting` is null if
+    it never entered one. `back` is when the first of its lines is due again, if this game is what brought it back and
+    it hasn't been practised since."""
+    replay(body.moves)  # they have to be a game
+    state = request.app.state
+    progress = _all_progress(state)
+    slip = _look(state).slip(body.moves, body.color)
+    found = parting(body.moves, body.color, progress, practise=slip and slip.line)
+    entry = progress[slip.course].lines.get(slip.line) if slip and found and found.lines[0].line == slip.line else None
+    return {"parting": found and asdict(found), "back": entry.due if entry and entry.due == slip.due else None}
 
 
 @router.get("/api/courses/{cid}")

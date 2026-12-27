@@ -1,4 +1,4 @@
-import { Chess } from 'chess.js'
+import { Chess, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, type Classification, type Eval, type Level, type MoveGrade } from '../../api'
 import {
@@ -8,7 +8,7 @@ import {
 import { buildGame, gameFrom, moveLabel, other, plyOffset, sideAt, toMove, type Ply, type ReviewSnapshot, type Side } from '../../board/game'
 import { GOOD_GRADES } from '../../board/grades'
 import { play } from '../../board/sounds'
-import { playApi, type PracticeOpening, type RecordedGame } from './api'
+import { playApi, type PracticeOpening, type RecordedGame, type Threat } from './api'
 import { keepGame, keptGame, whenKeptElsewhere } from './kept'
 import { speak, stopSpeaking, whenQuiet } from './voice'
 
@@ -16,6 +16,7 @@ export { buildGame, moveLabel, type Ply, type ReviewSnapshot, type Side } from '
 
 /**
  * setup:    choosing color and level
+ * threat:   the opponent's move threatens something, and the student has to find it before they can reply
  * user:     waiting for the user's move
  * grading:  the user's move is being analysed
  * decision: the coach suggested taking the move back; waiting for "try again" / "continue"
@@ -23,7 +24,7 @@ export { buildGame, moveLabel, type Ply, type ReviewSnapshot, type Side } from '
  * over:     game finished
  * error:    a request failed; the user can retry it
  */
-export type Phase = 'setup' | 'user' | 'grading' | 'decision' | 'bot' | 'over' | 'error'
+export type Phase = 'setup' | 'threat' | 'user' | 'grading' | 'decision' | 'bot' | 'over' | 'error'
 /** Which of the user's moves make the coach pause and offer a take-back. */
 export type RetryMode = 'mistakes' | 'blunders' | 'off'
 /** 'key': the coach only comments at key moments (see isKeyMove). 'all': it comments on every move. */
@@ -49,9 +50,23 @@ export interface Outcome {
   text: string
 }
 
+/** "What does that threaten?", asked after the opponent's move in a coached game. */
+export interface ThreatCheck {
+  /** How many moves there were when it was asked. */
+  at: number
+  /** What's threatened: the main thing first, then anything else that's as good an answer. */
+  threats: Threat[]
+  /** The squares tried that weren't it. */
+  missed: string[]
+  /** The threat that was found, or shown. Null while the board is still waiting for an answer. */
+  shown: Threat | null
+  /** The message that asks, which becomes the answer. */
+  message: number
+}
+
 export interface CoachMessage {
   id: number
-  kind: 'grade' | 'info' | 'over' | 'error' | 'hint'
+  kind: 'grade' | 'info' | 'over' | 'error' | 'hint' | 'threat'
   text: string
   /** Shown before the comment, e.g. "You found it!". */
   prefix?: string
@@ -91,6 +106,15 @@ export interface GameState {
   retryMode: RetryMode
   coachMode: CoachMode
   voice: boolean
+  /** Whether a coached game asks what's threatened before the student can reply. */
+  threatChecks: boolean
+  /** The latest check. It's kept once it's answered, so the threat can stay on the board until the student moves (and
+   * be there again if they take that move back). */
+  threatCheck: ThreatCheck | null
+  /** The positions this game has asked about, and whether the threat was spotted at the first try. */
+  threatLog: { fen: string; spotted: boolean }[]
+  /** What the opponent's last move left at risk, asked about or not (see askThreat). */
+  standingThreat: string | null
   review: ReviewSnapshot | null
   reviewOpen: boolean
   assistance: Assistance
@@ -129,6 +153,7 @@ const SETTING_KEYS = {
   retryMode: 'chess-coach.retry-mode',
   coachMode: 'chess-coach.coach-mode',
   voice: 'chess-coach.voice',
+  threatChecks: 'chess-coach.threat-checks',
   assistance: 'chess-coach.assistance',
   legacyAssisted: 'chess-coach.assisted', // "on"/"off", before Graded games existed
   timeControl: 'chess-coach.time-control',
@@ -284,6 +309,10 @@ const INITIAL: GameState = {
   retryMode: 'mistakes',
   coachMode: 'key',
   voice: false,
+  threatChecks: true,
+  threatCheck: null,
+  threatLog: [],
+  standingThreat: null,
   review: null,
   reviewOpen: false,
   assistance: 'coached',
@@ -319,6 +348,11 @@ function thinkingTime(game: Chess, plies: Ply[], left: number | null): number {
   const ms = obvious ? 450 + Math.random() * 450 : 700 + Math.random() * 1100
   return left === null ? ms : Math.min(ms, 150 + left * 0.02)
 }
+// How long the opponent's move is held back for the look at what it threatens, once it would have been shown. The look
+// starts while the opponent is still "thinking", so it's nearly always done by then. If not, nothing is asked this time.
+const MOST_THREAT_WAIT_MS = 500
+// A click this soon after the question appears was meant for something else (a move made ahead of time, usually).
+const NOT_AN_ANSWER_MS = 400
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
@@ -334,6 +368,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
     retryMode: loadSetting(SETTING_KEYS.retryMode, ['mistakes', 'blunders', 'off'], 'mistakes'),
     coachMode: loadSetting(SETTING_KEYS.coachMode, ['key', 'all'], 'key'),
     voice: loadSetting(SETTING_KEYS.voice, ['on', 'off'], 'off') === 'on',
+    threatChecks: loadSetting(SETTING_KEYS.threatChecks, ['on', 'off'], 'on') === 'on',
     assistance: loadSetting(
       SETTING_KEYS.assistance,
       ASSISTANCE,
@@ -363,6 +398,8 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
   /** How long the student has been at this game (ms), not counting since `since`, when they're at it now. */
   const spent = useRef(kept?.spent ?? 0)
   const since = useRef<number | null>(null)
+  /** When the threat check that's up was asked (ms). */
+  const askedAt = useRef(0)
   const onPuzzleSavedRef = useRef(onPuzzleSaved)
   onPuzzleSavedRef.current = onPuzzleSaved
 
@@ -410,6 +447,86 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
     return { ...s, phase: 'over', outcome, messages: [...s.messages, message('over', outcome.text)] }
   }
 
+  /** Whether this game asks about threats. Not one on the side: the page it's on has nowhere to ask. */
+  const asksThreats = (s: GameState) => main && s.assistance === 'coached' && s.threatChecks
+
+  /**
+   * The opponent has just moved, and `threats` is what that threatens: ask about it, if there's anything new to find.
+   * The same threat left standing for another move isn't asked about twice, nor is a position that has come up again
+   * after a take-back: the student has seen it.
+   */
+  const askThreat = (s: GameState, threats: Threat[]): GameState => {
+    const asks = s.phase === 'user' && asksThreats(s) && threats.length > 0
+    const game = gameOf(s)
+    // By what's at risk, and not by the move: a loose pawn is the same threat whichever piece would take it.
+    const standingThreat = asks
+      ? threats[0].squares.map((q) => q + (game.get(q as Square)?.type ?? '')).concat(threats[0].mate ? 'mate' : '').join(' ')
+      : null
+    const quiet = { ...s, threatCheck: null, standingThreat }
+    if (!asks || standingThreat === s.standingThreat) return quiet
+    if (s.threatLog.some((t) => t.fen === game.fen())) return quiet
+    const at = s.plies.length
+    const question = message(
+      'threat', `What does ${moveLabel(at - 1, s.plies[at - 1].san, s.fen)} threaten? Click the piece or the square on the board.`,
+      undefined, { speak: true, context: s.plies.map((p) => p.uci) },
+    )
+    askedAt.current = Date.now()
+    return {
+      ...quiet,
+      phase: 'threat',
+      threatCheck: { at, threats, missed: [], shown: null, message: question.id },
+      messages: [...s.messages, question],
+    }
+  }
+
+  /** `s` without its threat check, and without the question if it was never answered. */
+  const dropThreat = (s: GameState): GameState => ({
+    ...s,
+    threatCheck: null,
+    standingThreat: null,
+    messages: s.threatCheck && !s.threatCheck.shown ? s.messages.filter((m) => m.id !== s.threatCheck!.message) : s.messages,
+  })
+
+  /** Count the check that's up. Only the first answer to a position counts. */
+  const noteThreat = (s: GameState, spotted: boolean): GameState['threatLog'] => {
+    const fen = gameOf(s).fen()
+    return s.threatLog.some((t) => t.fen === fen) ? s.threatLog : [...s.threatLog, { fen, spotted }]
+  }
+
+  /** The check is over: say what the threat is, and let the student move. */
+  const settleThreat = (threat: Threat, found: boolean) => {
+    const check = stateRef.current.threatCheck
+    if (!check) return
+    stopSpeaking()
+    update((s) => ({
+      ...s, phase: 'user', threatLog: noteThreat(s, found), threatCheck: { ...check, missed: [], shown: threat },
+    }))
+    editMessage(check.message, (m) => ({ ...m, text: `${found ? 'Yes' : 'Here it is'}: ${threat.text}` }))
+    announce(check.message)
+  }
+
+  /** The student says `square` is what's threatened. */
+  const answerThreat = (square: string) => {
+    const { phase, threatCheck: check } = stateRef.current
+    if (phase !== 'threat' || !check || Date.now() - askedAt.current < NOT_AN_ANSWER_MS) return
+    const threat = check.threats.find((t) => t.squares.includes(square))
+    if (threat) settleThreat(threat, true)
+    else if (check.missed.includes(square)) return // a double click is one answer
+    else if (check.missed.length > 0) settleThreat(check.threats[0], false)
+    else {
+      update((s) => ({ ...s, threatLog: noteThreat(s, false), threatCheck: { ...check, missed: [square] } }))
+      editMessage(check.message, (m) => ({
+        ...m, text: 'Not that one. Look again: if you did nothing, what would your opponent do next? Click what it would hit.',
+      }))
+    }
+  }
+
+  /** Give up on the check and see the threat. */
+  const showThreat = () => {
+    const { phase, threatCheck: check } = stateRef.current
+    if (phase === 'threat' && check) settleThreat(check.threats[0], false)
+  }
+
   const runBot = async () => {
     const signal = pending.current.signal
     update((s) => ({ ...s, phase: 'bot', failed: null }))
@@ -427,7 +544,13 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
       // The opponent waits for the comment on the student's move to be read, so the board stays in step with
       // the voice, and never answers instantly (thinkingTime). Its move is worked out meanwhile.
       const reply = playApi.botMove(plies.map((p) => p.uci), level?.id ?? 'casual', practising?.moves, signal, fen)
+      // What the move threatens is looked for as soon as it's known, while the opponent still seems to be thinking. A
+      // look that fails costs the question and not the move.
+      const looking = asksThreats(stateRef.current)
+        ? reply.then((grade) => playApi.threats([...plies.map((p) => p.uci), grade.uci], signal, fen)).catch(() => [])
+        : []
       const [grade] = await Promise.all([reply, whenQuiet(signal), wait(pause)])
+      const threats = await Promise.race([looking, wait(MOST_THREAT_WAIT_MS).then((): Threat[] => [])])
       if (signal.aborted) return
       const thought = Math.min(Date.now() - asked, most)
       if (before && before[botSide] <= thought) {
@@ -447,7 +570,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
             })
           : null
       update((s) =>
-        finishTurn(
+        askThreat(finishTurn(
           {
             ...s,
             clock,
@@ -457,9 +580,10 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
             messages: note ? [...s.messages, note] : s.messages,
           },
           'user',
-        ),
+        ), threats),
       )
       if (note) announce(note.id)
+      if (stateRef.current.phase === 'threat') announce(stateRef.current.threatCheck!.message)
     } catch (error) {
       if (signal.aborted) return
       update((s) => ({ ...s, clock: before })) // it's asked again, with the time it had
@@ -556,6 +680,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
       retryMode: s.retryMode,
       coachMode: s.coachMode,
       voice: s.voice,
+      threatChecks: s.threatChecks,
       assistance,
       timeControl: timing,
       clock: tc ? newClock(tc) : null,
@@ -601,6 +726,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
       retryMode: s.retryMode,
       coachMode: s.coachMode,
       voice: s.voice,
+      threatChecks: s.threatChecks,
       timeControl: s.timeControl,
       assistance,
       id: newId(),
@@ -692,30 +818,33 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
     stopSpeaking()
     const label = ply > 0 ? moveLabel(ply - 1, s.plies[ply - 1].san, s.fen) : s.fen ? 'the set position' : 'the start'
     if (s.outcome) spent.current = 0 // that time was counted with the game that ended
-    update((s) => ({
-      ...s,
-      ...(s.outcome && { id: newId(), recorded: null }),
-      clock: clockAt(s, ply),
-      clocks: s.clocks.slice(0, ply),
-      hints: INITIAL.hints,
-      drawAgainAt: 0,
-      plies: s.plies.slice(0, ply),
-      setPlies: Math.min(s.setPlies, ply),
-      evals: s.evals.slice(0, ply + 1),
-      phase: 'user',
-      resigned: false,
-      timedOut: null,
-      outcome: null,
-      pendingRetry: null,
-      retryingPly: null,
-      hintArrow: null,
-      pieceHint: null,
-      failed: null,
-      messages: [
-        ...s.messages,
-        message('info', `Went back to ${label} to play on from there.`, undefined, { context: s.plies.map((p) => p.uci) }),
-      ],
-    }))
+    update((now) => {
+      const s = dropThreat(now)
+      return {
+        ...s,
+        ...(s.outcome && { id: newId(), recorded: null, threatLog: [] }), // those were counted with it too
+        clock: clockAt(s, ply),
+        clocks: s.clocks.slice(0, ply),
+        hints: INITIAL.hints,
+        drawAgainAt: 0,
+        plies: s.plies.slice(0, ply),
+        setPlies: Math.min(s.setPlies, ply),
+        evals: s.evals.slice(0, ply + 1),
+        phase: 'user',
+        resigned: false,
+        timedOut: null,
+        outcome: null,
+        pendingRetry: null,
+        retryingPly: null,
+        hintArrow: null,
+        pieceHint: null,
+        failed: null,
+        messages: [
+          ...s.messages,
+          message('info', `Went back to ${label} to play on from there.`, undefined, { context: s.plies.map((p) => p.uci) }),
+        ],
+      }
+    })
     const after = stateRef.current
     if (gameOf(after).turn() !== after.userColor[0]) void runBot()
   }
@@ -757,6 +886,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
   /** 💡 Hint: point toward the idea. */
   const requestIdea = () => {
     const s = stateRef.current
+    if (s.phase === 'threat') return showThreat() // the threat is the first thing a hint would point to
     if (s.assistance !== 'coached' || !studentToMove(s) || hintsHere(s).idea) return
     update((s) => ({ ...s, hints: { ...hintsHere(s), idea: true } }))
     hint(1)
@@ -765,6 +895,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
   /** ♟ Show piece, then (pressed again) ➜ Show move. */
   const revealPiece = () => {
     const s = stateRef.current
+    if (s.phase === 'threat') return showThreat()
     const step = hintsHere(s).piece
     if (s.assistance !== 'coached' || !studentToMove(s) || step >= 2) return
     update((s) => ({ ...s, hints: { ...hintsHere(s), piece: (step + 1) as 1 | 2 } }))
@@ -775,18 +906,21 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
   const endGame = (outcome: Outcome, how: Partial<GameState> = {}) => {
     cancelPending()
     stopSpeaking()
-    update((s) => ({
-      ...s,
-      phase: 'over',
-      outcome,
-      clock: s.clock && stopClock(s.clock),
-      pendingRetry: null,
-      retryingPly: null,
-      hintArrow: null,
-      pieceHint: null,
-      messages: [...s.messages, message('over', outcome.text)],
-      ...how,
-    }))
+    update((now) => {
+      const s = dropThreat(now)
+      return {
+        ...s,
+        phase: 'over',
+        outcome,
+        clock: s.clock && stopClock(s.clock),
+        pendingRetry: null,
+        retryingPly: null,
+        hintArrow: null,
+        pieceHint: null,
+        messages: [...s.messages, message('over', outcome.text)],
+        ...how,
+      }
+    })
   }
 
   /** Give up the game. */
@@ -856,6 +990,9 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
         id: s.id, bot: s.level.id, side: s.userColor, mode: s.assistance, result: s.outcome.result,
         seconds: Math.round(spent.current / 1000), started_from: s.startedFrom, set_plies: s.setPlies, snapshot: snapshot(s),
         ...timed,
+        ...(s.threatLog.length > 0 && {
+          threats_asked: s.threatLog.length, threats_spotted: s.threatLog.filter((t) => t.spotted).length,
+        }),
       })
       .catch(() => 'failed' as const)
     if (stateRef.current.id === s.id) update((now) => ({ ...now, recorded }))
@@ -871,6 +1008,15 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
   const setCoachMode = (coachMode: CoachMode) => {
     update((s) => ({ ...s, coachMode }))
     saveSetting(SETTING_KEYS.coachMode, coachMode)
+  }
+
+  /** Turned off, it also lets go of a check that's up. */
+  const setThreatChecks = (threatChecks: boolean) => {
+    update((s) => {
+      const now = { ...s, threatChecks }
+      return !threatChecks && s.phase === 'threat' ? { ...dropThreat(now), phase: 'user' } : now
+    })
+    saveSetting(SETTING_KEYS.threatChecks, threatChecks ? 'on' : 'off')
   }
 
   /** The time control for the next game. */
@@ -892,9 +1038,11 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
   const coached = state.assistance === 'coached'
   const hints = state.hints.at === state.plies.length ? state.hints : { idea: false, piece: 0 }
   const myTurn = state.phase === 'user' && game.turn() === state.userColor[0]
+  const checking = state.phase === 'threat'
 
   // The student's clock runs while it's their move and the game is on screen; it stops while the coach offers a
-  // retry, while the review is open, and when another section is showing.
+  // retry, while the review is open, and when another section is showing. It stops for a threat check as well: the
+  // coach is the one holding up the board, and a check left unanswered must never lose the game on time.
   // (The opponent's is started and stopped by runBot.)
   const clockRuns = state.clock !== null && myTurn && !state.reviewOpen && !paused && !state.elsewhere
   const running = state.clock?.running ?? null
@@ -1002,10 +1150,13 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
     ...state,
     game,
     coached,
-    canIdea: coached && myTurn && !hints.idea,
+    /** (While a threat check is up, a hint answers it.) */
+    canIdea: checking || (coached && myTurn && !hints.idea),
     /** 0: "show piece" not used yet, 1: the piece is shown (next press shows the move), 2: both shown. */
     pieceStep: hints.piece,
-    canPiece: coached && myTurn && hints.piece < 2,
+    canPiece: checking || (coached && myTurn && hints.piece < 2),
+    /** How the game's threat checks have gone. */
+    threatTally: { asked: state.threatLog.length, spotted: state.threatLog.filter((t) => t.spotted).length },
     gradesHidden,
     canReview,
     canTakeBack,
@@ -1013,6 +1164,7 @@ export function useCoachGame(onPuzzleSaved?: () => void, paused?: boolean, main 
     actions: {
       newGame, playMove, tryAgain, continueGame, retryFailed, requestIdea, revealPiece,
       openReview, closeReview, resign, offerDraw, rewindTo, playOnFrom, setRetryMode, setCoachMode, setVoice, setTimeControl, setStartedFrom,
+      answerThreat, showThreat, setThreatChecks,
       recordAgain: () => void record(),
       takeBack: () => canTakeBack && rewindTo(lastTurn),
     },

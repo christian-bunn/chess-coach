@@ -46,7 +46,7 @@ function threatText(game: Chess, { threat, error }: ReturnType<typeof useThreat>
 
 /** The engine's top moves in the position on the board. Pointing at a move shows the position it leads to; clicking it
  * plays the line up to there. */
-export function EngineLines({ game, engine, shown, onShow, onPlay, onPreview, threat, threatShown, onThreat }: {
+export function EngineLines({ game, engine, shown, onShow, onPlay, onPreview, threat, threatShown, onThreat, asking, onAsk }: {
   game: Chess
   engine: ReturnType<typeof useEngine>
   shown: boolean
@@ -58,6 +58,9 @@ export function EngineLines({ game, engine, shown, onShow, onPlay, onPreview, th
   threat: ReturnType<typeof useThreat>
   threatShown: boolean
   onThreat: (shown: boolean) => void
+  /** Whether the next move made is a question: why not this one? */
+  asking: boolean
+  onAsk: (asking: boolean) => void
 }) {
   const { analysis, before, error, retry } = engine
   const done = isDone(game)
@@ -94,6 +97,9 @@ export function EngineLines({ game, engine, shown, onShow, onPlay, onPreview, th
       )}
       {!done && (
         <div className="analyse-buttons">
+          <Button size="small" icon="bulb" aria-pressed={asking} title="Ask what’s wrong with a move (W)" onClick={() => onAsk(!asking)}>
+            Why not…?
+          </Button>
           <Button size="small" variant="quiet" icon="flag" aria-pressed={threatShown} title="What’s threatened (X)" onClick={() => onThreat(!threatShown)}>
             {threatShown ? 'Hide the threat' : 'Show the threat'}
           </Button>

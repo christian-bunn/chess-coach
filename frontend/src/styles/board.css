@@ -458,12 +458,15 @@
 .step-buttons {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  /* As many as there are, sharing the row: in a narrow panel they shrink rather than run off its edge. */
+  grid-auto-columns: minmax(0, 1fr);
   gap: 6px;
 }
 .step-buttons button {
   display: grid;
   place-items: center;
+  min-width: 0;
+  padding: 0;
   height: 36px;
   border-radius: 9px;
   border: 1px solid var(--line);

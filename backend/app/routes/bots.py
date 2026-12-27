@@ -86,6 +86,9 @@ class FinishedGameIn(BaseModel):
     # For a timed game: "600+5" (seconds, plus seconds a move), and what the mover had left (seconds) after each move.
     time_control: str | None = Field(None, pattern=r"^\d{1,6}(\+\d{1,4})?$")
     clocks: list[Annotated[float, Field(ge=0)] | None] | None = Field(None, max_length=2000)
+    # Threat checks in a coached game: how many threats it asked about, and how many were spotted at the first try.
+    threats_asked: int = Field(0, ge=0)
+    threats_spotted: int = Field(0, ge=0)
     snapshot: PlayedSnapshot
 
 
@@ -125,6 +128,8 @@ async def finished_game(body: FinishedGameIn, request: Request) -> dict:
             moves=(len(plies) + 1) // 2,
             blunders=sum(grade["classification"] == "blunder" for grade in grades) if grades else None,
             **({"started_from": started_from} if started_from else {}), **({"set_position": True} if fen else {}),
+            **({"threats": body.threats_asked, "threats_spotted": min(body.threats_spotted, body.threats_asked)}
+               if body.threats_asked else {}),
         )
         library_id = await _add_to_library(state, body, bot)
     return {"recorded": True, "rated": game.rated, "before": game.before, "after": game.after,

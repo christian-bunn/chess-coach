@@ -13,7 +13,8 @@ Kinds, and what goes in `detail`:
              played on from; absent for a game from the beginning. Those don't count towards the playing rating or
              the milestones for beating a bot), set_position (True when it began from a position that was set up,
              absent otherwise. Either side may have been far ahead, so it's time spent and nothing more: see
-             progress.py)
+             progress.py), threats and threats_spotted (a coached game with threat checks on: how many threats it
+             asked about, and how many were spotted at the first click; both absent when none was asked)
     tactic   one tactics puzzle. ok: solved at the first try.
              puzzle, puzzle_rating, themes [..], mode "rated"|"theme"|"survival"|"sprint", rating (after; rated only),
              again (True when they'd answered this puzzle before, absent otherwise. It's work done, but it isn't a
@@ -24,6 +25,7 @@ Kinds, and what goes in `detail`:
     line     a run through a course line. ok: no mistakes. course, line, mode "learn"|"review", mistakes
     opening  a practice run of a repertoire opening. ok: no mistakes. name, mistakes
     endgame  an endgame drill played out. ok: reached its goal. drill, group
+    finish   a won position from one of the student's games, played out again. ok: converted it. drill
     mate     a checkmate drill. ok: solved. drill, pattern
     lesson   a fundamentals lesson finished. ok: True. lesson
     vision   a board-vision drill finished. drill, level, score
@@ -40,7 +42,7 @@ from typing import Any
 from .storage import iso
 
 KINDS = frozenset(
-    {"game", "tactic", "run", "mistake", "line", "opening", "endgame", "mate", "lesson", "vision"}
+    {"game", "tactic", "run", "mistake", "line", "opening", "endgame", "finish", "mate", "lesson", "vision"}
 )
 
 

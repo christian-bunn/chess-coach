@@ -447,7 +447,7 @@ def test_every_topic_has_somewhere_to_practise():
 
     linked = {t.practice.removeprefix("/tactics/theme/") for t in TOPICS.values() if "/theme/" in t.practice}
     assert linked | {"mateIn1", "mateIn2", "mateIn3"} <= set(THEMES)
-    pages = ("/tactics/theme/", "/tactics/rated", "/tactics/mistakes", "/play/new")
+    pages = ("/tactics/theme/", "/tactics/rated", "/tactics/mistakes", "/tactics/finish", "/play/new")
     for topic in TOPICS.values():
         assert topic.practice.startswith(pages) and topic.advice.endswith(".")
     assert insights.REPORT_VERSION == 1

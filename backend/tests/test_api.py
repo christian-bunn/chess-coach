@@ -105,6 +105,25 @@ def test_threat(client):
     assert client.post("/api/threat", json={"moves": ["e2e5"]}).status_code == 400
 
 
+def test_threat_check(client):
+    def check(**body):
+        response = client.post("/api/threat-check", json=body)
+        assert response.status_code == 200
+        return response.json()
+
+    [mate] = check(moves=SCHOLARS_SETUP[:5])
+    assert mate["uci"] == "h5f7" and mate["mate"] and mate["squares"] == ["f7", "e8"]
+    assert mate["text"] == "4.Qxf7 would be checkmate."
+    assert check(moves=["e2e4", "e7e5", "d1h5", "g8f6"])[0]["squares"] == ["h5"]
+    assert check(moves=[]) == check(moves=["e2e4"]) == []  # nothing's threatened
+    assert check(moves=["e2e4", "f7f6", "d1h5"]) == []  # in check
+    assert check(moves=[*SCHOLARS_SETUP, "h5f7"]) == []  # over
+    # Two loose knights: the engine would take one, and the other is as good an answer.
+    both = check(moves=[], fen="q3k2q/8/8/8/N6N/8/8/4K3 w - - 0 30")
+    assert {square for threat in both for square in threat["squares"]} >= {"a4", "h4"}
+    assert client.post("/api/threat-check", json={"moves": ["e2e5"]}).status_code == 400
+
+
 def test_normal_opening_move_is_book(client):
     g = grade(client, ["e2e4"])
     assert g["classification"] == "book" and g["opening"] == "King's Pawn Game" and g["eco"] == "B00"

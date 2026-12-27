@@ -25,13 +25,13 @@ Records = Iterable[Mapping[str, Any]]
 RatingHistory = Iterable[tuple[str, float]]  # (ISO time, the rating from then on), oldest first
 
 ONE_DAY = timedelta(days=1)
-KIND_ORDER = ("game", "tactic", "run", "mistake", "line", "opening", "endgame", "mate", "lesson", "vision")
+KIND_ORDER = ("game", "tactic", "run", "mistake", "line", "opening", "endgame", "finish", "mate", "lesson", "vision")
 
 # About how many minutes each thing takes: for planning a day, and for records that don't say how long they took.
-TYPICAL_MINUTES = {"game": 15, "tactic": 1, "mistake": 1, "line": 2, "opening": 2, "endgame": 5, "mate": 3,
-                   "lesson": 6, "vision": 2, "run": 4}
+TYPICAL_MINUTES = {"game": 15, "tactic": 1, "mistake": 1, "line": 2, "opening": 2, "endgame": 5, "finish": 6,
+                   "mate": 3, "lesson": 6, "vision": 2, "run": 4}
 # The most one record can count for: past this, the page was left open.
-MOST_MINUTES = {"game": 90, "lesson": 30, "endgame": 30}
+MOST_MINUTES = {"game": 90, "lesson": 30, "endgame": 30, "finish": 30}
 MOST_MINUTES_OTHERWISE = 10
 RUN_MODES = ("survival", "sprint")
 
@@ -223,6 +223,7 @@ class Series:
 
 
 ACCURACY_WINDOW = 10  # games in the running average
+THREATS_ASKED = 2  # fewer threat checks than this in a game, and its share spotted says nothing
 
 
 def _series(points: Iterable[Point]) -> Series:
@@ -274,17 +275,23 @@ def charts(records: Records, playing: RatingHistory = (), tactics: RatingHistory
 
     Ratings have a point per day (the last of the day), survival and sprint too (the best of the day). "accuracy" has
     a point per game, so a day can have several (but none for one from a position that was set up), and
-    "accuracy_average" runs over the last ten games."""
+    "accuracy_average" runs over the last ten games. "threats" is the share of a coached game's threat checks that
+    were spotted at the first try, a point for each game that asked at least THREATS_ASKED of them, and
+    "threats_average" runs over the last ten of those."""
     records = list(records)
     days = dated(records, tz)
     accuracy = [(day, r["detail"]["accuracy"]) for day, r in days
                 if r["kind"] == "game" and r["detail"].get("accuracy") is not None
                 and not r["detail"].get("set_position")]
+    threats = [(day, 100 * r["detail"].get("threats_spotted", 0) / r["detail"]["threats"]) for day, r in days
+               if r["kind"] == "game" and (r["detail"].get("threats") or 0) >= THREATS_ASKED]
     return {
         "tactics": _last_each_day(tactics_history(records) if tactics is None else tactics, tz),
         "playing": _last_each_day(playing, tz),
         "accuracy": _series(Point(day, value) for day, value in accuracy),
         "accuracy_average": _series(_running_average(accuracy, ACCURACY_WINDOW)),
+        "threats": _series(Point(day, value) for day, value in threats),
+        "threats_average": _series(_running_average(threats, ACCURACY_WINDOW)),
         "survival": _best_each_day(days, "survival"),
         "sprint": _best_each_day(days, "sprint"),
     }

@@ -24,6 +24,8 @@ interface CoachPanelProps {
   onShowBest: () => void
   onContinue: () => void
   onRetryFailed: () => void
+  /** Give up on a threat check and see the threat. */
+  onShowThreat: () => void
   /** Hint: the idea behind the best move. */
   canIdea: boolean
   onIdea: () => void
@@ -54,9 +56,16 @@ export function CoachPanel(props: CoachPanelProps) {
   const bot = asBot(level)
   const status =
     phase === 'bot' ? 'Thinking…' : phase === 'grading' ? (coached ? 'Waiting while the coach looks at your move' : 'Your move is being graded')
-      : phase === 'decision' ? 'Waiting for you to decide' : phase === 'error' ? 'Waiting' : 'Your move'
+      : phase === 'threat' ? 'Waiting for you to find the threat' : phase === 'decision' ? 'Waiting for you to decide' : phase === 'error' ? 'Waiting' : 'Your move'
+  // A button still holding the focus from the last turn would let Enter or Space answer the check by accident, so
+  // nothing has it when one comes up. (Tab still gets to "Show me".)
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const held = document.activeElement
+    if (phase === 'threat' && held instanceof HTMLElement && panel.current?.contains(held)) held.blur()
+  }, [phase])
   return (
-    <section className="play-coach" aria-label="Coach">
+    <section className="play-coach" aria-label="Coach" ref={panel}>
       <div className="play-opponent">
         {bot && <BotAvatar bot={bot} size={42} mood={phase === 'bot' ? 'thinking' : 'calm'} />}
         <div>
@@ -73,6 +82,7 @@ export function CoachPanel(props: CoachPanelProps) {
               look={newest.context && played - newest.context.length > 3 ? 'past' : 'newest'}
             >
               {phase === 'decision' && <Decision {...props} />}
+              {phase === 'threat' && <div className="play-actions"><Button onClick={props.onShowThreat}>Show me</Button></div>}
               {phase === 'error' && (
                 <div className="play-actions"><Button variant="primary" icon="refresh" onClick={props.onRetryFailed}>Try again</Button></div>
               )}
@@ -139,6 +149,7 @@ function Message({ message, fen, look, onPreview, children }: {
           <span className="muted">{message.opponent ? `${meta.label} by your opponent` : meta.label}</span>
         </header>
       )}
+      {kind === 'threat' && <header><Icon name="eye" /><strong>Threat check</strong></header>}
       {hint && <header><Icon name={hint.icon} /><strong>{hint.title}</strong></header>}
       <p>
         {message.prefix}

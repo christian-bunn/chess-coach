@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { navigate, useRoute } from '../../router'
 import { useApp } from '../../state'
 import { Button, Card, Chip, Failed, Grid, Icon, Loading, Page, Section, Tabs, type IconName } from '../../ui'
+import { finish, type DrillList } from '../finish/api'
 import { tactics, type Overview, type ThemeRecord } from './api'
 import { RatingPath } from './RatingPath'
 import { Strength } from './Strength'
@@ -13,11 +14,13 @@ export function Hub() {
   const { mistakes } = useApp()
   const [found, setFound] = useState<Overview | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // Null while it isn't known. The page does without it if it can't be had.
+  // Null while they aren't known. The page does without them if they can't be had.
   const [daily, setDaily] = useState<boolean | null>(null)
+  const [toFinish, setToFinish] = useState<DrillList['summary'] | null>(null)
   const load = () => {
     setError(null)
     tactics.daily().then(({ done }) => setDaily(done), () => {})
+    finish.list().then(({ summary }) => setToFinish(summary), () => {})
     tactics.overview().then(setFound, (e: Error) => setError(e.message))
   }
   useEffect(() => {
@@ -54,6 +57,10 @@ export function Hub() {
           <Way
             to="/tactics/mistakes" icon="target" title="Your own mistakes" text="Positions from your games, to get right this time."
             note={own?.due ? `${own.due} due` : own?.total ? `${own.total} saved` : null} due={!!own?.due}
+          />
+          <Way
+            to="/tactics/finish" icon="flag" title="Finish it off" text="Games you were winning and didn’t win. Win them this time."
+            note={toFinish?.due ? `${toFinish.due} due` : toFinish?.total ? `${toFinish.total} saved` : null} due={!!toFinish?.due}
           />
           {found.missed > 0 && (
             <Way

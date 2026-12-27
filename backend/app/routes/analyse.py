@@ -1,10 +1,13 @@
-"""The background analysis of the student's games, and what they say about their play (/api/analyse/...)."""
+"""The background analysis of the student's games, what they say about their play, and "Why not this move?" on the
+analysis board (/api/analyse/...)."""
 
 from __future__ import annotations
 
 import asyncio
 import io
+from collections import Counter, OrderedDict
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from datetime import date
 from typing import Literal
 
@@ -18,9 +21,8 @@ from ..config import Settings
 from ..imports import MAX_PGN_CHARS, SPEEDS
 from ..insights import by_phase, game_report, outcome_of, overview, top_weaknesses
 from ..today import Weakness
-from .common import replay
-
-
+from ..why_not import why_not
+from .common import MovesIn, engine_service, legal_move, once, replay
 
 @asynccontextmanager
 async def lifespan(app):
@@ -40,6 +42,8 @@ def setup(state, settings: Settings) -> None:
         puzzles=lambda: getattr(state, "puzzles", None),
         last_used=lambda: getattr(state.engines, "last_used", None),
     )
+    state.why_nots = OrderedDict()  # answers, by position and move (common.once)
+    state.why_nots_wanted = Counter()  # how many pages are waiting for each
 
 
 async def shutdown(state) -> None:
@@ -245,3 +249,42 @@ async def report(body: ReportIn, request: Request) -> dict:
         })
     except (KeyError, TypeError, ValueError):
         raise HTTPException(400, "That game's grades couldn't be read") from None
+
+
+class WhyNotIn(MovesIn):
+    move: str = Field(min_length=4, max_length=5)  # UCI: the one asked about, in the position after `moves`
+
+
+@router.post("/why-not")
+async def why_not_this_move(body: WhyNotIn, request: Request) -> dict:
+    """Why not this move? Whether it's as good as the engine's, and why (why_not.Answer). It takes the engine a few
+    seconds; asked again, it's the same answer and costs nothing. If the page moves on before it's here, it's given
+    up, so that the engine is free for whatever comes next."""
+    board = replay(body.moves, body.fen)
+    if board.is_game_over():
+        raise HTTPException(409, "The game is over in this position, so there's no move to ask about.")
+    move, engines, state = legal_move(board, body.move), engine_service(request), request.app.state
+
+    async def work() -> dict:
+        return asdict(await why_not(board, move, engines))
+
+    key = f"{body.fen or ''}|{','.join(body.moves)}|{move.uci()}"
+    state.why_nots_wanted[key] += 1
+    answer = asyncio.ensure_future(once(state.why_nots, key, work))
+    # The request has been read, so the next thing to hear is that the page has gone (as in core._look_deeper).
+    gone = asyncio.ensure_future(request.receive())
+    try:
+        await asyncio.wait({answer, gone}, return_when=asyncio.FIRST_COMPLETED)
+        if not answer.done():
+            raise HTTPException(499, "Nobody is waiting for this any more")
+        return answer.result()
+    finally:
+        gone.cancel()
+        answer.cancel()
+        state.why_nots_wanted[key] -= 1
+        if state.why_nots_wanted[key] <= 0:
+            del state.why_nots_wanted[key]
+            # `once` keeps the work going for whoever asks next. Here nobody is: finished, it's left alone by this.
+            if (task := state.why_nots.get(key)) is not None and not task.done():
+                task.cancel()
+                del state.why_nots[key]

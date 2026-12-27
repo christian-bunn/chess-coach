@@ -61,6 +61,17 @@ export interface RecordedGame {
   suggested: Suggested
 }
 
+/** Something the opponent's last move threatens (backend/app/advice.py, whats_threatened). */
+export interface Threat {
+  uci: string
+  san: string
+  /** What it does, as a sentence: "24...Qxh2 would be checkmate." */
+  text: string
+  /** The squares that are a right answer to "what's threatened?" */
+  squares: string[]
+  mate: boolean
+}
+
 export interface FinishedGame {
   id: string
   bot: string
@@ -74,6 +85,9 @@ export interface FinishedGame {
   /** For a timed game: its time control in seconds ("600+5"), and what the mover had left (seconds) after each move. */
   time_control?: string
   clocks?: (number | null)[]
+  /** The threats a coached game asked about, and how many were spotted at the first try. Left out if there were none. */
+  threats_asked?: number
+  threats_spotted?: number
   snapshot: ReviewSnapshot
 }
 
@@ -97,5 +111,8 @@ export const playApi = {
     request<MoveGrade>('/bot-move', { moves, level, opening, fen }, signal).then(
       (grade): MoveGrade => ({ ...grade, ply: moves.length + 1 }),
     ),
+  /** What the last of `moves` threatens, the main thing first. Empty when there's nothing real to ask about. */
+  threats: (moves: string[], signal?: AbortSignal, fen?: string | null) =>
+    request<Threat[]>('/threat-check', { moves, fen }, signal),
   finished: (game: FinishedGame) => request<RecordedGame>('/bots/games', game),
 }

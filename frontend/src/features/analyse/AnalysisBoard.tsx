@@ -19,10 +19,11 @@ import { LineButtons, MoveTree, WaysOn } from './MoveTree'
 import { Saved } from './Saved'
 import { Palette, SetUp } from './SetUp'
 import {
-  EMPTY, FULL, back, boardOf, forward, goTo, last, lineOf, pgnOfTree, play, played, step, withNumbers, type Tree,
+  EMPTY, FULL, back, boardOf, forward, goTo, labelOf, last, lineOf, pathTo, pgnOfTree, play, played, startOf, step, withNumbers, type Tree,
 } from './tree'
 import { useEditor } from './useEditor'
-import { useEngine, useThreat } from './useEngine'
+import { useEngine, useThreat, useWhyNot } from './useEngine'
+import { Asking, WhyNot, type Looking } from './WhyNot'
 
 interface Shown {
   tree: Tree
@@ -43,6 +44,7 @@ const engineWanted = () => {
 
 const BOOK_MOVES = 5 // listed before "more"
 const IN_BOOK = 30 // moves; no named opening is longer
+const placeOf = (tree: Tree) => `${tree.fen ?? ''}|${played(tree).join()}`
 const addressOf = ({ tree, side }: Shown) => `/analyse${toQuery(tree, side)}`
 
 /** The analysis board: move for both sides, go back and try something else, and see what the engine thinks. */
@@ -59,6 +61,12 @@ export function AnalysisBoard() {
   const [told, setTold] = useState<{ about: 'position' | 'game'; ok: boolean } | null>(null)
   // Something to say about the moves on the board, until they change.
   const [note, setNote] = useState<{ moves: Tree['moves']; text: string } | null>(null)
+  // Why not this move? `asking`: the next move made is a question (a link can ask for that, with ?ask=1). `question`:
+  // the move asked about, in the position it would be played in, and the move to go back to if that's where it came
+  // from. It's never in the address: a reload shows the board, not an answer.
+  const [asking, setAsking] = useState(() => query.has('ask'))
+  const [question, setQuestion] = useState<{ place: string; uci: string; from?: number } | null>(null)
+  const [looking, setLooking] = useState<Looking>({ line: 'asked', at: 1 })
   const address = addressOf({ tree, side })
 
   // The address follows the board, so a reload or a bookmark brings it back; and a new address changes the board.
@@ -84,12 +92,14 @@ export function AnalysisBoard() {
     setGlide(false)
     setBoard(asked())
     setSettingUp(null)
+    setQuestion(null)
+    setAsking(query.has('ask'))
   }, [query])
 
   const line = useMemo(() => lineOf(tree), [tree])
   const here = useMemo(() => played(tree), [tree])
   const any = tree.moves.length > 1
-  const key = `${tree.fen ?? ''}|${here.join()}`
+  const key = placeOf(tree)
   const game = useMemo(() => boardOf(tree), [tree])
   const done = isDone(game)
   const engine = useEngine(here, tree.fen, engineOn && !settingUp)
@@ -101,6 +111,17 @@ export function AnalysisBoard() {
   useEffect(() => setAhead(null), [key, engineOn])
   const preview = ahead?.key === key && best ? ahead.moves : null
   const previewed = useMemo(() => (preview ? gameFrom([...here, ...preview], tree.fen) : null), [preview])
+
+  // The question belongs to one position too, and so does its answer.
+  const open = question?.place === key && !settingUp ? question : null
+  const why = useWhyNot(here, tree.fen, open?.uci ?? null)
+  const askedLine = open ? (looking.line === 'better' ? why.answer?.better : why.answer?.line)?.map((m) => m.uci) ?? [open.uci] : null
+  const askedMoves = askedLine?.slice(0, looking.at)
+  const askedGame = useMemo(() => (askedMoves ? gameFrom([...here, ...askedMoves], tree.fen) : null), [key, askedMoves?.join()])
+  const askedLabel = useMemo(
+    () => (open ? withNumbers([gameFrom([...here, open.uci], tree.fen).history().at(-1)!], startOf(game))[0] : ''), [key, open?.uci],
+  )
+  const point = open && looking.point !== undefined ? why.answer?.points[looking.point] : undefined
 
   // The opening it's in and the book's moves from here, if it started from the beginning.
   const [book, setBook] = useState<(OpeningPosition & { key: string }) | null>(null)
@@ -126,13 +147,54 @@ export function AnalysisBoard() {
     setBoard({ tree: next, side })
     setNote(about ? { moves: next.moves, text: about } : null)
     setSettingUp(null)
+    setQuestion(null)
+    setAsking(false)
   }
   // The same functions from one step to the next, which the list of moves counts on.
   const go = useCallback((to: (t: Tree) => Tree) => {
     setGlide(false)
+    setQuestion(null)
     setBoard((b) => ({ ...b, tree: to(b.tree) }))
   }, [])
-  const goToMove = useCallback((id: number) => go((t) => goTo(t, id)), [go])
+  /** Ask about a move in the position on the board, or, by its place among the moves, about one that's been played. */
+  const ask = (uci: string) => {
+    setAhead(null)
+    setGlide(true)
+    setAsking(false)
+    setLooking({ line: 'asked', at: 1 })
+    setQuestion({ place: key, uci })
+  }
+  const askAbout = (id: number) => {
+    const before = goTo(tree, tree.moves[id].parent)
+    setAhead(null)
+    setGlide(false)
+    setAsking(false)
+    setLooking({ line: 'asked', at: 1 })
+    setBoard((b) => ({ ...b, tree: before }))
+    setQuestion({ place: placeOf(before), uci: tree.moves[id].uci, from: tree.at })
+  }
+  const chosen = useRef<((id: number) => void) | null>(null)
+  chosen.current = asking ? askAbout : null
+  const goToMove = useCallback((id: number) => (id > 0 && chosen.current ? chosen.current(id) : go((t) => goTo(t, id))), [go])
+  const look = (to: Looking) => {
+    setGlide(false)
+    setLooking({ ...to, at: Math.max(0, to.at) })
+  }
+  const closeQuestion = () => {
+    const from = open?.from
+    if (from !== undefined) go((t) => goTo(t, from))
+    else go((t) => t)
+  }
+  /** The move asked about becomes one of the moves tried here, with what follows it if that's wanted too. */
+  const addAsked = (withLine: boolean) => {
+    if (!open) return
+    const next = play(tree, withLine && why.answer ? why.answer.line.map((m) => m.uci) : [open.uci])
+    if (!next) {
+      setNote({ moves: tree.moves, text: FULL })
+      return
+    }
+    go(() => goTo(next, pathTo(next)[here.length]))
+  }
   const stepTo = (ply: number) => go((t) => step(t, ply))
   const playAll = (ucis: string[]) => {
     const next = play(tree, ucis)
@@ -141,10 +203,11 @@ export function AnalysisBoard() {
       setNote({ moves: tree.moves, text: FULL })
       return
     }
+    setQuestion(null)
     setBoard((b) => ({ ...b, tree: next }))
     setGlide(true)
   }
-  const move = (uci: string) => playAll([uci])
+  const move = (uci: string) => (asking ? ask(uci) : playAll([uci]))
   const showEngine = (shown: boolean) => {
     setEngineOn(shown)
     try {
@@ -154,17 +217,25 @@ export function AnalysisBoard() {
     }
   }
 
-  useMoveKeys(settingUp ? null : {
+  // While a question is open, the keys and the buttons under the board step through its line.
+  const stepAsked = (at: number) => look({ line: looking.line, at: Math.min(askedLine?.length ?? 0, at) })
+  useMoveKeys(settingUp ? null : open ? {
+    back: () => stepAsked(looking.at - 1),
+    forward: () => stepAsked(looking.at + 1),
+    first: () => stepAsked(0),
+    last: () => stepAsked(Infinity),
+  } : {
     back: () => go(back),
     forward: () => go(forward),
     first: () => goToMove(0),
     last: () => go(last),
   })
   const keys = useRef<Record<string, () => void>>({})
-  keys.current = settingUp ? {} : {
+  keys.current = settingUp ? {} : open ? { w: closeQuestion } : {
+    w: () => setAsking(!asking),
     l: () => showEngine(!engineOn),
     x: () => setThreatOn(!threatOn),
-    ' ': () => best && move(best.uci),
+    ' ': () => best && !asking && move(best.uci),
   }
   useEffect(() => {
     const pressed = (e: KeyboardEvent) => {
@@ -193,6 +264,8 @@ export function AnalysisBoard() {
   const setUp = (way: 'pieces' | 'paste' | 'opening') => {
     editor.open(game.fen())
     setSettingUp(way)
+    setQuestion(null)
+    setAsking(false)
   }
   const copy = async (about: 'position' | 'game') => setTold({ about, ok: await copyText(about === 'position' ? game.fen() : pgnOfTree(tree)) })
   useEffect(() => {
@@ -202,13 +275,19 @@ export function AnalysisBoard() {
   }, [told])
   const copyLabel = (about: 'position' | 'game') => (told?.about !== about ? `Copy the ${about}` : told.ok ? 'Copied' : 'Couldn’t copy')
 
-  const lastMove = (preview ?? here).at(-1)
+  const lastMove = (askedMoves?.length ? askedMoves : preview ?? here).at(-1)
   const arrow = (uci: string, color: string) => ({ startSquare: uci.slice(0, 2), endSquare: uci.slice(2, 4), color })
   const board: BoardProps =
     settingUp === 'pieces'
       ? {
           game: editor.game(), orientation: side, interactive: false, userColor: 'both', lastMove: null, badge: null, arrows: [],
           onMove: () => {}, onSquare: editor.put, animate: false,
+        }
+      : askedGame ? {
+          game: askedGame, orientation: side, interactive: false, userColor: 'both', lastMove: lastMove ? squaresOf(lastMove) : null, badge: null,
+          arrows: (point?.arrows ?? []).map(([from, to]) => arrow(from + to, looking.line === 'better' ? BEST_ARROW : THREAT_ARROW)),
+          marks: Object.fromEntries((point?.squares ?? []).map((square) => [square, 'info' as const])),
+          onMove: () => {}, animate: glide,
         }
       : {
           game: previewed ?? game, orientation: side, interactive: !previewed, userColor: 'both', lastMove: lastMove ? squaresOf(lastMove) : null,
@@ -218,8 +297,14 @@ export function AnalysisBoard() {
         }
   const steps = (
     <div className="analyse-steps">
-      <StepButtons at={here.length} of={line.length} onStep={stepTo} />
-      <WaysOn tree={tree} onGo={goToMove} />
+      {askedLine ? (
+        <StepButtons at={Math.min(looking.at, askedLine.length)} of={askedLine.length} onStep={stepAsked} label="Step through the line" />
+      ) : (
+        <>
+          <StepButtons at={here.length} of={line.length} onStep={stepTo} />
+          <WaysOn tree={tree} onGo={goToMove} />
+        </>
+      )}
     </div>
   )
   const opening = tree.fen ? null : book?.opening
@@ -232,23 +317,42 @@ export function AnalysisBoard() {
       evaluation={settingUp ? null : engineOn ? (engine.analysis ?? engine.before)?.eval ?? null : null}
       under={
         settingUp === 'pieces' ? <div className="rev-narrow"><Palette editor={editor} /></div>
-          : !settingUp && <div className="rev-narrow">{steps}</div>
+          : !settingUp && (
+            <div className="rev-narrow">
+              {asking && !done && <p className="muted">Make the move you’re wondering about.</p>}
+              {steps}
+            </div>
+          )
       }
     >
       {settingUp ? (
         <SetUp way={settingUp} onWay={setSettingUp} editor={editor} onReady={show} onCancel={() => setSettingUp(null)} />
       ) : (
         <>
-          <EngineLines
-            game={game} engine={engine} shown={engineOn} onShow={showEngine} onPlay={playAll}
-            onPreview={(ucis) => {
-              // Coming back from a look ahead isn't a move, so nothing glides and nothing clicks.
-              if (ucis) setGlide(false)
-              // The mouse says where it is many times over; only a different move is news.
-              setAhead((now) => (now && ucis && now.key === key && now.moves.join() === ucis.join() ? now : ucis && { key, moves: ucis }))
-            }}
-            threat={threat} threatShown={threatOn} onThreat={setThreatOn}
-          />
+          {asking && <Asking over={done} onCancel={() => setAsking(false)} />}
+          {open ? (
+            <WhyNot
+              label={askedLabel} why={why} looking={looking} onLook={look}
+              known={tree.moves[tree.at].next.some((id) => tree.moves[id].uci === open.uci)}
+              onAdd={addAsked} onClose={closeQuestion}
+              onAnother={() => {
+                setQuestion(null)
+                setAsking(true)
+              }}
+            />
+          ) : (
+            <EngineLines
+              game={game} engine={engine} shown={engineOn} onShow={showEngine}
+              onPlay={(ucis) => (asking && ucis.length === 1 ? ask(ucis[0]) : playAll(ucis))}
+              onPreview={(ucis) => {
+                // Coming back from a look ahead isn't a move, so nothing glides and nothing clicks.
+                if (ucis) setGlide(false)
+                // The mouse says where it is many times over; only a different move is news.
+                setAhead((now) => (now && ucis && now.key === key && now.moves.join() === ucis.join() ? now : ucis && { key, moves: ucis }))
+              }}
+              threat={threat} threatShown={threatOn} onThreat={setThreatOn} asking={asking} onAsk={setAsking}
+            />
+          )}
           <section className="analyse-moves" aria-label="Moves">
             {opening && <p className="opening-name">{opening.name}</p>}
             {any ? <MoveTree tree={tree} onGo={goToMove} /> : (
@@ -256,6 +360,13 @@ export function AnalysisBoard() {
             )}
             {note?.moves === tree.moves && <Callout tone="info">{note.text}</Callout>}
             <div className="rev-wide">{steps}</div>
+            {tree.at > 0 && !asking && !open && (
+              <div className="analyse-buttons">
+                <Button size="small" variant="quiet" icon="bulb" title="What the engine makes of this move" onClick={() => askAbout(tree.at)}>
+                  Why not {labelOf(tree, tree.at)}?
+                </Button>
+              </div>
+            )}
             {any && <LineButtons tree={tree} onGo={go} onChange={(change) => show(change(tree))} />}
             {!tree.fen && here.length <= IN_BOOK && book && book.moves.length > 0 && (
               <BookMoves

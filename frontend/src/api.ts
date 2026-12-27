@@ -76,7 +76,7 @@ function unreachable(): Error {
 }
 // Requests that ask something and save nothing, though they're POSTs: the engine's opinion of a position or a move,
 // a hint, checking an answer.
-const ONLY_ASKING = /^\/(analyze|grade|hint|bot-move|speech|openings|threat)\b|\/(check|move|hint|attempt|report|questions|pgn)$/
+const ONLY_ASKING = /^\/(analyze|grade|hint|bot-move|speech|openings|threat)\b|\/(check|move|hint|attempt|report|questions|pgn|why-not)$/
 
 /** Ask the backend for something. A `body` makes it a POST; what went wrong comes back as an Error to show. */
 export async function request<T>(path: string, body?: unknown, signal?: AbortSignal, method?: string): Promise<T> {

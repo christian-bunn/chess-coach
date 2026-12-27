@@ -81,6 +81,26 @@ export interface Recorded {
   counted: boolean
 }
 
+/** Where a game and the courses parted (mirrors backend/app/courses.py Parting). */
+export interface Parting {
+  /** Who played a move no line has; or the game went right through a line, or stopped while it was still in one. */
+  who: 'you' | 'opponent' | 'whole' | 'ended'
+  /** How many of the game's moves the courses have. The move that left is the next one. */
+  ply: number
+  /** How many of those were the student's. */
+  followed: number
+  /** The game got there by another order of moves than the lines have. */
+  reordered: boolean
+  /** The move that left (UCI). */
+  played: string | null
+  /** What the courses have there instead, and why. */
+  expected: { uci: string; san: string; why: string }[]
+  /** The student has learned a line of the courses it's about. */
+  begun: boolean
+  /** The lines that go through there, the one to practise first. */
+  lines: { course: string; name: string; line: string; title: string; learned: boolean }[]
+}
+
 const line = (course: string, id: string) => `/courses/${course}/lines/${id}`
 
 export const list = () => request<CourseInfo[]>('/courses')
@@ -100,3 +120,7 @@ export const forget = (course: string, id: string) =>
 export const forgetAll = (course: string) =>
   request<{ summary: Counts }>(`/courses/${course}/progress`, undefined, undefined, 'DELETE')
 export const grade = (moves: string[]) => request<MoveGrade>('/grade', { moves })
+/** Where a game (from the normal start) parted from the courses, null if it never entered one; and when the line it's
+ * about is due again, if this game is what brought it back. */
+export const check = (moves: string[], color: Side, signal?: AbortSignal) =>
+  request<{ parting: Parting | null; back: string | null }>('/courses/check', { moves, color }, signal)

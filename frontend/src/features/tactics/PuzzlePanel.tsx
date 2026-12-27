@@ -8,6 +8,7 @@ import { useApp } from '../../state'
 import { Button, Callout, Chip, Icon } from '../../ui'
 import { copyText } from '../../ui/share'
 import type { FullPuzzle, Recorded } from './api'
+import { EnteredLine, EntryPanel, Foreseen } from './Calculate'
 import type { Solver } from './usePuzzle'
 
 const PRAISE = ['Got it.', 'That’s the one.', 'Nicely spotted.', 'Exactly right.', 'Well found.']
@@ -19,7 +20,7 @@ export const firstHint = (puzzle: FullPuzzle, solver: Solver, known: string[]) =
   (solver.answer > 0 || known.includes(puzzle.about) ? 2 : 1)
 
 /** The puzzle's text and buttons, beside the board. `hintFrom`: see firstHint. */
-export function PuzzlePanel({ puzzle, solver, recorded, hintFrom, number, walk, next }: {
+export function PuzzlePanel({ puzzle, solver, recorded, hintFrom, number, walk, typed = '', next }: {
   puzzle: FullPuzzle
   solver: Solver
   /** Why the solution works, for when it's over. undefined: the engine is still on it. null: it couldn't be had. */
@@ -29,9 +30,11 @@ export function PuzzlePanel({ puzzle, solver, recorded, hintFrom, number, walk, 
   hintFrom: number
   /** Which one of the session it is: only to vary the words. */
   number: number
+  /** The square being typed, while a line is entered. */
+  typed?: string
   next: { label: string; go: () => void; busy: boolean }
 }) {
-  const { status, verdict, hint, solved, hinted, answer, retried, slipped, lookingBack } = solver
+  const { status, verdict, hint, solved, hinted, answer, retried, slipped, lookingBack, entry, playing, note } = solver
   const done = status === 'done'
   const side = puzzle.side === 'white' ? 'White' : 'Black'
   return (
@@ -39,7 +42,7 @@ export function PuzzlePanel({ puzzle, solver, recorded, hintFrom, number, walk, 
       <div className="tactics-task">
         <span className={`tactics-side ${puzzle.side}`} aria-hidden />
         <div>
-          <strong>{!done ? 'Find the best move' : (retried ? !slipped : solved) ? 'Solved' : 'There it is'}</strong>
+          <strong>{!done ? (entry ? 'Find the whole line' : 'Find the best move') : (retried ? !slipped : solved) ? 'Solved' : 'There it is'}</strong>
           <span className="muted">
             {done ? `Puzzle rating ${puzzle.rating}` : `${side} to play${answer > 0 ? `, move ${answer + 1}` : ''}`}
             {!retried && !done && answer === 0 && (puzzle.again ? ', one you missed before' : puzzle.seen && ', one you’ve done before')}
@@ -61,10 +64,16 @@ export function PuzzlePanel({ puzzle, solver, recorded, hintFrom, number, walk, 
               <Button size="small" icon="eye" onClick={solver.showReply}>Show me</Button>
             )}
           </Callout>
-        ) : answer > 0 && status !== 'showing' && !hint ? (
+        ) : note && !hint ? (
+          note.unforeseen
+            ? <Callout tone="info" title="Not the reply you expected">{note.text} Carry on from here, one move at a time.</Callout>
+            : <p className="tactics-carry-on"><Icon name="check" /> {note.text}</p>
+        ) : answer > 0 && status !== 'showing' && !playing && !hint ? (
           <p className="tactics-carry-on"><Icon name="check" /> That’s right. Now finish it off.</p>
         ) : null}
         {lookingBack && <LookingBack solver={solver} />}
+        {entry && !lookingBack && <EntryPanel puzzle={puzzle} entry={entry} typed={typed} />}
+        {playing && <EnteredLine puzzle={puzzle} {...playing} wrong={status === 'refused' && verdict?.result === 'wrong'} />}
         {!done && hint > 0 && !lookingBack && <Hint puzzle={puzzle} solver={solver} idea={answer === 0 && hintFrom === 1} />}
         {!done && retried && status !== 'showing' && (
           <p className="muted tactics-counted">This go is for practice. Your first answer still stands.</p>
@@ -84,7 +93,7 @@ export function PuzzlePanel({ puzzle, solver, recorded, hintFrom, number, walk, 
           </>
         ) : (
           <>
-            <Button icon="bulb" title="A hint (H)" onClick={() => solver.giveHint(hintFrom)} disabled={status !== 'solving' || hint >= 3}>
+            <Button icon="bulb" title={entry ? 'A hint. It’s one move at a time from there' : 'A hint (H)'} onClick={() => solver.giveHint(hintFrom)} disabled={status !== 'solving' || hint >= 3}>
               {hint === 0 ? 'Hint' : hint === 1 ? 'Show the piece' : 'Show the move'}
             </Button>
             {status === 'showing' ? (
@@ -100,6 +109,7 @@ export function PuzzlePanel({ puzzle, solver, recorded, hintFrom, number, walk, 
       {!done && !hinted && solved === null && (
         <p className="muted tactics-rule">
           Your first answer is the one that counts.{puzzle.seen ? '' : ' A hint makes it half a solve.'}
+          {entry && ' Only your own moves count for it, not the replies you expect.'}
         </p>
       )}
     </>
@@ -163,6 +173,7 @@ function Done({ puzzle, solver, recorded, walk, praise }: {
     <>
       <Callout tone={(retried ? !slipped : solved && !hinted) ? 'good' : 'accent'} title={title}>
         {!retried && solved && seconds !== null && <p className="muted">Solved in {timeTaken(seconds)}.</p>}
+        <Foreseen solver={solver} />
         {story.map((line) => <p key={line}>{line}</p>)}
       </Callout>
       {walk ? (

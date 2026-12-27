@@ -8,6 +8,7 @@ const KINDS: Record<string, { name: string; icon: IconName }> = {
   tactic: { name: 'Tactics puzzles', icon: 'target' },
   run: { name: 'Survival and Sprint', icon: 'bolt' },
   mistake: { name: 'Your own mistakes', icon: 'refresh' },
+  finish: { name: 'Wins that got away', icon: 'flag' },
   line: { name: 'Course lines', icon: 'book' },
   opening: { name: 'Repertoire openings', icon: 'compass' },
   endgame: { name: 'Endgames', icon: 'king' },

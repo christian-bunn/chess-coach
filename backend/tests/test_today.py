@@ -151,6 +151,7 @@ def _random_signals(rng):
     maybe = lambda thing: thing if rng.random() < 0.6 else None  # noqa: E731
     return Signals(
         mistakes_due=rng.choice([0, 0, 1, 3, 40]),
+        finish_due=rng.choice([0, 0, 1, 5]),
         lines_due=tuple(LinesDue(c, c.title(), rng.choice([0, 1, 4, 30])) for c in "abc"[:rng.randint(0, 3)]),
         new_line=maybe(NewLine("a", "A", rng.choice([0, 1, 9]))),
         openings_due=rng.choice([0, 0, 1, 6]),
@@ -260,6 +261,48 @@ def test_the_other_features_own_words_are_used():
     assert (tasks["lesson"].minutes, tasks["lesson"].why) == (4, "Most games are lost this way.")
     assert tasks["vision"].title == "Board vision: Every check" and tasks["vision"].minutes == 2
     assert tasks["game"].why == "Rated about 1000. You won your last game."
+
+
+def test_a_win_that_got_away_is_in_the_plan_when_its_due():
+    due = replace(EVERYTHING, finish_due=3)
+    for minutes in (20, 30, 45, 60):
+        p = plan(due, minutes=minutes)
+        task = next(t for t in p.tasks if t.kind == "finish")
+        assert (task.id, task.amount, task.page) == ("finish", 1, "/tactics/finish")
+        assert task.why == "You were winning it in one of your own games. 3 positions are due. 1 is plenty for today."
+        assert "tactics" in kinds(p) and sum(t.minutes for t in p.tasks) <= minutes
+        assert kinds(p)[0] == "mistakes"
+    # On a shorter day it's instead of something new, and on a long one as well as it.
+    assert not set(kinds(plan(due, minutes=30))) & set(LEARNING) and set(kinds(plan(due, minutes=45))) & set(LEARNING)
+    assert plan(replace(EVERYTHING, finish_due=1)).tasks != plan().tasks == plan(replace(EVERYTHING, finish_due=0)).tasks
+
+
+@pytest.mark.parametrize("minutes", [20, 30, 45, 60])
+def test_a_win_that_got_away_leaves_room_for_the_rest(tmp_path, minutes):
+    """With a pile of them, there's still something new to learn."""
+    student = Student(tmp_path, profile=Profile(minutes=minutes), signals=replace(EVERYTHING, finish_due=9))
+    pattern, learned = [], 0
+    for _ in range(8):
+        shown = student.look()
+        pattern.append("finish" in [t["kind"] for t in shown["tasks"]])
+        learned += any(t["kind"] in LEARNING for t in shown["tasks"])
+        student.do_all(shown)
+        assert student.look()["finished"]
+        student.clock.now += timedelta(days=1)
+    assert pattern[::2] == [True] * 4 and learned >= (1 if minutes == 20 else 3)
+    if minutes == 30:
+        assert pattern == [True, False] * 4
+    if minutes >= 45:
+        assert learned == 8
+
+
+def test_a_win_that_got_away_and_then_removed_isnt_asked_for(tmp_path):
+    student = Student(tmp_path, signals=replace(EVERYTHING, finish_due=1))
+    assert "finish" in [t["id"] for t in student.look()["tasks"]]
+    student.signals = replace(student.signals, finish_due=0)
+    assert "finish" not in [t["id"] for t in student.look()["tasks"]]
+    student.log.add("finish", ok=False, drill="a")  # tried, and it's back tomorrow
+    assert next(t for t in student.look()["tasks"] if t["id"] == "finish")["complete"]
 
 
 def test_what_they_want_most_changes_the_plan():

@@ -401,7 +401,7 @@ TOPICS: dict[str, Topic] = {
     "won_position": Topic(
         "Letting won games slip",
         "When you're well ahead, slow down: keep your pieces safe, swap pieces off, and don't rush.",
-        "/tactics/mistakes",
+        "/tactics/finish",
     ),
     "too_fast": Topic(
         "Moving too fast",

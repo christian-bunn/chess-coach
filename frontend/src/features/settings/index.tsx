@@ -116,6 +116,9 @@ export default function SettingsPage() {
             <option value="off">Never</option>
           </select>
         </Row>
+        <Row title="Threat checks" about="When your opponent's move threatens something, you find it before you can reply.">
+          <Switch label="Threat checks" on={coach.threatChecks} onChange={coach.actions.setThreatChecks} />
+        </Row>
         <Row title="Comments">
           <select value={coach.coachMode} onChange={(e) => coach.actions.setCoachMode(e.target.value as CoachMode)} aria-label="Comments">
             <option value="key">At the moments that matter</option>

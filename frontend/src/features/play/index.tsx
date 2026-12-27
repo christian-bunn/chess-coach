@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Eval } from '../../api'
-import { BEST_ARROW, MOVE_ARROW } from '../../board/arrows'
+import { BEST_ARROW, MOVE_ARROW, THREAT_ARROW } from '../../board/arrows'
 import type { BoardProps } from '../../board/Board'
 import { BoardStage } from '../../board/BoardStage'
 import { timeControl } from '../../board/clock'
@@ -31,14 +31,23 @@ export default function PlayPage() {
   // A move made while the opponent was thinking, to be played the moment the turn comes round: the move, and how
   // many moves the game had and which game it was, so that only the opponent's next move sets it off.
   const [queued, setQueued] = useState<{ uci: string; at: number; game: string } | null>(null)
+  // How many moves there were when one made ahead of time was called off by a threat check, to say so.
+  const [calledOff, setCalledOff] = useState<number | null>(null)
   const latest = useRef({ coach, queued })
   latest.current = { coach, queued }
   useEffect(() => {
     const { coach: now, queued: waiting } = latest.current
+    if (now.phase !== 'threat') setCalledOff(null)
     if (!waiting) return
     // A take-back, another game, the review, the end: it isn't wanted any more.
     if (now.id !== waiting.game || now.plies.length < waiting.at || now.elsewhere || now.reviewOpen || now.phase === 'over' || now.phase === 'setup') {
       setQueued(null)
+      return
+    }
+    // The point of a threat check is to look before choosing a move, so one chosen before the threat was there goes.
+    if (now.phase === 'threat') {
+      setQueued(null)
+      setCalledOff(now.plies.length)
       return
     }
     const mine = now.userColor === 'white' ? 'w' : 'b'
@@ -173,6 +182,9 @@ export default function PlayPage() {
   const userChar = userColor === 'white' ? 'w' : 'b'
   // While the opponent is thinking, the board takes a move ahead of time (see `queued`).
   const canQueue = premoves && viewing === null && (phase === 'bot' || phase === 'grading') && coach.game.turn() !== userChar
+  // A threat check that's up, or the threat it was about, until the student moves.
+  const check = coach.threatCheck?.at === plies.length ? coach.threatCheck : null
+  const threat = check?.shown && squaresOf(check.shown.uci)
   const evaluation: Eval | null =
     viewing !== null
       ? (coach.evals[viewing] ?? null)
@@ -196,7 +208,12 @@ export default function PlayPage() {
           userColor: userChar,
           lastMove: last ? squaresOf(last.uci) : null,
           badge: last?.grade && !coach.gradesHidden ? { square: last.uci.slice(2, 4), classification: last.grade.classification } : null,
-          arrows: coach.hintArrow ? [{ startSquare: coach.hintArrow.from, endSquare: coach.hintArrow.to, color: BEST_ARROW }] : [],
+          arrows: [
+            ...(threat ? [{ startSquare: threat.from, endSquare: threat.to, color: THREAT_ARROW }] : []),
+            ...(coach.hintArrow ? [{ startSquare: coach.hintArrow.from, endSquare: coach.hintArrow.to, color: BEST_ARROW }] : []),
+          ],
+          onSquare: phase === 'threat' ? actions.answerThreat : undefined,
+          marks: Object.fromEntries((check?.missed ?? []).map((square) => [square, 'bad' as const])),
           onMove: actions.playMove,
           highlight: coach.pieceHint,
           onPremove: canQueue ? (uci) => setQueued(uci ? { uci, at: plies.length, game: coach.id } : null) : undefined,
@@ -247,6 +264,15 @@ export default function PlayPage() {
               <Button size="small" icon="last" onClick={() => stepTo(null)}>Back to the game</Button>
             </div>
           )}
+          {/* By the board as well as in the panel: that's where they're looking when they go to move. */}
+          {viewing === null && phase === 'threat' && check && (
+            <div className="play-back">
+              <span>
+                {check.missed.length ? 'Not that one. Look again.' : `What does ${moveLabel(plies.length - 1, last?.san ?? '', coach.fen)} threaten? Click it.`}
+                {calledOff === plies.length && ' The move you made ahead of time is called off.'}
+              </span>
+            </div>
+          )}
         </div>
       }
     >
@@ -261,6 +287,7 @@ export default function PlayPage() {
           userColor={userColor}
           assistance={coach.assistance}
           recorded={coach.recorded}
+          threats={coach.threatTally}
           canReview={coach.canReview}
           onReview={actions.openReview}
           onRematch={() => rematch(false)}
@@ -280,6 +307,7 @@ export default function PlayPage() {
           onShowBest={() => actions.tryAgain(true)}
           onContinue={actions.continueGame}
           onRetryFailed={actions.retryFailed}
+          onShowThreat={actions.showThreat}
           canIdea={coach.canIdea}
           onIdea={actions.requestIdea}
           canPiece={coach.canPiece}

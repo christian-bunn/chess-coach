@@ -1,0 +1,16 @@
+/* Finish it off: what the endgame drills' styles don't cover. */
+
+.finish-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.finish-remove {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.finish-remove p {
+  margin-bottom: 10px;
+}

@@ -1,5 +1,6 @@
 """The games and analysis endpoints, with the student's files in a temporary folder and nothing going online."""
 
+import asyncio
 import json
 import time
 from pathlib import Path
@@ -261,3 +262,58 @@ def test_the_queue_carries_on_when_the_server_starts(monkeypatch, tmp_path):
             assert library.with_status("done")
     finally:
         app.state._state.update(before)
+
+
+class TestWhyNot:
+    ITALIAN = ["e2e4", "e7e5", "g1f3", "b8c6"]
+
+    def test_the_answer_comes_with_its_lines_and_is_kept(self, client):
+        body = {"moves": self.ITALIAN, "move": "f3e5"}
+        answer = client.post("/api/analyse/why-not", json=body).json()
+        assert answer["verdict"] == "clear" and answer["title"] == "3.Nxe5 is clearly worse"
+        assert answer["points"][0]["text"] == "3.Nxe5 takes a pawn, but 3...Nxe5 takes the knight."
+        assert answer["points"][0]["at"] == 2 and answer["line"][1] == {"uci": "c6e5", "san": "3...Nxe5"}
+        assert answer["better"]
+        kept = client.app.state.why_nots
+        assert len([key for key in kept if key.endswith("|f3e5")]) == 1
+        assert client.post("/api/analyse/why-not", json=body).json() == answer
+        assert not client.app.state.why_nots_wanted
+
+    def test_a_move_that_cannot_be_played(self, client):
+        assert client.post("/api/analyse/why-not", json={"moves": self.ITALIAN, "move": "f3f6"}).status_code == 400
+        assert client.post("/api/analyse/why-not", json={"moves": ["e2e5"], "move": "e7e5"}).status_code == 400
+        over = client.post("/api/analyse/why-not", json={"fen": "8/8/4k3/8/8/4K3/8/8 w - - 0 1", "move": "e3e4"})
+        assert over.status_code == 409 and "The game is over" in over.json()["detail"]
+
+    def test_it_stops_when_the_page_moves_on(self, client, monkeypatch):
+        stopped = []
+
+        async def slow(*_):
+            try:
+                await asyncio.sleep(30)
+            except asyncio.CancelledError:
+                stopped.append(True)
+                raise
+
+        monkeypatch.setattr(analyse, "why_not", slow)
+        messages = [{"type": "http.request", "body": json.dumps({"move": "a2a4"}).encode(), "more_body": False}]
+
+        async def receive():
+            if messages:
+                return messages.pop(0)
+            await asyncio.sleep(0.1)  # long enough for the work to have begun
+            return {"type": "http.disconnect"}
+
+        async def send(_):
+            pass
+
+        scope = {
+            "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "scheme": "http",
+            "path": "/api/analyse/why-not", "raw_path": b"/api/analyse/why-not", "query_string": b"",
+            "headers": [(b"host", b"testserver"), (b"content-type", b"application/json")],
+            "client": ("testclient", 1), "server": ("testserver", 80),
+        }
+        began = time.monotonic()
+        client.portal.call(app, scope, receive, send)
+        assert time.monotonic() - began < 5 and stopped == [True]
+        assert not client.app.state.why_nots_wanted and not any(key.endswith("|a2a4") for key in client.app.state.why_nots)

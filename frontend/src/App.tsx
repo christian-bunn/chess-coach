@@ -17,6 +17,7 @@ const PAGES: Record<string, PageComponent> = {
   '/play': lazy(() => import('./features/play')),
   '/tactics': lazy(() => import('./features/tactics')),
   '/tactics/mistakes': lazy(() => import('./features/mistakes')),
+  '/tactics/finish': lazy(() => import('./features/finish')),
   '/learn': lazy(() => import('./features/learn')),
   '/learn/courses': lazy(() => import('./features/courses')),
   '/learn/endgames': lazy(() => import('./features/endgames')),

@@ -6,11 +6,13 @@ empty and drops out of the plan.
 
 How it chooses, in order:
 1. A real game most days. With 20 minutes a day or less, every third day is a rest from it, to make room for learning.
-2. Reviews that are due, your own mistakes first, for up to about 40% of what's left. A long backlog is spread out.
-3. A few tactics every day, on a theme that's costing games or that the student finds hard, or mixed.
-4. One thing to learn (two on a long day): a course line, a lesson, an endgame or checkmate drill, a vision drill.
+2. A won position from one of their own games to play out again, when one is due, every other day. It's the size of a
+   lesson, so it takes the place of one thing to learn.
+3. Reviews that are due, your own mistakes first, for up to about 40% of what's left. A long backlog is spread out.
+4. A few tactics every day, on a theme that's costing games or that the student finds hard, or mixed.
+5. One thing to learn (two on a long day): a course line, a lesson, an endgame or checkmate drill, a vision drill.
    No new course line while more than a few old ones are due.
-5. More tactics and reviews with whatever time is left.
+6. More tactics and reviews with whatever time is left.
 
 Variety comes from memory, not from dice: what was offered or done in the last week counts against offering it again.
 So the same day always gives the same plan.
@@ -128,6 +130,7 @@ class Opponent:
 @dataclass(frozen=True)
 class Signals:
     mistakes_due: int = 0
+    finish_due: int = 0  # won positions from their own games that they let slip, to play out again
     lines_due: tuple[LinesDue, ...] = ()
     new_line: NewLine | None = None
     openings_due: int = 0  # openings in the repertoire
@@ -146,7 +149,7 @@ class Signals:
 class Task:
     id: str  # the kind, and what it's about if there's a choice: "game", "tactics:fork"
     kind: str  # "mistakes", "lines", "openings", "tactics", "game", "new-line", "lesson", "endgame", "mate",
-    #            "vision" or "run"
+    #            "vision", "run" or "finish"
     title: str
     why: str
     minutes: int  # about
@@ -156,7 +159,7 @@ class Task:
     skip: int = 0  # how many had been done today before the task was made, and so don't count
 
 
-REVIEWS = ("mistakes", "lines", "openings")
+REVIEWS = ("mistakes", "finish", "lines", "openings")
 LEARNING = ("new-line", "lesson", "endgame", "mate", "vision")
 
 
@@ -169,6 +172,8 @@ def _about(kind: str, record: Mapping[str, Any]) -> str | None:
             return "" if did == "mistake" else None
         case "openings":
             return "" if did == "opening" else None
+        case "finish":
+            return "" if did == "finish" else None
         case "tactics":
             return "" if did == "tactic" and detail.get("mode") == "rated" else None
         case "game":
@@ -195,7 +200,7 @@ def _matches(kind: str, of: str, record: Mapping[str, Any]) -> bool:
 
 
 # What tells two of the same thing apart, so that going over one again doesn't count twice.
-_NAMED_BY = {"mistake": "puzzle", "tactic": "puzzle", "line": "line", "opening": "name"}
+_NAMED_BY = {"mistake": "puzzle", "tactic": "puzzle", "line": "line", "opening": "name", "finish": "drill"}
 
 
 def _count(kind: str, of: str, today: Sequence[Mapping[str, Any]], made: str) -> int:
@@ -265,6 +270,11 @@ class _Idea:
         return f"{self.kind}:{self.of}" if self.of else self.kind
 
 
+def _due(count: int, thing: str, amount: int) -> str:
+    waiting = f"{_n(count, thing)} {'is' if count == 1 else 'are'} due"
+    return f"{waiting}. {amount} is plenty for today." if count > amount else f"{waiting}."
+
+
 class _Planner:
     def __init__(self, signals: Signals, profile: Profile, records: Sequence[Mapping[str, Any]], today: date,
                  offered: Mapping[str, Collection[str]], avoid: Collection[str], tz: tzinfo | None):
@@ -319,30 +329,34 @@ class _Planner:
         lately = self._lately("game")
         return 0 not in lately and {1, 2} <= lately
 
+    def finish(self) -> _Idea | None:
+        """A won position they let slip, to play out. One a day at most: it's a game's worth of thinking."""
+        waiting = self.signals.finish_due
+        if waiting <= 0:
+            return None
+        return _Idea("finish", "", "/tactics/finish", self._each("finish"), 1,
+                     lambda n: ("Finish off a win that got away",
+                                f"You were winning it in one of your own games. {_due(waiting, 'position', n)}"))
+
     def reviews(self) -> list[_Idea]:
         """Everything due: the student's own mistakes, then whatever has the most waiting for the longest."""
         s = self.signals
-
-        def due(count: int, thing: str, amount: int, one: str = "is", many: str = "are") -> str:
-            waiting = f"{_n(count, thing)} {one if count == 1 else many} due"
-            return f"{waiting}. {amount} is plenty for today." if count > amount else f"{waiting}."
-
         others = []
         for c in s.lines_due:
             if c.due > 0:
                 others.append(_Idea("lines", c.course, f"/learn/courses/{c.course}", self._each("line"), c.due,
-                                    lambda n, c=c: (f"Review {_n(n, f'{c.name} line')}", due(c.due, "line", n)),
+                                    lambda n, c=c: (f"Review {_n(n, f'{c.name} line')}", _due(c.due, "line", n)),
                                     c.due + self._gap("lines", c.course)))
         if s.openings_due > 0:
             others.append(_Idea("openings", "", "/learn/explorer", self._each("opening"), s.openings_due,
                                 lambda n: (f"Practise {_n(n, 'opening')} from your repertoire",
-                                           due(s.openings_due, "opening", n)),
+                                           _due(s.openings_due, "opening", n)),
                                 s.openings_due + self._gap("openings")))
         others.sort(key=lambda idea: -idea.score)
         if s.mistakes_due > 0:
             others.insert(0, _Idea("mistakes", "", "/tactics/mistakes", self._each("mistake"), s.mistakes_due,
                                    lambda n: (f"Fix {_n(n, 'mistake')} from your own games",
-                                              due(s.mistakes_due, "position", n))))
+                                              _due(s.mistakes_due, "position", n))))
         return others
 
     def tactics(self) -> list[_Idea]:
@@ -465,25 +479,36 @@ class _Planner:
         for_tactics = math.ceil(FEWEST_TACTICS * tactics[0].each) if tactics else 0
 
         reviews = [idea for idea in self.reviews() if idea.id not in kept_ids]
+        long_day = self.profile.minutes >= 45
+        finish = self.finish() if "finish" not in kept_kinds else None
+        if finish and self._gap("finish") > 1 and finish.id not in self.avoid:
+            # Not if that and a few tactics would be the whole of a very short day.
+            beside = spare() - for_tactics - finish.each
+            if len(keep) + len(chosen) + 2 >= MIN_TASKS or any(idea.each <= beside for idea in reviews):
+                take(finish, spare() - for_tactics)
+        finishing = "finish" in kept_kinds or any(idea is finish for idea, _ in chosen)
+
         share = max(2.0, spare() * (0.5 if self.profile.focus == "blunders" else 0.4))
-        # Two kinds of review at most to begin with, and the first leaves some of the time to the second.
-        for i, idea in enumerate(reviews[:2]):
-            leave_some = i == 0 and len(reviews) > 1 and share >= idea.each + reviews[1].each
+        # Two kinds of review at most to begin with, and the first leaves some of the time to the second. (A won position
+        # is one of the two on a long day, so that there's still a place for something new.)
+        first = reviews[:1 if long_day and finishing else 2]
+        for i, idea in enumerate(first):
+            leave_some = i == 0 and len(first) > 1 and share >= idea.each + reviews[1].each
             share -= take(idea, min(share * 0.6 if leave_some else share, spare() - for_tactics))
 
         if tactics:
             take(tactics[0], for_tactics)
 
         learning = [idea for idea in self.learning() if idea.id not in kept_ids]
-        wanted = 2 if self.profile.minutes >= 45 else 1
-        wanted -= sum(t.kind in LEARNING for t in keep)
+        wanted = 2 if long_day else 1
+        wanted -= sum(t.kind in LEARNING for t in keep) + finishing  # which takes about as long
         for idea in learning:
             if wanted > 0 and take(idea, spare()):
                 wanted -= 1
 
         # Whatever else there is, if that's too few tasks, or once they've grown and there's still time left: more
         # reviews, a game on a rest day, more to learn, or a second set of puzzles.
-        others = [*reviews, *([game] if game else ()), *learning, *tactics[1:2]]
+        others = [*reviews, *([finish] if finish else ()), *([game] if game else ()), *learning, *tactics[1:2]]
 
         def add(needed: Callable[[], bool]) -> None:
             for idea in others:
@@ -584,7 +609,7 @@ def view(plan: Plan, records: Sequence[Mapping[str, Any]], signals: Signals | No
     today = [r for day, r in dated(records, tz) if day.isoformat() == plan.day]
     due = None
     if signals is not None:
-        due = {"mistakes": signals.mistakes_due, "openings": signals.openings_due,
+        due = {"mistakes": signals.mistakes_due, "finish": signals.finish_due, "openings": signals.openings_due,
                **{f"lines:{c.course}": c.due for c in signals.lines_due}}
 
     def show(task: Task) -> dict[str, Any] | None:

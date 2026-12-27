@@ -61,6 +61,12 @@ export default function ProgressPage() {
             {...shared} name="Game accuracy" series={charts.accuracy} average={charts.accuracy_average} unit="%" span={30} limits={[0, 100]}
             none={<>Finish a <Link to="/play/new">game</Link> to see how close your moves were to the engine's.</>}
           />
+          {charts.threats && charts.threats.points.length > 0 && (
+            <Chart
+              {...shared} name="Threats spotted" series={charts.threats} average={charts.threats_average} unit="%" span={30}
+              limits={[0, 100]} none={null}
+            />
+          )}
           {charts.survival.points.length > 1 && (
             <Chart {...shared} name="Survival, best run of the day" series={charts.survival} span={10} none={null} />
           )}

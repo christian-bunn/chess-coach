@@ -194,6 +194,20 @@ def test_history(client):
     assert client.get("/api/tactics/history", params={"only": "lucky"}).status_code == 422
 
 
+def test_a_line_seen_in_full_is_kept_with_the_result(client):
+    ids = [p.id for p in load_puzzles().all[400:404]]
+    plain = answer(client, {"id": ids[0]})
+    seen = answer(client, {"id": ids[1]}, calculated=True)
+    assert set(plain) == set(seen) and seen["change"] > 0
+    # Only a clean solve can have been.
+    answer(client, {"id": ids[2]}, hinted=True, calculated=True)
+    answer(client, {"id": ids[3]}, solved=False, calculated=True)
+    details = [r["detail"] for r in client.app.state.activity.records()]
+    assert ["calculated" in d for d in details] == [False, True, False, False] and details[1]["calculated"] is True
+    entries = client.get("/api/tactics/history").json()["entries"]
+    assert [e["calculated"] for e in entries] == [False, False, True, False]
+
+
 def test_puzzle_of_the_day(client):
     found = client.get("/api/tactics/daily").json()
     assert set(found) == {"puzzle", "done"} and found["done"] is False

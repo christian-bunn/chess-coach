@@ -183,7 +183,8 @@ async def history(
 ) -> dict:
     """The puzzles that have been answered, the last one first: one entry for each time. `missed` is anything but
     solved at the first try, as in the log; `hinted` picks out the ones found with a hint (the log has said so only
-    since late December 2026, so an older one with a hint reads as missed). `total` is how many there are of the
+    since late December 2026, so an older one with a hint reads as missed); `calculated` the ones whose whole line was entered
+    before a piece moved. `total` is how many there are of the
     kind asked for."""
     store = _store(request)
     entries = [
@@ -196,7 +197,7 @@ async def history(
             {
                 "at": r["at"], "ok": bool(r["ok"]), "seconds": r.get("seconds"), "mode": r["detail"].get("mode"),
                 "again": bool(r["detail"].get("again")), "hinted": bool(r["detail"].get("hinted")),
-                "puzzle": _brief(puzzle),
+                "calculated": bool(r["detail"].get("calculated")), "puzzle": _brief(puzzle),
             }
             for r, puzzle in entries[offset:offset + limit]
         ],
@@ -251,6 +252,7 @@ class ResultIn(BaseModel):
     mode: Literal["rated", "theme", "survival", "sprint"]
     solved: bool  # every move right at the first try
     hinted: bool = False
+    calculated: bool = False  # the whole line was entered before a piece moved
     seconds: float | None = Field(None, ge=0, le=86400)
     theme: list[str] = Field(default_factory=list, max_length=20)  # theme mode: what's being practised
     level: Level = "normal"  # rated mode: how hard the next one should be
@@ -265,9 +267,12 @@ async def result(pid: str, body: ResultIn, request: Request) -> dict:
     recorded = store.record(pid, body.mode, body.solved, body.hinted)
     rating = {"rating": recorded.rating} if body.mode == "rated" else {}
     hinted = {"hinted": True} if body.solved and body.hinted else {}  # found, with help: not a miss, not a clean solve
+    # Only a clean solve can have been seen in full beforehand.
+    calculated = {"calculated": True} if body.calculated and body.solved and not body.hinted else {}
     activity(request).add(
         "tactic", ok=body.solved and not body.hinted, seconds=body.seconds,
         puzzle=pid, puzzle_rating=puzzle.rating, themes=list(puzzle.themes), mode=body.mode, **rating, **again, **hinted,
+        **calculated,
     )
     return {**asdict(recorded), "next": _next(request, tags, body.level) if body.more else None}
 

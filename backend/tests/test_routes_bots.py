@@ -143,6 +143,18 @@ def test_coached_games_are_kept_but_dont_move_the_rating(client):
     assert routes.rating_history(client.app.state) == []
 
 
+def test_the_threats_a_coached_game_asked_about(client):
+    moves = ucis(SIX_MOVES)
+    records = client.app.state.activity.records
+    client.post("/api/bots/games", json=finished(moves, mode="coached", threats_asked=7, threats_spotted=5))
+    assert (records()[0]["detail"]["threats"], records()[0]["detail"]["threats_spotted"]) == (7, 5)
+    # A page that miscounts doesn't lose the game, and one that asked nothing (or is older) leaves nothing behind.
+    client.post("/api/bots/games", json=finished(moves, id="game-0002", threats_asked=1, threats_spotted=2))
+    assert records()[1]["detail"]["threats_spotted"] == 1
+    client.post("/api/bots/games", json=finished(moves, id="game-0003"))
+    assert "threats" not in records()[2]["detail"] and "threats_spotted" not in records()[2]["detail"]
+
+
 def test_only_the_students_own_moves_count_after_a_set_position(client):
     moves = ucis(SIX_MOVES) + ["d1d4", "d8e7"]
     body = finished(moves, set_plies=4, started_from="Scotch Game")

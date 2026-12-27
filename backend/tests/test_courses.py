@@ -6,7 +6,8 @@ import pytest
 
 from app import courses as module
 from app.courses import (
-    DATA, CourseProgress, courses, line_id, moved_lines, next_up, parse, problems, successor, unfinished,
+    DATA, CourseProgress, GamesLookedAt, courses, line_id, look_at_games, moved_lines, next_up, parse, parting, problems,
+    successor, unfinished,
 )
 
 SMALL = """[Event "Main"]
@@ -259,6 +260,184 @@ def test_what_to_do_next(tmp_path):
             progress[c.id].learn(line.id)
             progress[c.id].review(line.id, 0)
     assert following() is None
+
+
+# --------------------------------------------------------------------------------- the courses in real games
+
+JAENISCH = "e4 e5 Nf3 Nc6 c3 Nf6 d4 Nxe4 d5 Ne7 Nxe5".split()
+KNIGHTS, ONE_PAIR, D6 = "3dc41a6dd764", "a7eb0b7a7ed0", "0265f2283c27"  # the three lines that go through there
+
+
+@pytest.fixture
+def clock():
+    return [datetime(2026, 12, 1, 9, tzinfo=UTC)]
+
+
+@pytest.fixture
+def progress(tmp_path, clock):
+    return {c.id: CourseProgress.load(tmp_path / f"{c.id}.json", clock=lambda: clock[0]) for c in courses()}
+
+
+def test_a_game_the_student_left(progress):
+    game = moves_of(*JAENISCH[:8], "Bd3", "d5")
+    found = parting(game, "white", progress)
+    assert (found.who, found.ply, found.followed, found.played) == ("you", 8, 4, "f1d3")
+    [move] = found.expected
+    assert (move.san, move.uci) == ("d5", "d4d5") and move.why.startswith("This is the point of the opening.")
+    # Five lines go through there. With none of them learned, the course's first is the one to practise.
+    assert len(found.lines) == 5 and found.lines[0].line == KNIGHTS
+    assert not found.begun and not any(line.learned for line in found.lines) and not found.reordered
+
+    # It's about the lines that have been learned, the one due soonest first.
+    progress["ponziani"].learn(D6)
+    progress["ponziani"].review(D6, 0)
+    progress["ponziani"].learn(ONE_PAIR)
+    found = parting(game, "white", progress)
+    assert found.begun and [(line.line, line.learned) for line in found.lines] == [(ONE_PAIR, True), (D6, True)]
+    assert parting(game, "white", progress, practise=D6).lines[0].line == D6
+
+
+def test_a_game_the_opponent_left(progress):
+    progress["ponziani"].learn(D6)
+    found = parting(moves_of(*JAENISCH, "c5", "d6"), "white", progress)
+    assert (found.who, found.ply, found.followed, found.played) == ("opponent", 11, 6, "c7c5")
+    # What the course has there is said in full, though only one of those lines has been learned.
+    assert {m.san for m in found.expected} == {"d6", "Ng6"} and [line.line for line in found.lines] == [D6]
+
+
+def test_a_whole_line_and_a_game_that_stopped_inside_one(progress):
+    line = module.course("ponziani").line(KNIGHTS)
+    found = parting((*line.moves, "c7c6"), "white", progress)
+    assert (found.who, found.ply, found.followed) == ("whole", 17, 9)
+    assert found.played is None and found.expected == () and [there.title for there in found.lines] == [line.title]
+    found = parting(line.moves[:9], "white", progress)
+    assert (found.who, found.ply, found.played) == ("ended", 9, None)
+
+
+def test_a_game_that_never_entered_a_course(progress):
+    assert parting((), "white", progress) is None
+    assert parting(moves_of("b3", "e5", "Bb2"), "white", progress) is None
+    assert parting(moves_of("e4", "e5", "f4", "exf4"), "white", progress) is None  # one move isn't following it
+    assert parting(moves_of("e4", "e5", "Nf3", "f5"), "white", progress).who == "opponent"
+
+
+def test_blacks_courses(progress):
+    found = parting(moves_of("e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6"), "black", progress)
+    assert (found.who, found.ply, found.followed, found.played) == ("you", 5, 2, "g8f6")
+    assert [m.san for m in found.expected] == ["Bc5"] and {line.course for line in found.lines} == {"black-e5"}
+    found = parting(moves_of("e4", "e5", "Nf3", "Nc6", "h3", "Nf6"), "black", progress)
+    assert (found.who, found.followed, found.played) == ("opponent", 2, "h2h3")
+
+
+def test_two_courses_that_share_a_start(progress):
+    game = moves_of("e4", "e5", "Nf3", "Nc6", "Bb5", "a6")
+    found = parting(game, "white", progress)
+    assert [m.san for m in found.expected] == ["c3", "Bc4"]
+    # Once one of them is under way, it's the one that counts, whether or not the line itself has been learned.
+    progress["italian"].learn(module.course("italian").lines[0].id)
+    found = parting(game, "white", progress)
+    assert [m.san for m in found.expected] == ["Bc4"] and {line.course for line in found.lines} == {"italian"}
+    # Going into another course isn't leaving.
+    progress["ponziani"].learn(KNIGHTS)
+    found = parting(moves_of("e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5", "b4"), "white", progress)
+    assert (found.who, found.ply) == ("you", 6) and {line.course for line in found.lines} == {"italian"}
+
+
+def test_another_order_of_moves_hasnt_left(progress):
+    found = parting(moves_of("d4", "Nf6", "Bf4", "d5", "Nf3", "e6", "e3", "a6"), "white", progress)
+    assert (found.who, found.ply, found.followed) == ("opponent", 7, 4) and found.reordered
+    assert {line.course for line in found.lines} == {"london"}
+
+
+class Games:
+    """The library as the courses see it."""
+
+    def __init__(self):
+        self.kept = []
+
+    def add(self, *sans, source="app", color="white", fen=None, given=0):
+        gid = f"{len(self.kept):012x}"
+        moves = list(moves_of(*sans))
+        plies = [{"uci": uci, "grade": None if i < given else {"san": ""}} for i, uci in enumerate(moves)]
+        self.kept.insert(0, {"id": gid, "source": source, "color": color, "set_position": fen is not None, "moves": moves,
+                             "snapshot": {"plies": plies, "fen": fen}})
+        return gid
+
+    def list(self):
+        return [{**g, "moves": len(g["moves"])} for g in self.kept]
+
+    def get(self, gid):
+        return next((g for g in self.kept if g["id"] == gid), None)
+
+
+@pytest.fixture
+def learned(progress, clock):
+    """The Ponziani, with one line learned, played well twice, and not due until the 5th."""
+    ponziani = progress["ponziani"]
+    ponziani.learn(KNIGHTS)
+    ponziani.review(KNIGHTS, 0)
+    clock[0] += timedelta(days=1)
+    ponziani.review(KNIGHTS, 0)
+    assert ponziani.lines[KNIGHTS].due.startswith("2026-12-05")
+    return ponziani
+
+
+LEFT = (*JAENISCH[:8], "Bd3", "d5")
+
+
+def test_a_line_left_in_a_game_comes_back_once(tmp_path, clock, progress, learned):
+    games, path = Games(), tmp_path / "looked.json"
+    games.add(*LEFT)
+    looked = GamesLookedAt.load(path)
+    before = learned.path.read_text()
+    look_at_games(games, looked, progress)  # the games there already are only noted
+    assert learned.path.read_text() == before and looked.slips == []
+
+    gid = games.add(*LEFT)
+    look_at_games(games, looked, progress)
+    line = learned.lines[KNIGHTS]
+    assert line.due == "2026-12-03T03:00:00+00:00" and (line.streak, line.lapses, line.reviews) == (0, 1, 2)
+    assert [(s.game, s.line, s.due) for s in looked.slips] == [(gid, KNIGHTS, line.due)]
+    assert looked.slip(moves_of(*LEFT), "white").game == gid and looked.slip(moves_of(*LEFT), "black") is None
+
+    # Never again for the same game: not on the next look, and not after a restart.
+    clock[0] += timedelta(days=1)
+    learned.review(KNIGHTS, 0)
+    after = learned.path.read_text()
+    look_at_games(games, looked, progress)
+    again = GamesLookedAt.load(path)
+    assert again == looked
+    look_at_games(games, again, progress)
+    assert learned.path.read_text() == after
+
+
+def test_what_doesnt_bring_a_line_back(tmp_path, progress, learned):
+    games = Games()
+    looked = GamesLookedAt.load(tmp_path / "looked.json")
+    look_at_games(games, looked, progress)
+    before = learned.path.read_text()
+    whole = module.course("ponziani").line(KNIGHTS).sans
+    games.add(*LEFT, source="lichess")
+    games.add(*JAENISCH, "c5", "d6")  # the opponent left
+    games.add(*whole, "c6", "Nd2")  # followed to its end
+    games.add(*JAENISCH[:5], "d5", "exd5")  # a line that hasn't been learned
+    games.add("e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6", "d3")  # another course
+    games.add(*LEFT, fen=chess.STARTING_FEN)  # a position that was set up
+    games.add(*LEFT, given=9)  # played on from there: the move that left was there already
+    games.kept.insert(0, {**games.kept[0], "id": "f" * 12, "moves": ["e2e5"]})  # and one that makes no sense
+    look_at_games(games, looked, progress)
+    assert learned.path.read_text() == before and looked.slips == []
+    assert len(looked.seen) == len(games.kept) - 1  # all but the imported one
+
+
+def test_a_line_due_already_isnt_put_off(tmp_path, progress, learned, clock):
+    games = Games()
+    looked = GamesLookedAt.load(tmp_path / "looked.json")
+    look_at_games(games, looked, progress)
+    clock[0] += timedelta(days=9)
+    games.add(*LEFT)
+    look_at_games(games, looked, progress)
+    assert learned.lines[KNIGHTS].due.startswith("2026-12-05") and learned.lines[KNIGHTS].streak == 0
 
 
 # ------------------------------------------------------------------------------------------- the courses shipped

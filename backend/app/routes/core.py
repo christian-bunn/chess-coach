@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from ..advice import HINT_LEVELS, hint
+from ..advice import HINT_LEVELS, Threatened, also_loose, hint, threat_holds, whats_threatened
 from ..bots import BOTS, DEFAULT_BOT, choose_move, find_bot
 from ..coach import describe_opponent_move, describe_user_move
 from ..engine import Analysis, EngineService
@@ -24,6 +24,9 @@ from ..speech import MAX_TEXT, Speech
 from .common import MovesIn, engine_service, grade_played, replay
 
 router = APIRouter()
+
+# The longest look at another piece that might be a right answer to a threat check, in seconds: the student is waiting.
+ALSO_TIME = 0.2
 
 
 class BotMoveIn(MovesIn):
@@ -158,6 +161,30 @@ async def threat(body: MovesIn, request: Request) -> ThreatOut | None:
     passed = board.copy(stack=False)
     passed.push(chess.Move.null())
     return ThreatOut(found.move.uci(), passed.san(found.move))
+
+
+@router.post("/api/threat-check")
+async def threat_check(body: MovesIn, request: Request) -> list[Threatened]:
+    """What the move just played threatens, for asking the student to find it before they reply: the threat itself, and
+    after it anything else that could be taken for as much. Empty when there's nothing real to ask about."""
+    board = replay(body.moves, body.fen)
+    if _is_over(board):
+        return []
+    engines = engine_service(request)
+    line = await engines.threat(board)
+    found = whats_threatened(board, line)
+    if found is None or not threat_holds(board, line):
+        return []
+    passed = board.copy(stack=False)
+    passed.push(chess.Move.null())
+    passed = chess.Board(passed.fen())  # engines don't take a pass in a list of moves
+    threats = [found]
+    for captures in also_loose(board, found):
+        weighed = await engines.weigh(passed, captures, time=ALSO_TIME)
+        other = whats_threatened(board, weighed[0]) if weighed else None
+        if other and (other.mate or other.gain >= found.gain) and threat_holds(board, weighed[0]):
+            threats.append(other)
+    return threats
 
 
 @router.post("/api/grade")

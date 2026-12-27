@@ -16,6 +16,10 @@ run brings it back later than last time (a day, then 3 days, a week, ...), and a
 day. Running a line that isn't due doesn't change its schedule. Progress is kept as JSON in the progress folder,
 one file per course.
 
+The student's games are read against the courses too (see `parting`): how far a game followed them, and who left. When
+a game played here shows the student leaving a line they had learned, that line comes back the next day, as it does
+after a mistake in a run (see `look_at_games`).
+
 A line's id comes from its moves, so when a course is rewritten its old lines' ids mean nothing in the new one.
 data/courses/moved.json says which new line, if any, carries on each old one, and a progress file moves over when
 it's loaded: nothing the student has learned is lost.
@@ -24,12 +28,15 @@ it's loaded: nothing the student has learned is lost.
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
+from threading import RLock
+from typing import Any, Protocol
 
 import chess
 import chess.pgn
@@ -37,11 +44,15 @@ import chess.pgn
 from .puzzles import INTERVALS, MASTERED_STREAK, due_after
 from .storage import fill, iso, opened, read_json, write_json
 
+log = logging.getLogger(__name__)
+
 DATA = Path(__file__).resolve().parents[1] / "data" / "courses"
 TRAP_NAGS = frozenset({chess.pgn.NAG_MISTAKE, chess.pgn.NAG_BLUNDER})
 # How the comments on a line's last move that are about the whole line begin.
 TITLE = "Line:"
 CLOSING = "From here:"
+# A game has to follow a course for this many of the student's own moves before there's anything to say about it.
+FOLLOWED = 2
 # How long a line may be, in the student's moves: long enough to reach a plan, short enough to remember.
 SHORTEST, LONGEST = 5, 10
 
@@ -312,6 +323,18 @@ class CourseProgress:
         self._save()
         return line, True
 
+    def slip(self, lid: str) -> LineProgress | None:
+        """The student left a line they had learned in a real game: it comes back the next day, as after a mistake
+        in a run, or when it was due already if that's sooner. None if it isn't learned."""
+        line = self.lines.get(lid)
+        if line is None:
+            return None
+        line.streak = 0
+        line.lapses += 1
+        line.due = min(line.due, due_after(self.clock(), INTERVALS[0]))
+        self._save()
+        return line
+
     def forget(self, lid: str) -> bool:
         """Put a line back to new."""
         if self.lines.pop(lid, None) is None:
@@ -395,3 +418,199 @@ def next_up(progress: Mapping[str, CourseProgress], among: Iterable[Course] | No
     None when everything is learned and nothing is due."""
     found = tuple(courses() if among is None else among)
     return next(iter(due_lines(progress, found)), None) or next_new(progress, found)
+
+
+# ------------------------------------------------------------------------------- the courses in real games
+
+
+@dataclass(frozen=True)
+class Place:
+    """A position in a line: the one after its first `at` moves."""
+
+    course: Course
+    line: CourseLine
+    at: int
+
+
+@dataclass(frozen=True)
+class CourseMove:
+    """A move the courses have in a position."""
+
+    uci: str
+    san: str
+    why: str  # the course's own words for it: the written note, or the engine's if there isn't one
+
+
+@dataclass(frozen=True)
+class LineThere:
+    """A line that goes through the last position a game had in common with the courses."""
+
+    course: str  # its id
+    name: str
+    line: str  # the line's id
+    title: str
+    learned: bool
+
+
+@dataclass(frozen=True)
+class Parting:
+    """Where a game and the courses parted."""
+
+    # "you" or "opponent" played a move no line has there; "whole": the game went right through a line; "ended": the
+    # game stopped while it was still in one.
+    who: str
+    ply: int  # how many of the game's moves (both sides') the courses have; the move that left is the next one
+    followed: int  # how many of those were the student's
+    reordered: bool  # the game got there by another order of moves than the lines have
+    played: str | None  # the move that left (UCI)
+    expected: tuple[CourseMove, ...]  # what the courses have there instead; none after a whole line
+    begun: bool  # the student has learned a line of the courses it's about
+    lines: tuple[LineThere, ...]  # the lines that go through there, the one to practise first
+
+
+@cache
+def _places(among: tuple[Course, ...], side: str) -> Mapping[str, tuple[Place, ...]]:
+    """Every position in the courses for `side`, and where in their lines it comes up."""
+    found: dict[str, list[Place]] = {}
+    for c in among:
+        if c.side != side:
+            continue
+        for line in c.lines:
+            board = chess.Board()
+            found.setdefault(board.epd(), []).append(Place(c, line, 0))
+            for at, uci in enumerate(line.moves, start=1):
+                board.push_uci(uci)
+                found.setdefault(board.epd(), []).append(Place(c, line, at))
+    return {key: tuple(places) for key, places in found.items()}
+
+
+def parting(moves: Sequence[str], side: str, progress: Mapping[str, CourseProgress],
+            among: Iterable[Course] | None = None, practise: str | None = None) -> Parting | None:
+    """Where a game (UCI moves, from the normal start) parted from the courses for the student's `side`. None if it
+    never really entered one: fewer than FOLLOWED of the student's own moves are in it.
+
+    Positions are compared, not the order of moves, as in `problems`: a game that comes back into a course by another
+    order of moves hasn't left it, so it's the last position they share that counts. Where several lines go through
+    that position, it's about the ones the student has learned; if there are none, the ones in a course they've begun;
+    and otherwise all of them. `practise` is the id of the line to put first, if it's one of those.
+    """
+    index = _places(tuple(courses() if among is None else among), side)
+    board, shared, places = chess.Board(), 0, ()
+    for ply, uci in enumerate(moves, start=1):
+        board.push_uci(uci)
+        if here := index.get(board.epd()):
+            shared, places = ply, here
+    followed = (shared + 1) // 2 if side == "white" else shared // 2
+    if followed < FOLLOWED:
+        return None
+
+    def learned(p: Place) -> LineProgress | None:
+        return progress[p.course.id].lines.get(p.line.id) if p.course.id in progress else None
+
+    begun = {p.course.id for p in places
+             if p.course.id in progress and any(line.id in progress[p.course.id].lines for line in p.course.lines)}
+    about = [p for p in places if learned(p)] or [p for p in places if p.course.id in begun] or list(places)
+    ends = [p for p in about if p.at == len(p.line.moves)]
+    about = ends or about
+    # The one to practise is the one due soonest; of new ones, the first in its course.
+    about.sort(key=lambda p: (p.line.id != practise, entry.due if (entry := learned(p)) else ""))
+
+    # Everything those courses have there, learned or not: what they say about a reply mustn't depend on that.
+    theirs = {p.course.id for p in about}
+    expected: dict[str, CourseMove] = {}
+    for p in () if ends else (*about, *(p for p in places if p.course.id in theirs and p.at < len(p.line.moves))):
+        why = (p.line.ideas[p.at:p.at + 1] or ("",))[0] or (p.line.notes[p.at:p.at + 1] or ("",))[0]
+        expected.setdefault(p.line.moves[p.at], CourseMove(p.line.moves[p.at], p.line.sans[p.at], why))
+    if ends:
+        who = "whole"
+    elif shared == len(moves):
+        who = "ended"
+    else:
+        who = "you" if (shared % 2 == 0) == (side == "white") else "opponent"
+    return Parting(
+        who=who, ply=shared, followed=followed,
+        reordered=not any(p.line.moves[:p.at] == tuple(moves[:shared]) for p in about),
+        played=moves[shared] if who in ("you", "opponent") else None,
+        expected=tuple(expected.values()),
+        begun=any(p.course.id in begun for p in about),
+        lines=tuple(LineThere(p.course.id, p.course.name, p.line.id, p.line.title, learned(p) is not None) for p in about),
+    )
+
+
+class Library(Protocol):
+    """What's needed of the student's games (app/background.py's GameLibrary)."""
+
+    def list(self) -> list[dict[str, Any]]: ...
+    def get(self, gid: str) -> dict[str, Any] | None: ...
+
+
+@dataclass
+class Slip:
+    """A learned line the student left in a game played here, and when that brought it back."""
+
+    game: str  # its id in the library
+    moves: str  # line_id of the game's moves, to know it again by them
+    course: str
+    line: str
+    due: str
+
+
+@dataclass
+class GamesLookedAt:
+    """Which of the games played here have been read against the courses, so that each one counts once."""
+
+    path: Path
+    seen: set[str] | None = None  # None before the first look
+    slips: list[Slip] = field(default_factory=list)
+    lock: RLock = field(default_factory=RLock, compare=False)
+
+    @classmethod
+    def load(cls, path: Path) -> GamesLookedAt:
+        seen, slips = opened(path, {}, lambda data: (
+            set(data["seen"]) if "seen" in data else None, [fill(Slip, s) for s in data.get("slips", [])]))
+        return cls(path, seen, slips)
+
+    def _save(self) -> None:
+        write_json(self.path, {"version": 1, "seen": sorted(self.seen or ()), "slips": [asdict(s) for s in self.slips]})
+
+    def slip(self, moves: Sequence[str], side: str) -> Slip | None:
+        """The line that a game with these moves brought back, if it did."""
+        key = line_id(tuple(moves))
+        return next((s for s in reversed(self.slips)
+                     if s.moves == key and (c := course(s.course)) is not None and c.side == side), None)
+
+
+def _own_move(game: Mapping[str, Any], ply: int) -> bool:
+    """Whether the move at 0-based `ply` was really played in this game. One played on from a position (the end of a
+    course line, say) starts with moves that were there already, and those were never graded."""
+    return any(p.get("grade") for p in game["snapshot"]["plies"][:ply + 1])
+
+
+def look_at_games(library: Library, looked: GamesLookedAt, progress: Mapping[str, CourseProgress]) -> None:
+    """Read the games played here since the last look against the courses. One where the student left a line they had
+    learned brings that line back (see CourseProgress.slip). The very first look changes nothing: it only notes the
+    games there are, and it starts from there. Imported games never count: bringing in a few hundred old ones would
+    turn the whole course over."""
+    with looked.lock:
+        played = [g for g in library.list() if g.get("source") == "app"]
+        if looked.seen is None:
+            looked.seen = {g["id"] for g in played}
+            looked._save()
+            return
+        for summary in reversed([g for g in played if g["id"] not in looked.seen]):  # the oldest first
+            looked.seen.add(summary["id"])
+            found = None
+            try:
+                game = None if summary.get("set_position") else library.get(summary["id"])
+                if game is not None:
+                    found = parting(game["moves"], game["color"], progress)
+                    if found and not (found.who == "you" and found.lines[0].learned and _own_move(game, found.ply)):
+                        found = None
+            except (KeyError, TypeError, ValueError, AttributeError):
+                log.warning("Can't read the game %s against the courses; leaving it out", summary["id"])
+            # Noted before anything is changed, so that however it's cut short, no game counts twice.
+            looked._save()
+            if found and (entry := progress[found.lines[0].course].slip(found.lines[0].line)):
+                there = found.lines[0]
+                looked.slips.append(Slip(summary["id"], line_id(tuple(game["moves"])), there.course, there.line, entry.due))
+                looked._save()

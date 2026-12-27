@@ -94,3 +94,33 @@ export interface Threat {
 }
 export const fetchThreat = (moves: string[], fen?: string, signal?: AbortSignal) =>
   request<Threat | null>('/threat', { moves, fen }, signal)
+
+/** Why not this move? (backend/app/why_not.py) */
+export interface WhyNot {
+  /** "only": the only legal move. "still": worse, but it still wins. "lost": worse, but the game was lost already. */
+  verdict: 'only' | 'best' | 'equal' | 'little' | 'clear' | 'still' | 'lost'
+  /** "17.Qh5 is clearly worse" */
+  title: string
+  points: WhyNotPoint[]
+  /** The move, the engine's best answer to it, and what follows. */
+  line: LineMove[]
+  /** What the engine would play, with its line. Empty if that's the move asked about. */
+  better: LineMove[]
+}
+export interface LineMove {
+  uci: string
+  /** "17...Nxh5" */
+  san: string
+}
+/** Part of the answer, and the position it's about: `at` moves along one of the two lines. */
+export interface WhyNotPoint {
+  text: string
+  line: 'asked' | 'better'
+  at: number
+  squares: string[]
+  /** What's threatened there, as moves to draw. */
+  arrows: [string, string][]
+}
+/** The answer about `move` (UCI) in the position after `moves`. It takes the engine a few seconds the first time. */
+export const fetchWhyNot = (moves: string[], move: string, fen?: string, signal?: AbortSignal) =>
+  request<WhyNot>('/analyse/why-not', { moves, fen, move }, signal)

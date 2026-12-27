@@ -295,6 +295,17 @@ def test_accuracy_and_runs():
     assert charts(many, tz=UTC)["accuracy_average"].latest == sum(range(55, 65)) / 10  # the last ten only
 
 
+def test_threats_spotted():
+    records = [on(back(3), kind="game", accuracy=60, threats=4, threats_spotted=3),
+               on(back(2), kind="game", accuracy=70, threats=1, threats_spotted=1),  # too few to say anything
+               on(back(2), kind="game", accuracy=70),  # none asked: a graded game, or checks switched off
+               on(back(1), kind="game", accuracy=80, threats=5, threats_spotted=0)]
+    c = charts(records, tz=UTC)
+    assert [(p.day, p.value) for p in c["threats"].points] == [(back(3), 75), (back(1), 0)]
+    assert [p.value for p in c["threats_average"].points] == [75, 37.5]
+    assert charts([], tz=UTC)["threats"].points == ()
+
+
 # --- milestones ------------------------------------------------------------------------------------------------
 
 EVERYTHING = Facts(mistakes_fixed=0, courses=(CourseState("Ponziani", 10, 4, 1),), mates=frozenset({"a", "b"}),

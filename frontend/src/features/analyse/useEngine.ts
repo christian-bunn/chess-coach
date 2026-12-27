@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type Analysis } from '../../api'
-import { fetchThreat, lookDeeper, type Threat } from './api'
+import { fetchThreat, fetchWhyNot, lookDeeper, type Threat, type WhyNot } from './api'
 
 const keyOf = (moves: string[], fen?: string) => `${fen ?? ''}|${moves.join(',')}`
 
@@ -100,4 +100,35 @@ export function useThreat(moves: string[], fen: string | undefined, on: boolean)
     }
   }, [key, on])
   return { threat: on ? known.current.get(key) : undefined, error: failed?.key === key ? failed.error : null }
+}
+
+/** Why not `move` (UCI) in the position after `moves`? Nothing is asked while it's null, and an answer is only ever
+ * given for the question it belongs to. It doesn't matter whether the engine's own panel is shown: this was asked for. */
+export function useWhyNot(moves: string[], fen: string | undefined, move: string | null) {
+  const key = move && `${keyOf(moves, fen)}|${move}`
+  const known = useRef(new Map<string, WhyNot>())
+  const [, arrived] = useState(0)
+  const [failed, setFailed] = useState<{ key: string; error: string } | null>(null)
+  const [tries, setTries] = useState(0)
+  useEffect(() => {
+    if (!key || !move || known.current.has(key)) return
+    const controller = new AbortController()
+    setFailed(null)
+    fetchWhyNot(moves, move, fen, controller.signal).then(
+      (found) => {
+        if (controller.signal.aborted) return
+        known.current.set(key, found)
+        arrived((n) => n + 1)
+      },
+      (e: Error) => {
+        if (!controller.signal.aborted) setFailed({ key, error: e.message })
+      },
+    )
+    return () => controller.abort()
+  }, [key, tries])
+  return {
+    answer: key ? known.current.get(key) ?? null : null,
+    error: key && failed?.key === key ? failed.error : null,
+    retry: () => setTries((n) => n + 1),
+  }
 }

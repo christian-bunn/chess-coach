@@ -53,6 +53,8 @@ export interface Answer {
   solved: boolean
   hinted: boolean
   seconds: number
+  /** The whole line was entered before a piece moved. Left out otherwise. */
+  calculated?: boolean
 }
 
 export interface Recorded {
@@ -103,6 +105,8 @@ export interface HistoryEntry {
   again: boolean
   /** Found, but with a hint. (Older entries don't say, and read as missed.) */
   hinted?: boolean
+  /** The whole line was entered before a piece moved. (Older entries don't say.) */
+  calculated?: boolean
   puzzle: TacticsPuzzle
 }
 

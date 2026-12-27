@@ -6,7 +6,10 @@ import { usePrefs } from '../../prefs'
 import { Link, navigate } from '../../router'
 import { useApp } from '../../state'
 import { Button, Failed, Loading, Page } from '../../ui'
+import { typeKey } from '../lessons/typed'
 import type { Answer, FullPuzzle, Recorded } from './api'
+import { CalculateSwitch, MoveNumbers } from './Calculate'
+import { calculatesFirst, keepCalculating } from './entered'
 import { MissedPuzzles, again, setOf, towards, type Restart } from './MissedPuzzles'
 import { PuzzlePanel, firstHint } from './PuzzlePanel'
 import { RatingBadge, type OwnRating } from './RatingBadge'
@@ -15,7 +18,8 @@ import { usePuzzle, type Solver } from './usePuzzle'
 import { useWhy } from './useWhy'
 
 type Mark = 'good' | 'half' | 'bad'
-interface Result { puzzle: FullPuzzle; mark: Mark }
+/** `whole`: the whole line was entered before a piece moved. */
+interface Result { puzzle: FullPuzzle; mark: Mark; whole?: boolean }
 
 /** Where a session's puzzles come from, and where the answers go. */
 export interface Source {
@@ -32,6 +36,10 @@ const BACK = { to: '/tactics', label: 'Tactics' }
 const DOTS = 20
 /** How long a solved puzzle stays before the next one comes by itself, for a student who has asked for that (ms). */
 const AUTO_NEXT = 700
+/** The same when it says that they saw the whole line, which takes a moment to read. */
+const AUTO_NEXT_SEEN = 1800
+/** The keys that name a square. */
+const SQUARE_KEYS = [...'abcdefgh12345678']
 
 /** One puzzle after another: the rated ones, a theme, or a set to go over again. With `count` it ends there, and with
  * `keep` the session is still where it was after a reload, or a look at another page. */
@@ -131,11 +139,13 @@ function Solving({ title, back, puzzle, source, known, count, rated, extra, resu
     )
   }
   const walk = useWhy(puzzle.id)
+  const [calculate, setCalculate] = useState(calculatesFirst)
   const solver = usePuzzle(puzzle, {
     pace: 'practice',
     walk,
+    calculate,
     onAnswer: (_, answer) => {
-      onResult({ puzzle, mark: !answer.solved ? 'bad' : answer.hinted ? 'half' : 'good' })
+      onResult({ puzzle, mark: !answer.solved ? 'bad' : answer.hinted ? 'half' : 'good', whole: answer.calculated })
       send(puzzle, answer)
     },
   })
@@ -155,16 +165,38 @@ function Solving({ title, back, puzzle, source, known, count, rated, extra, resu
   const [stayed, setStayed] = useState<FullPuzzle | null>(null)
   const stay = () => setStayed(puzzle)
   const onward = autoNext && done && solver.solved === true && !solver.hinted && !solver.retried && !lastOne && !!mine?.next && stayed !== puzzle
+    // Where the line they entered fell short is worth reading.
+    && (!solver.foreseen || solver.foreseen.full)
   useEffect(() => {
     if (!onward) return
-    const timer = setTimeout(go, AUTO_NEXT)
+    const timer = setTimeout(go, solver.foreseen ? AUTO_NEXT_SEEN : AUTO_NEXT)
     return () => clearTimeout(timer)
   }, [onward, puzzle])
 
   const showing = solver.status === 'showing'
   const hintFrom = firstHint(puzzle, solver, known)
-  useKeys(done || showing, done ? go : solver.skip, {
-    others: done ? { r: () => !wanted && solver.retry() } : { h: () => solver.giveHint(hintFrom), s: solver.showSolution },
+  // While a line is being entered a square can be typed, as in the board-vision drills: its letter waits here for its
+  // number. A letter is a square then and nothing else, so H isn't a hint and F doesn't turn the board round, from the
+  // moment the puzzle is on the board.
+  const { entry } = solver
+  const naming = entry !== null || (calculate && solver.status === 'opening')
+  const [typed, setTyped] = useState('')
+  useEffect(() => setTyped(''), [puzzle, naming, entry?.line, entry?.from, entry?.refusal])
+  const type = (key: string) => {
+    const now = entry ? typeKey(typed, key) : null
+    if (now === null) {
+      if (key === 'Backspace') entry?.undo()
+      return
+    }
+    if (now.length === 2) entry?.tap(now)
+    setTyped(now.length === 2 ? '' : now)
+  }
+  const ready = entry !== null && entry.line.length > 0 && !solver.lookingBack
+  useKeys(done || showing || ready, done ? go : showing ? solver.skip : () => entry?.check(), {
+    others: done ? { r: () => !wanted && solver.retry() } : {
+      h: () => solver.giveHint(hintFrom), s: solver.showSolution,
+      ...(naming && Object.fromEntries([...SQUARE_KEYS, 'Backspace'].map((key) => [key, () => type(key)]))),
+    },
   })
   const step = (to: number) => {
     stay()
@@ -175,18 +207,31 @@ function Solving({ title, back, puzzle, source, known, count, rated, extra, resu
   return (
     <BoardStage
       title={title} back={back} board={solver.board} taken={false} flipKey={`puzzle ${puzzle.id}`}
-      under={<StepButtons at={solver.shown} of={solver.reach} onStep={step} />}
+      under={
+        <>
+          <StepButtons at={solver.shown} of={solver.reach} onStep={step} />
+          {entry && !solver.lookingBack && <MoveNumbers line={entry.line} />}
+        </>
+      }
       meta={count !== undefined && count > 1 && <span>{Math.min(count, results.length + (done || solver.solved !== null ? 0 : 1))} of {count}</span>}
     >
-      <div className="tactics-panel" onPointerDownCapture={stay}>
+      {/* Only once it’s over: before that the panel’s buttons are part of solving it. */}
+      <div className="tactics-panel" onPointerDownCapture={() => done && stay()}>
         {rated && <RatingBadge {...(recorded?.result ?? rated)} change={mine?.change ?? null} />}
         {extra}
         {count !== 1 && <Dots results={results} count={count} current={puzzle} links={reopens} />}
         <PuzzlePanel
-          puzzle={puzzle} solver={solver} recorded={mine} hintFrom={hintFrom} number={results.length} walk={walk}
+          puzzle={puzzle} solver={solver} recorded={mine} hintFrom={hintFrom} number={results.length} walk={walk} typed={typed}
           next={{ label: lastOne ? 'See how you did' : 'Next puzzle', go, busy: wanted && !failed }}
         />
         {failed && <Failed error={failed.error} onRetry={failed.retry} />}
+        <CalculateSwitch
+          on={calculate}
+          onChange={(on) => {
+            setCalculate(on)
+            keepCalculating(on)
+          }}
+        />
       </div>
     </BoardStage>
   )
@@ -213,11 +258,12 @@ function Dots({ results, count, current, links }: { results: Result[]; count?: n
   return (
     <div className="tactics-dots" role={links ? 'group' : 'img'} aria-label={`${right} of ${results.length} solved at the first try this time`}>
       {results.slice(-DOTS).map((r, i) => {
-        const which = `Puzzle ${Math.max(0, results.length - DOTS) + i + 1}: ${HOW[r.mark]}`
+        const which = `Puzzle ${Math.max(0, results.length - DOTS) + i + 1}: ${HOW[r.mark]}${r.whole ? ', the whole line seen in advance' : ''}`
+        const look = `${r.mark}${r.whole ? ' whole' : ''}`
         return links && r.puzzle.id !== current.id ? (
-          <Link key={i} to={setOf([r.puzzle.id])} title={`${which}. Open it again`} aria-label={`${which}. Open it again`}><i className={r.mark} /></Link>
+          <Link key={i} to={setOf([r.puzzle.id])} title={`${which}. Open it again`} aria-label={`${which}. Open it again`}><i className={look} /></Link>
         ) : (
-          <i key={i} className={r.mark} title={which} />
+          <i key={i} className={look} title={which} />
         )
       })}
       {Array.from({ length: left }, (_, i) => <i key={`left-${i}`} />)}

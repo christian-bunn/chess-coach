@@ -28,6 +28,7 @@ const GROUPS: { title: string; keys: [ReactNode, string][] }[] = [
       [<kbd>S</kbd>, 'Show the solution'],
       [<kbd>R</kbd>, 'Try it again, once it’s over'],
       [<kbd>Enter</kbd>, 'The next puzzle. While a solution is playing, skip to its end'],
+      [<>Calculate first</>, 'Type each move as two squares (g6 e7), Backspace takes one back, Enter checks the line. H and F are squares while you enter it'],
     ],
   },
   {
@@ -50,10 +51,11 @@ const GROUPS: { title: string; keys: [ReactNode, string][] }[] = [
       [<kbd>L</kbd>, 'The engine on or off'],
       [<kbd>X</kbd>, 'What the other side is threatening'],
       [<kbd>Space</kbd>, 'Play the engine’s best move'],
+      [<kbd>W</kbd>, 'Ask why not a move: the next move you make is the question'],
     ],
   },
   {
-    title: 'Courses, lessons and endgames',
+    title: 'Courses, lessons, endgames and wins that got away',
     keys: [
       [<kbd>H</kbd>, 'A hint: the piece first, then the move'],
       [<><kbd>1</kbd> to <kbd>9</kbd></>, 'Choose an answer'],

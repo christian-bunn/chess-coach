@@ -57,7 +57,7 @@ export function History() {
         <div className="tactics-missed">
           {found.entries.map((entry, i) => (
             <PuzzleCard key={`${entry.at}${i}`} puzzle={entry.puzzle} ok={entry.ok}>
-              <span className="muted">{when(entry.at)}{entry.mode && `, ${MODES[entry.mode]}`}{entry.hinted && ', found with a hint'}</span>
+              <span className="muted">{when(entry.at)}{entry.mode && `, ${MODES[entry.mode]}`}{entry.hinted && ', found with a hint'}{entry.calculated && ', whole line seen in advance'}</span>
             </PuzzleCard>
           ))}
         </div>

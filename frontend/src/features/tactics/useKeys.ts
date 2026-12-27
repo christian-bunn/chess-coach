@@ -13,7 +13,9 @@ export function useKeys(on: boolean, go: () => void, { others = {}, scrolls = fa
       const { on, go, others, scrolls } = latest.current
       const other = others[e.key.length === 1 ? e.key.toLowerCase() : e.key]
       if (other) {
+        // Nobody else gets it: a letter that names a square here would turn the board round in BoardStage.
         e.preventDefault()
+        e.stopPropagation()
         other()
       } else if (on && (e.key === 'Enter' || (e.key === ' ' && !scrolls)) && !(e.target as HTMLElement).closest('button, a, summary')) {
         // Taken before the board sees it: a piece that was clicked last would be picked up by it.
