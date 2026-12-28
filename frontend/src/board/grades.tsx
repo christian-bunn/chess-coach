@@ -40,6 +40,9 @@ export const GRADE_META: Record<Classification, { label: string; symbol: ReactNo
   blunder: { label: 'Blunder', symbol: '??', color: '#c63f45' },
 }
 
+/** A grade's colour for the squares its move left and landed on: see-through, so the board's own colours show. */
+export const gradeTint = (grade: Classification): string => `${GRADE_META[grade].color}a6`
+
 export const GOOD_GRADES: ReadonlySet<Classification> = new Set(['great', 'best', 'excellent', 'good', 'book'])
 
 /** "+1.3", "-0.4", "M3", "-M2", or "1-0" / "0-1" once the game is over. */

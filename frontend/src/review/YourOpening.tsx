@@ -18,7 +18,10 @@ interface YourOpeningProps {
 /** Where the game left the student's opening courses, and what to practise about it. Nothing if it never entered one. */
 export function YourOpening({ review, trying, onPreview }: YourOpeningProps) {
   const [found, setFound] = useState<Awaited<ReturnType<typeof check>> | null>(null)
-  const moves = useMemo(() => review.plies.map((p) => p.uci), [review])
+  // By what the moves are, not by the review they're in: it's handed over anew as its first moves get their marks
+  // (useLead.ts), and the question is the same one.
+  const played = review.plies.map((p) => p.uci).join(' ')
+  const moves = useMemo(() => (played ? played.split(' ') : []), [played])
   useEffect(() => {
     setFound(null)
     if (review.fen) return // the courses all begin from the normal start

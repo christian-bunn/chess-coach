@@ -308,6 +308,26 @@ class GameLibrary:
         self._save_reports()
 
     @_alone
+    def keep_given(self, gid: str, grades: list[dict[str, Any]]) -> int:
+        """Keep the grades of the moves that were on the board when a game began (one played on from the end of an
+        opening line, say), which its review works out the first time it's opened. Each goes beside its move as
+        `given`, apart from `grade`: they're there to be shown, and nothing that counts the game's moves (its
+        accuracy, its mistakes) counts them. They're taken in order from the first move, as far as they match the
+        moves and those have no grade of their own. Returns how many were kept; KeyError if the game isn't here."""
+        game = self.get(gid)
+        if game is None or not game.get("snapshot"):
+            raise KeyError(gid)
+        kept = 0
+        for ply, grade in zip(game["snapshot"]["plies"], grades):
+            if ply.get("grade") or grade.get("uci") != ply["uci"]:
+                break
+            ply["given"] = grade
+            kept += 1
+        if kept:
+            self._save(game)
+        return kept
+
+    @_alone
     def set_status(self, gids: Iterable[str], status: str) -> int:
         """Change what's to happen with games that aren't analysed yet. Returns how many changed. One whose file is
         gone or damaged leaves the list, so that it isn't tried for ever and can be imported again."""

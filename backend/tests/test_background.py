@@ -285,6 +285,26 @@ class TestPlayedGames:
         gid = library.add_played(snapshot, opponent="Biscuit", opponent_rating=700, mode="graded")
         assert library.status(gid) == "done" and library.report(gid)["mistakes"] == []
 
+    def test_the_moves_it_began_with_can_be_given_their_grades(self, tmp_path):
+        library, snapshot = GameLibrary(tmp_path / "games"), self.reviewed(tmp_path)
+        grades = [ply["grade"] for ply in snapshot["plies"]]
+        for ply in snapshot["plies"][:4]:
+            ply["grade"] = None
+        gid = library.add_played(snapshot, opponent="Biscuit", opponent_rating=700, mode="graded")
+        before = library.report(gid)
+        # Only the moves that came without a grade take one, in order from the first.
+        assert library.keep_given(gid, grades) == 4
+        plies = library.get(gid)["snapshot"]["plies"]
+        assert [p["given"] for p in plies[:4]] == grades[:4] and all(p["grade"] is None for p in plies[:4])
+        assert all("given" not in p and p["grade"] for p in plies[4:])
+        # Nothing that counts the game's moves counts them: its report is what it was, after a restart too.
+        assert library.report(gid) == before == GameLibrary(tmp_path / "games").report(gid)
+        assert library.summary(gid)["accuracy"] == before["accuracy"]
+        # Grades of other moves aren't taken, and a game that isn't here has nowhere to keep them.
+        assert library.keep_given(gid, grades[1:]) == 0
+        with pytest.raises(KeyError):
+            library.keep_given("0" * 12, grades)
+
     def test_a_game_from_a_set_up_position(self, tmp_path):
         library, fen = GameLibrary(tmp_path / "games"), "6k1/5ppp/8/8/8/8/5PPP/R5K1 b - - 0 23"
         plies = [{"uci": uci, "san": "", "grade": None} for uci in ("h7h6", "a1a8")]

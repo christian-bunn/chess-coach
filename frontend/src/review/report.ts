@@ -19,6 +19,8 @@ export interface GameReport {
   accuracy: number | null
   opponent_accuracy: number | null
   phases: Record<PhaseName, { accuracy: number | null; moves: number }>
+  /** The other side's play in the same three parts. */
+  opponent_phases?: Record<PhaseName, { accuracy: number | null; moves: number }>
   /** The move that decided it, or null when no single one did. Its chances are the student's. */
   turning_point: { ply: number; move: string; by: 'you' | 'opponent'; before: number; after: number; text: string } | null
   mistakes: Mistake[]

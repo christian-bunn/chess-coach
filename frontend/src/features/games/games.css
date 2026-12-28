@@ -269,3 +269,11 @@
   color: var(--bad);
   font-size: 0.9rem;
 }
+
+/* The way in to guessing a game's moves, beside its title */
+
+@media (max-width: 760px) {
+  .games-guess-label {
+    display: none;
+  }
+}

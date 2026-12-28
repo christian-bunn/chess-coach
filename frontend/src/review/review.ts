@@ -35,9 +35,11 @@ export function accuracy(grades: MoveGrade[]): number | null {
   return (mean + harmonic) / 2
 }
 
-/** The grades of the student's moves (`mine`) or the opponent's. */
-export function sideGrades(review: ReviewSnapshot, mine: boolean): MoveGrade[] {
-  return review.plies.flatMap((p) => (p.grade && (p.grade.color === review.userColor) === mine ? [p.grade] : []))
+/** The grades of the student's moves (`mine`) or the opponent's: the ones played in this game, or with `given` the
+ * ones that were on the board when it began as well (useLead.ts), which have their marks but weren't anyone's
+ * choice here. */
+export function sideGrades(review: ReviewSnapshot, mine: boolean, given = false): MoveGrade[] {
+  return review.plies.flatMap((p) => (p.grade && (given || !p.given) && (p.grade.color === review.userColor) === mine ? [p.grade] : []))
 }
 
 export function countGrades(grades: MoveGrade[]): Record<Classification, number> {
@@ -91,25 +93,20 @@ export function notBest(grade: MoveGrade): boolean {
   return grade.classification !== 'forced' && !!grade.best_move && grade.best_move !== grade.uci
 }
 
-/** How the engine's better move is shown: not at all, as an arrow on the position after the move, or compared with the
- * move, both as arrows on the position before it. */
-export type ShowBest = 'no' | 'arrow' | 'compare'
-
 /**
  * The board for move `ply` (1 = White's first) of the reviewed game: the position after it, with its grade on
- * the piece that moved, and the engine's better move as `showBest` says.
+ * the piece that moved, and with `showBest` the engine's better move as an arrow from where that piece stood.
  */
-export function previewMove(review: ReviewSnapshot, ply: number, showBest: ShowBest = 'no'): BoardPreview {
+export function previewMove(review: ReviewSnapshot, ply: number, showBest = false): BoardPreview {
   const played = review.plies[ply - 1]
   const grade = played.grade
-  const best = showBest !== 'no' && grade && notBest(grade) ? grade : null
-  const before = best !== null && showBest === 'compare'
+  const best = showBest && grade && notBest(grade) ? grade : null
   return {
-    fen: buildGame(review.plies.slice(0, before ? ply - 1 : ply), review.fen).fen(),
+    fen: buildGame(review.plies.slice(0, ply), review.fen).fen(),
     from: played.uci.slice(0, 2),
     to: played.uci.slice(2, 4),
-    played: !before,
-    badge: !before ? grade?.classification : undefined,
+    played: true,
+    badge: grade?.classification,
     label:
       moveLabel(ply - 1, played.san, review.fen) +
       (grade ? ` · ${GRADE_META[grade.classification].label}` : '') +

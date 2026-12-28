@@ -1,4 +1,4 @@
-import { request } from '../../api'
+import { request, type MoveGrade } from '../../api'
 import type { ReviewSnapshot, Side } from '../../board/game'
 import type { GameReport } from '../../review/report'
 
@@ -71,6 +71,8 @@ export interface ImportOutcome {
 export const games = {
   list: () => request<GameSummary[]>('/games'),
   get: (id: string, signal?: AbortSignal) => request<FullGame>(`/games/${encodeURIComponent(id)}`, undefined, signal),
+  /** Keep the grades a review worked out for the moves that were on the board when the game began. */
+  keepGiven: (id: string, grades: MoveGrade[]) => request<{ kept: number }>(`/games/${encodeURIComponent(id)}/given`, { grades }),
   remove: (id: string) => request<{ removed: boolean }>(`/games/${encodeURIComponent(id)}`, undefined, undefined, 'DELETE'),
   importFrom: (site: Site, username: string, limit: number, speeds: Speed[]) =>
     request<ImportOutcome>('/games/import', { site, username, limit, speeds }),

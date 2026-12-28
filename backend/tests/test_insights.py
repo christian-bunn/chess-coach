@@ -255,6 +255,11 @@ class TestReport:
         assert {p: x["moves"] for p, x in report["phases"].items()} == {"opening": 10, "middlegame": 3, "endgame": 0}
         assert report["phases"]["endgame"]["accuracy"] is None and report["accuracy"] == 100.0
 
+    def test_the_other_sides_phases(self):
+        theirs = game_report(made([50] * 27))["opponent_phases"]
+        assert {p: x["moves"] for p, x in theirs.items()} == {"opening": 10, "middlegame": 3, "endgame": 0}
+        assert theirs["opening"]["accuracy"] == 100.0 and theirs["endgame"]["accuracy"] is None
+
     def test_a_decided_game_doesnt_count_towards_a_phase(self):
         x = game_report(made([97, 97, 97, 90, 90, 80, 80]))["phases"]["opening"]
         assert x["moves"] == 3 and x["open_moves"] == 1 and x["lost"] == 10
@@ -450,4 +455,4 @@ def test_every_topic_has_somewhere_to_practise():
     pages = ("/tactics/theme/", "/tactics/rated", "/tactics/mistakes", "/tactics/finish", "/play/new")
     for topic in TOPICS.values():
         assert topic.practice.startswith(pages) and topic.advice.endswith(".")
-    assert insights.REPORT_VERSION == 1
+    assert insights.REPORT_VERSION == 2

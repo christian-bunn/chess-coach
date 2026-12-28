@@ -94,6 +94,8 @@ export function GamePage({ id }: { id: string }) {
       back={back()}
       start={start ? Number(start) : undefined}
       startWithBest={linked !== null}
+      // Kept with the game so the next look doesn't wait for them. If that fails they're worked out again then.
+      onLead={(grades) => void games.keepGiven(id, grades).catch(() => {})}
       onMove={onMove}
       address={address}
       headers={headersOf(game)}
@@ -107,8 +109,12 @@ export function GamePage({ id }: { id: string }) {
 /** The way in to going through the game again, guessing one side's moves (features/guess). */
 function GuessIt({ id, side }: { id: string; side: 'white' | 'black' }) {
   return (
-    <Button size="small" variant="quiet" icon="bubble" to={`/analyse/guess/${encodeURIComponent(id)}?side=${side}`} title="Go through this game again, guessing the moves before you see them">
-      Guess the moves
+    <Button
+      size="small" variant="quiet" icon="bubble" to={`/analyse/guess/${encodeURIComponent(id)}?side=${side}`} aria-label="Guess the moves"
+      title="Go through this game again, guessing the moves before you see them"
+    >
+      {/* On a phone the picture alone: the title needs the room. */}
+      <span className="games-guess-label">Guess the moves</span>
     </Button>
   )
 }

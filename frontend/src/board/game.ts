@@ -7,6 +7,9 @@ export interface Ply {
   uci: string
   san: string
   grade: MoveGrade | null
+  /** The grade of a move that was on the board when the game began (one played on from an opening line), worked out
+   * for its review. It's there to be shown: such a move isn't one of the game's own, and isn't counted as one. */
+  given?: MoveGrade | null
 }
 
 /** The game as it stood when the review was opened. Practising moves in the review doesn't change it. */

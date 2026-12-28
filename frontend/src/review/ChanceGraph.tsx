@@ -7,10 +7,12 @@ const WIDTH = 600
 const HEIGHT = 120
 
 /** The student's winning chances over the game. Tapping or sliding along it shows that move on the board. */
-export function ChanceGraph({ review, selected, onSelect }: {
+export function ChanceGraph({ review, selected, onSelect, compact = false }: {
   review: ReviewSnapshot
   selected: number
   onSelect: (ply: number) => void
+  /** A short one with no caption, for under the list of moves. */
+  compact?: boolean
 }) {
   const chances = useMemo(() => winningChances(review), [review])
   const marks = useMemo(() => keyMoments(review), [review])
@@ -26,7 +28,7 @@ export function ChanceGraph({ review, selected, onSelect }: {
     onSelect(Math.min(plies, Math.max(0, ply)))
   }
   return (
-    <figure className="rev-graph">
+    <figure className={compact ? 'rev-graph compact' : 'rev-graph'} title={compact ? 'Your winning chances. Tap anywhere on it to see that move.' : undefined}>
       <div
         className="rev-graph-plot"
         onPointerDown={(e) => {
@@ -48,7 +50,7 @@ export function ChanceGraph({ review, selected, onSelect }: {
           />
         ))}
       </div>
-      <figcaption className="muted">Your winning chances. Tap anywhere on it to see that move.</figcaption>
+      {!compact && <figcaption className="muted">Your winning chances. Tap anywhere on it to see that move.</figcaption>}
     </figure>
   )
 }

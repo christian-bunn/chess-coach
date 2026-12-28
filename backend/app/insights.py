@@ -25,7 +25,7 @@ from .facts import PIECE_NAMES, Reason, why_bad
 from .grading import PIECE_VALUES, Eval, MoveGrade, numbered_san
 
 # Goes up when a report's contents change, so stored ones are worked out again.
-REPORT_VERSION = 1
+REPORT_VERSION = 2
 
 PHASES = ("opening", "middlegame", "endgame")
 OPENING_MOVES = 10  # the opening is each side's first ten moves
@@ -456,6 +456,7 @@ def game_report(game: dict[str, Any]) -> dict[str, Any]:
     """What one reviewed game says, small enough to keep hundreds of them:
 
     accuracy, opponent_accuracy; phases {opening|middlegame|endgame: {accuracy, moves, open_moves, lost, lost_sq}};
+    opponent_phases {opening|middlegame|endgame: {accuracy, moves}}, the other side's play in the same three parts;
     turning_point {ply, move, by "you"|"opponent", before, after, text} or None; mistakes [{ply, move, grade, phase,
     kind, theme, also [..], cost, before, after, seconds, text}], in order; focus {id, title, text, advice, practice,
     ply}, the one thing to work on; pace {quick, quick_bad, calm, calm_bad}, how many moves were rushed and how many
@@ -469,6 +470,7 @@ def game_report(game: dict[str, Any]) -> dict[str, Any]:
     mine: list[dict[str, Any]] = []
     theirs: list[dict[str, Any]] = []
     by_phase: dict[str, list[dict[str, Any]]] = {p: [] for p in PHASES}
+    their_phase: dict[str, list[dict[str, Any]]] = {p: [] for p in PHASES}
     mistakes, labels, phase = [], [], "opening"
     pace = {"quick": 0, "quick_bad": 0, "calm": 0, "calm_bad": 0}
     for i, played in enumerate(plies):
@@ -489,6 +491,8 @@ def game_report(game: dict[str, Any]) -> dict[str, Any]:
                     pace["quick_bad" if hurried else "calm_bad"] += bad
                 if bad:
                     mistakes.append(_mistake(game, board, _grade(grade), i + 1, phase))
+            else:
+                their_phase[phase].append(grade)
         board.push(move)
     return {
         "version": REPORT_VERSION,
@@ -501,6 +505,8 @@ def game_report(game: dict[str, Any]) -> dict[str, Any]:
         "accuracy": _round(accuracy(mine)),
         "opponent_accuracy": _round(accuracy(theirs)),
         "phases": {p: _phase(grades) for p, grades in by_phase.items()},
+        "opponent_phases": {p: {"accuracy": _round(accuracy(grades)), "moves": len(grades)}
+                            for p, grades in their_phase.items()},
         "turning_point": _turning_point(game, labels),
         "mistakes": mistakes,
         "focus": _focus(mistakes),

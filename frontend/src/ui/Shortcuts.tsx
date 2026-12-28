@@ -48,6 +48,7 @@ const GROUPS: { title: string; keys: [ReactNode, string][] }[] = [
   {
     title: 'Game review',
     keys: [
+      [<kbd>Enter</kbd>, 'From the summary: go through the game from its first move'],
       [<><kbd>N</kbd> <kbd>P</kbd></>, 'The next and the previous mistake of yours'],
       [<><kbd>S</kbd> <kbd>R</kbd></>, 'While trying a move again: show the best move, or have another go'],
     ],

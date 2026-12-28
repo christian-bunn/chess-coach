@@ -244,6 +244,40 @@ Tried by hand: a whole round of Is there a tactic (every answer path) and of Saf
 levels 1 and 5 and at phone width, a game guessed, stopped and reloaded, a game against a bot opening as the
 imported opponents did, and a Sprint miss stopping and restarting the clock.
 
+## The review in two parts (28 December 2026)
+
+Asked for: the marks on the pieces in the review as in a graded game, and a review laid out like Chess.com's.
+The mark was already drawn when stepping, but not when jumping to a mistake (that showed the position before the
+move, with two arrows), and the comment and the step buttons were far down one long scrolling panel.
+
+- **Two tabs** (`review/GameReview.tsx`). **Summary** (`review/Summary.tsx`): result, both sides in one table
+  (accuracy, a count of every grade, accuracy by phase), the graph, the turning point and the one thing to work on
+  (`Story.tsx`), the opening, key moments, export, and "Go through the game" fixed at the foot (Enter). A count is
+  a button: the next move of that grade by that side. **Move by move**: the coach's card on top
+  (`review/Coach.tsx`), the moves in the middle, a short graph and the step buttons at the foot, all in view. Any
+  step, by key, button, graph or list, opens it. A review opened at a move (`?at=`, `?move=`) starts there.
+- **The coach's card**: mark, move, grade, whose it was, the evaluation; the comment and the engine's lines, which
+  scroll if they're long while the buttons stay put (Try again on the student's own graded-down moves, Best move,
+  Next). Analyse from here, play from here and why not another move are behind the dots. A move with no comment
+  (most of the opponent's) gets a plain line from its grade alone. Trying a move again happens in the same card.
+- **The board**: the mark is on the moved piece at every step, and the move's two squares take its colour
+  (`Board` `moveColour`, `gradeTint`). Jumping to a mistake now shows the position after it, marked, with the
+  better move as an arrow; `previewMove` lost its position-before mode.
+- **The report** gained `opponent_phases` (`insights.game_report`), so `REPORT_VERSION` is 2 and stored reports
+  are worked out again from the games when the app starts. Nothing kept is lost: reports are derived.
+- On a phone the card is under the board with the step buttons, and the start button comes after the numbers.
+  The "Guess the moves" button beside a game's title is a picture alone there, which gives the title its room back.
+- Left out on purpose: an estimated rating for the game. Nothing the engine measures says what it should be.
+- **The moves a game began with.** A game played on from a line of moves (a course line's end, "Play from here")
+  starts with moves nobody graded, so its review showed them with no mark: the opening of a game from the Ponziani
+  course had no book symbols. The review now grades them itself the first time (`review/useLead.ts`, one
+  `/api/grade` a move, about 2 seconds each, the marks arriving as they're done) and hands them to
+  `POST /api/games/{id}/given`, which keeps each beside its move as `given` (`GameLibrary.keep_given`), never as
+  `grade`. So nothing that counts a game's moves counts them (the report, accuracy, mistakes into puzzles are what
+  they were), and the next look is instant. In the review they're marked and counted in the table of grades, said
+  to be from "before the game began", and left out of accuracy, key moments and trying again
+  (`sideGrades(review, mine, given)`). The review straight after a game does the same without keeping them.
+
 ## Where it stands (26 December 2026)
 
 All of it is built, on the `full-app` branch. Checked at the end:

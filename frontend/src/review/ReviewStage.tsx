@@ -1,7 +1,8 @@
 import { Chess } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Eval } from '../api'
+import type { Eval, MoveGrade } from '../api'
 import { BEST_ARROW, MOVE_ARROW } from '../board/arrows'
+import { gradeTint } from '../board/grades'
 import type { BoardProps } from '../board/Board'
 import { BoardStage } from '../board/BoardStage'
 import type { ReviewSnapshot } from '../board/game'
@@ -11,10 +12,12 @@ import { StepButton, StepButtons } from '../board/StepButtons'
 import { useMoveKeys } from '../board/useMoveKeys'
 import { Button, Icon } from '../ui'
 import { isTyping } from '../ui/keys'
-import { GameReview, PracticeBox } from './GameReview'
+import { Coach, PracticeBox } from './Coach'
+import { GameReview, type ReviewTab } from './GameReview'
 import { fetchReport, type GameReport } from './report'
 import { costliest, hadBetter, keyMoments, mistakes, openingOf, previewMove } from './review'
 import './review.css'
+import { useLead } from './useLead'
 import { useReviewPractice } from './useReviewPractice'
 
 interface ReviewStageProps {
@@ -44,6 +47,9 @@ interface ReviewStageProps {
   link?: { href: string; label: string } | null
   /** What a flip of the board belongs to, where the page's address doesn't say (the review after a game in Play). */
   flipKey?: string
+  /** Handed the grades of the moves that were on the board when the game began, once they've been worked out here,
+   * for a page that can keep them with the game. */
+  onLead?: (grades: MoveGrade[]) => void
 }
 
 const AUTOPLAY = 1000 // milliseconds a move
@@ -53,15 +59,19 @@ function showBoard() {
   if (window.matchMedia('(max-width: 1000px)').matches) document.querySelector('.content')?.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-/** A game gone over move by move: its story, the graph, the moments that mattered, and trying them again. */
+/** A game gone over: first at a glance, then a move at a time with the coach, and its mistakes tried again. */
 export function ReviewStage({
-  review, title = 'Game review', subtitle, back, onClose, closeLabel = 'Back to the game', actions, report: known, start, startWithBest = false,
-  onMove, address, headers, link, flipKey,
+  review: kept, title = 'Game review', subtitle, back, onClose, closeLabel = 'Back to the game', actions, report: known, start,
+  startWithBest = false, onMove, address, headers, link, flipKey, onLead,
 }: ReviewStageProps) {
+  // What's shown has marks on the moves the game began with too. What's reported on is the game as it was kept.
+  const review = useLead(kept, onLead)
   const last = review.plies.length
   const opensAt = start !== undefined && Number.isInteger(start) && start >= 0 && start <= last ? start : null
-  // `compare`: this one move, beside the engine's better one. It ends with the next step.
-  const [view, setView] = useState({ ply: opensAt ?? last, compare: opensAt !== null && startWithBest })
+  // Opened at a move, it's that move that's wanted; otherwise the game at a glance comes first.
+  const [tab, setTab] = useState<ReviewTab>(opensAt !== null ? 'moves' : 'summary')
+  // `best`: this one move, with the engine's better one drawn beside it. It ends with the next step.
+  const [view, setView] = useState({ ply: opensAt ?? last, best: opensAt !== null && startWithBest })
   // The engine's better move as an arrow, on every move until it's switched off.
   const [bestOn, setBestOn] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -81,31 +91,41 @@ export function ReviewStage({
     }
     const controller = new AbortController()
     setReport(null)
-    fetchReport(review, controller.signal).then(setReport, (e: Error) => {
+    fetchReport(kept, controller.signal).then(setReport, (e: Error) => {
       if (!controller.signal.aborted) setReport(e.message)
     })
     return () => controller.abort()
-  }, [review, known, asked])
+  }, [kept, known, asked])
 
-  const show = (ply: number, compare = false) => {
+  const show = (ply: number, best = false) => {
     setPreview(null)
     setLookingAt(null)
-    setView({ ply, compare })
+    setView({ ply, best })
     if (ply !== view.ply) onMove?.(ply)
   }
-  const select = (ply: number, compare = false) => {
+  // Looking at a move, however it was picked, is going through the game: the coach's comment on it comes with it.
+  const select = (ply: number, best = false) => {
     practice.stop()
     setPlaying(false)
     setInstant(true)
-    show(Math.min(last, Math.max(0, ply)), compare)
+    setTab('moves')
+    show(Math.min(last, Math.max(0, ply)), best)
   }
   const startPractice = (ply: number) => {
     setPlaying(false)
     setInstant(false)
+    setTab('moves')
     show(ply)
     practice.start(ply)
     showBoard()
   }
+  const open = (to: ReviewTab) => {
+    // The summary has nowhere to say how a try is going.
+    if (to === 'summary') practice.stop()
+    setPreview(null)
+    setTab(to)
+  }
+  const fromTheTop = () => select(Math.min(1, last))
 
   // The game playing itself, a move at a time. From the end it starts over.
   const play = () => {
@@ -164,6 +184,7 @@ export function ReviewStage({
   const action = (key: string, onButton: boolean): (() => void) | null => {
     const status = trial?.status
     if (!status) {
+      if (key === 'enter' && tab === 'summary' && !onButton) return fromTheTop
       if (key === 'n' && wrongAfter !== undefined) return () => select(wrongAfter, true)
       if (key === 'p' && wrongBefore !== undefined) return () => select(wrongBefore, true)
       return null
@@ -191,11 +212,11 @@ export function ReviewStage({
   })
 
   const viewed = useMemo(
-    () => (view.ply > 0 ? previewMove(review, view.ply, view.compare ? 'compare' : bestOn ? 'arrow' : 'no') : null),
+    () => (view.ply > 0 ? previewMove(review, view.ply, view.best || bestOn) : null),
     [review, view, bestOn],
   )
-  // How many of the game's moves are on the board: comparing two moves, it's the position before them.
-  const here = trial ? trial.ply - 1 : viewed && !viewed.played ? view.ply - 1 : view.ply
+  // How many of the game's moves are on the board.
+  const here = trial ? trial.ply - 1 : view.ply
   const looked = useMemo(() => (look ? previewMove(review, look) : null), [review, look])
   const trying = look === null ? practice.board : null
   const shown = preview ?? (trying ? null : look !== null ? looked : viewed)
@@ -209,6 +230,7 @@ export function ReviewStage({
           interactive: trying.interactive,
           userColor: review.userColor === 'white' ? 'w' : 'b',
           lastMove: trying.lastMove,
+          moveColour: trying.badge && gradeTint(trying.badge.classification),
           badge: trying.badge,
           arrows: trying.best ? [{ startSquare: trying.best.from, endSquare: trying.best.to, color: BEST_ARROW }] : [],
           onMove: (uci) => {
@@ -222,6 +244,8 @@ export function ReviewStage({
           interactive: false,
           userColor: 'w',
           lastMove: shown ? { from: shown.from, to: shown.to } : null,
+          // The two squares take the colour of the mark on the piece.
+          moveColour: shown?.badge && gradeTint(shown.badge),
           badge: shown?.badge ? { square: shown.to, classification: shown.badge } : null,
           arrows: shown
             ? [
@@ -256,14 +280,16 @@ export function ReviewStage({
       )}
     </StepButtons>
   )
+  /** A move mentioned in a comment, on the board for as long as it's pointed at. */
+  const peek = (move: BoardPreview | null) => {
+    setInstant(true)
+    setPreview(move)
+  }
   const box = trial && (
     <PracticeBox
       practice={trial}
       review={review}
-      onPreview={(move) => {
-        setInstant(true)
-        setPreview(move)
-      }}
+      onPreview={peek}
       onTryAgain={tryAgain}
       onShowBest={showBest}
       onStop={practice.stop}
@@ -272,6 +298,27 @@ export function ReviewStage({
   )
   const opening = review.fen ? 'From a set position' : openingOf(review.plies)?.name
   const moves = useMemo(() => review.plies.map((p) => p.uci), [review])
+  const coach = (
+    <Coach
+      review={review}
+      ply={view.ply}
+      withBest={view.best || bestOn}
+      onBest={(on) => {
+        setInstant(true)
+        setPreview(null)
+        setBestOn(on)
+        if (!on) setView({ ply: view.ply, best: false })
+      }}
+      onPreview={peek}
+      onStep={select}
+      practice={trial}
+      practiceBox={box}
+      onPractice={startPractice}
+      onSummary={() => open('summary')}
+      analyseLink={analyseAddress({ fen: review.fen ?? undefined, moves, at: here, side: review.userColor })}
+      playBack={address?.(view.ply) ?? '/play'}
+    />
+  )
   return (
     <BoardStage
       title={title}
@@ -297,38 +344,28 @@ export function ReviewStage({
         // On a phone the panel is below the board, so what goes with the board comes straight under it.
         <div className="rev-narrow">
           {steps}
-          {box}
+          {tab === 'moves' && coach}
         </div>
       }
     >
       <GameReview
+        tab={tab}
+        onTab={open}
         review={review}
         report={report}
         onRetryReport={() => setAsked((n) => n + 1)}
         at={view.ply}
         here={here}
+        coach={coach}
         steps={steps}
-        withBest={view.compare || bestOn}
-        onBest={(on) => {
-          setInstant(true)
-          setPreview(null)
-          setBestOn(on)
-          if (!on) setView({ ply: view.ply, compare: false })
-        }}
         onSelect={select}
-        onShow={(ply, compare) => {
-          select(ply, compare)
+        onShow={(ply, best) => {
+          select(ply, best)
           showBoard()
         }}
-        practice={practice.practice}
         onPractice={startPractice}
-        practiceBox={<div className="rev-wide">{box}</div>}
-        onPreview={(move) => {
-          setInstant(true)
-          setPreview(move)
-        }}
-        analyseLink={analyseAddress({ fen: review.fen ?? undefined, moves, at: here, side: review.userColor })}
-        playBack={address?.(view.ply) ?? '/play'}
+        onPreview={peek}
+        onStart={fromTheTop}
         headers={headers}
         link={link}
       />

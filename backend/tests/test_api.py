@@ -303,6 +303,22 @@ def test_saved_games(client, tmp_path):
     assert client.get(f"/api/games/{gid}").status_code == 404
 
 
+def test_the_moves_a_game_began_with_keep_the_grades_its_review_gives_them(client, tmp_path):
+    fresh_progress(client, tmp_path)
+    first, second = (client.post("/api/grade", json={"moves": ["e2e4", "e7e5"][:n]}).json() for n in (1, 2))
+    # Played on from 1.e4: that move was on the board already, so nobody graded it.
+    plies = [{"uci": "e2e4", "san": "e4", "grade": None}, {"uci": "e7e5", "san": "e5", "grade": second}]
+    snapshot = {"plies": plies, "evals": [None] * 3, "userColor": "black", "result": None}
+    gid = client.app.state.library.add_played(snapshot, opponent="Casual", opponent_rating=1400, mode="graded")
+    assert client.post(f"/api/games/{gid}/given", json={"grades": [first]}).json() == {"kept": 1}
+    [e4, e5] = client.get(f"/api/games/{gid}").json()["snapshot"]["plies"]
+    assert e4["grade"] is None and e4["given"]["classification"] == "book" and "given" not in e5
+    # A grade for some other move isn't kept, half a grade isn't one, and there has to be a game.
+    assert client.post(f"/api/games/{gid}/given", json={"grades": [second]}).json() == {"kept": 0}
+    assert client.post(f"/api/games/{gid}/given", json={"grades": [{"uci": "e2e4"}]}).status_code == 422
+    assert client.post(f"/api/games/{'0' * 12}/given", json={"grades": [first]}).status_code == 404
+
+
 def test_openings(client):
     groups = client.get("/api/openings/featured").json()
     assert [g["group"] for g in groups] == ["For White", "Against 1.e4", "Against 1.d4"]

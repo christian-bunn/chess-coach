@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import asdict
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
@@ -10,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from ..background import GameLibrary
 from ..config import Settings
+from ..grading import MoveGrade
 from ..imports import MAX_GAMES, MAX_PGN_CHARS, ImportProblem, ImportResult, import_chesscom, import_lichess, import_pgn
 
 router = APIRouter(prefix="/api/games")
@@ -28,6 +30,10 @@ class SiteIn(BaseModel):
     username: str = Field(max_length=60)
     limit: int = Field(50, ge=1, le=MAX_GAMES)
     speeds: list[Literal["bullet", "blitz", "rapid", "classical", "daily"]] = Field(default_factory=list)
+
+
+class GivenIn(BaseModel):
+    grades: list[MoveGrade] = Field(max_length=400)
 
 
 class PgnIn(BaseModel):
@@ -51,7 +57,8 @@ async def games(request: Request) -> list[dict]:
 async def game(gid: str, request: Request) -> dict:
     """One game in full: its summary, plus `uci` (the moves), `clocks`, `snapshot` (the review) and `report`
     (insights.game_report). The last two are null until it's been analysed, but a game from a set position has
-    a `snapshot` with no grades in it before then, for its `fen`."""
+    a `snapshot` with no grades in it before then, for its `fen`. In a game played on from a line of moves, those
+    first moves have no `grade`; once the review has graded them they have a `given` instead (see keep_given)."""
     library = _library(request)
     found = library.get(gid)
     if found is None:
@@ -60,6 +67,16 @@ async def game(gid: str, request: Request) -> dict:
         **library.summary(gid), "uci": found["moves"], "clocks": found["clocks"], "snapshot": found["snapshot"],
         "report": library.report(gid),
     }
+
+
+@router.post("/{gid}/given")
+async def keep_given(gid: str, body: GivenIn, request: Request) -> dict:
+    """Keep the grades the review worked out for the moves that were on the board when the game began, so it doesn't
+    have to again: the first moves' grades, in order. They're shown in the review and counted nowhere."""
+    try:
+        return {"kept": _library(request).keep_given(gid, [asdict(grade) for grade in body.grades])}
+    except KeyError:
+        raise HTTPException(404, "That game isn't here any more") from None
 
 
 @router.delete("/{gid}")

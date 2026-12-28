@@ -18,6 +18,8 @@ export interface BoardProps {
   /** Whose pieces the user moves; 'both' for a board that's just for trying things. */
   userColor: 'w' | 'b' | 'both'
   lastMove: { from: string; to: string } | null
+  /** The colour of that move's two squares, where it says something about the move (its grade, in a review). */
+  moveColour?: string | null
   badge: { square: string; classification: Classification } | null
   arrows: Arrow[]
   onMove: (uci: string) => void
@@ -68,6 +70,7 @@ export function Board({
   interactive,
   userColor,
   lastMove,
+  moveColour = null,
   badge,
   arrows,
   onMove,
@@ -152,8 +155,8 @@ export function Board({
     squareStyles[square] = { ...squareStyles[square], ...extra }
   }
   if (lastMove) {
-    style(lastMove.from, { backgroundColor: LAST_MOVE })
-    style(lastMove.to, { backgroundColor: LAST_MOVE })
+    style(lastMove.from, { backgroundColor: moveColour ?? LAST_MOVE })
+    style(lastMove.to, { backgroundColor: moveColour ?? LAST_MOVE })
   }
   for (const [square, mark] of Object.entries(marks ?? {})) style(square, { backgroundColor: MARKS[mark] })
   if (highlight) style(highlight, { boxShadow: 'inset 0 0 0 5px #f0c03a', backgroundColor: 'rgba(240, 192, 58, 0.45)' })

@@ -1,9 +1,25 @@
 /* A game's review, beside the board (GameReview.tsx). */
 
 .rev {
+  /* The panel's own padding, which the bar at the foot of the summary reaches into. */
+  --pad: 16px;
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+/* Move by move fills the panel exactly: the coach on top, the moves scrolling in the middle, the graph and the
+   buttons at the foot, all in view at once. */
+.rev.moves {
+  flex: 1;
+  min-height: 0;
+  gap: 12px;
+}
+.rev > .tabs {
+  display: flex;
+  flex: none;
+}
+.rev > .tabs button {
+  flex: 1;
 }
 .rev section {
   display: flex;
@@ -27,36 +43,80 @@
 .rev .rev-story {
   gap: 14px;
 }
-.rev-accuracy {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 18px;
-}
-.rev-phases {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px 18px;
-  margin: 0;
-}
-.rev-phases > div {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.rev-phases dt {
-  /* The number under the name: side by side they don't fit a narrow panel. */
-  display: flex;
-  flex-direction: column;
-  font-size: 0.88rem;
-  color: var(--muted);
-}
-.rev-phases dt b {
-  color: var(--text);
+
+/* Both sides, side by side */
+
+.rev-score {
+  width: 100%;
+  border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
-.rev-phases dd {
-  margin: 0;
+.rev-score th,
+.rev-score td {
+  padding: 3px 6px;
+  font-weight: 450;
+}
+.rev-score td {
+  width: 27%;
+  text-align: center;
+}
+.rev-score thead th {
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+.rev-score tbody th {
+  text-align: left;
+}
+.rev-score tbody th span {
+  display: flex;
+  align-items: center;
+}
+.rev-score tbody + tbody tr:first-child > * {
+  padding-top: 10px;
+}
+.rev-score tbody:not(:last-child) tr:last-child > * {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.rev-score-accuracy td {
+  font-family: var(--display);
+  font-size: 1.7rem;
+  font-weight: 680;
+  line-height: 1.15;
+}
+.rev-score-accuracy th {
+  color: var(--muted);
+  text-align: center;
+}
+.rev-score button {
+  min-width: 2.4em;
+  min-height: 0;
+  padding: 1px 8px;
+  border: none;
+  border-radius: 6px;
+  background: var(--raised);
+  font-weight: 650;
+}
+.rev-score button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+/* The way in to going through it, always in reach at the foot of the summary */
+
+.rev-start {
+  position: sticky;
+  bottom: calc(-1 * var(--pad));
+  display: flex;
+  margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad));
+  padding: 12px var(--pad) var(--pad);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.rev-start .btn {
+  flex: 1;
+  justify-content: center;
 }
 .rev-turn {
   justify-content: flex-start;
@@ -138,6 +198,12 @@
   stroke: var(--text);
   stroke-width: 2;
 }
+.rev-graph.compact {
+  flex: none;
+}
+.rev-graph.compact .rev-graph-plot {
+  height: 54px;
+}
 .rev-graph figcaption {
   margin-top: 4px;
   font-size: 0.84rem;
@@ -145,21 +211,95 @@
 .rev-narrow {
   display: none;
 }
-.rev-selected {
+/* The coach on the move that's on the board */
+
+/* As tall as what it says, up to a share of the panel; it gives way before the list of moves is squeezed out. */
+.rev-coach-slot {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 60%;
+}
+.rev-coach {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-height: 0;
+  padding: 13px 15px;
+  border-radius: var(--radius-small);
+  background: var(--raised);
+  container-type: inline-size;
 }
-.rev-selected .rev-what {
+/* In the narrowest panel the buttons keep to one row by doing without their pictures. */
+@container (max-width: 345px) {
+  .rev-coach .rev-buttons .btn:not(.primary, .icon-only) .icon,
+  .rev-coach .rev-more .icon {
+    display: none;
+  }
+}
+.rev-coach > * {
+  flex: none;
+}
+.rev-coach > .rev-coach-says {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* Two lines at the least, however short the window. */
+  min-height: 3.1em;
+  overflow-y: auto;
+}
+.rev-coach header {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0 6px;
-  /* Room for two lines, so what's below stays put from move to move. */
-  min-height: 3em;
-  align-content: center;
+  gap: 10px;
 }
-
+.rev-coach header .btn {
+  flex: none;
+  margin: 0 -6px 0 -4px;
+}
+.rev-coach-what {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 7px;
+}
+.rev-eval {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 0.9rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.rev-coach .rev-buttons {
+  margin-top: 2px;
+}
+.rev-coach .btn:not(.primary, .quiet) {
+  background: var(--surface);
+}
+.rev-coach .btn.quiet:hover:not(:disabled) {
+  background: var(--hover);
+}
+.rev-coach .btn[aria-pressed='true'],
+.rev-coach .btn[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.rev-coach .rev-buttons > .btn.primary {
+  margin-left: auto;
+}
+.rev-more {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2px;
+  margin: -4px -8px 0;
+}
 .rev-line {
   font-size: 0.92rem;
   line-height: 1.6;
@@ -175,7 +315,7 @@
 .rev-mistake.right {
   flex-direction: row-reverse;
 }
-.rev-narrow .rev-practice {
+.rev-narrow .rev-coach {
   margin-top: 10px;
 }
 
@@ -202,9 +342,6 @@
   padding: 10px 12px;
   border-radius: var(--radius-small);
   background: var(--raised);
-}
-.rev-moments > li.selected {
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .rev-moments .btn:not(.primary, .quiet) {
   background: var(--surface);
@@ -270,35 +407,47 @@
   background: var(--accent-soft);
   color: var(--accent-text);
 }
-.rev-counts summary {
-  cursor: pointer;
-  color: var(--muted);
+.rev.moves .rev-moves {
+  flex: 1 1 0;
+  min-height: 70px;
+  max-height: none;
 }
-.rev-counts table {
-  width: 100%;
-  margin-top: 8px;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
+.rev.moves > .rev-wide:last-child {
+  flex: none;
 }
-.rev-counts th,
-.rev-counts td {
-  padding: 2px 6px;
-  text-align: right;
-  font-weight: 450;
-}
-.rev-counts thead th {
-  color: var(--muted);
-}
-.rev-counts tbody th {
-  text-align: left;
-}
-
 @media (max-width: 1000px) {
   .rev-narrow {
     display: block;
   }
   .rev-wide {
     display: none;
+  }
+  /* The panel is as long as what's in it here, and the page scrolls. */
+  .rev.moves {
+    flex: none;
+  }
+  /* Nothing to stick to, so the way in to the moves comes straight after the numbers instead of at the foot. */
+  .rev > .tabs,
+  .rev > h2,
+  .rev-score {
+    order: -2;
+  }
+  .rev-start {
+    order: -1;
+    position: static;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+  }
+  .rev.moves .rev-moves {
+    flex: none;
+    max-height: 260px;
+  }
+}
+@media (max-width: 760px) {
+  .rev {
+    --pad: 12px;
   }
 }
 @media (max-width: 760px) {
