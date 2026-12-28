@@ -44,8 +44,11 @@ export interface MoveGrade {
   allows_mate_in: number | null
   delivers_mate: boolean
   retry_suggested: boolean
-  /** The coach's comment (on the student's moves). */
+  /** The coach's comment (on the student's moves), as made while the game was on: it may hold the answer back. */
   message: string | null
+  /** What the coach says of the move once the game is over, with nothing held back. Null: nothing beyond the grade.
+   * A grade from before there was such a thing doesn't have one. */
+  looking_back?: string | null
   /** The opening the game has reached by this move, e.g. "Italian Game" and "C50". */
   opening: string | null
   eco: string | null
@@ -261,8 +264,9 @@ export const api = {
   // `fen`: where the moves start from, if not the normal starting position.
   analyze: (moves: string[], signal?: AbortSignal, fen?: string | null) => request<Analysis>('/analyze', { moves, fen }, signal),
   // (The server counts a move by its number, which from a set position isn't how many there have been.)
-  grade: (moves: string[], signal?: AbortSignal, fen?: string | null) =>
-    request<MoveGrade>('/grade', { moves, fen }, signal).then((grade): MoveGrade => ({ ...grade, ply: moves.length })),
+  // `theirs`: the move was the opponent's, so the comments on it are about them.
+  grade: (moves: string[], signal?: AbortSignal, fen?: string | null, theirs = false) =>
+    request<MoveGrade>('/grade', { moves, fen, theirs }, signal).then((grade): MoveGrade => ({ ...grade, ply: moves.length })),
   openings: {
     featured: () => request<{ group: string; side: 'white' | 'black'; lines: OpeningLine[] }[]>('/openings/featured'),
     search: (q: string, signal?: AbortSignal) =>

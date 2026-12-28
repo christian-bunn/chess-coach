@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Eval, MoveGrade } from '../api'
-import { BEST_ARROW, MOVE_ARROW } from '../board/arrows'
+import { BEST_ARROW, MOVE_ARROW, THREAT_ARROW } from '../board/arrows'
 import { gradeTint } from '../board/grades'
 import type { BoardProps } from '../board/Board'
 import { BoardStage } from '../board/BoardStage'
@@ -15,7 +15,7 @@ import { isTyping } from '../ui/keys'
 import { Coach, PracticeBox } from './Coach'
 import { GameReview, type ReviewTab } from './GameReview'
 import { fetchReport, type GameReport } from './report'
-import { costliest, hadBetter, keyMoments, mistakes, openingOf, previewMove } from './review'
+import { costliest, hadBetter, keyMoments, mistakes, openingOf, previewBest, previewMove } from './review'
 import './review.css'
 import { useLead } from './useLead'
 import { useReviewPractice } from './useReviewPractice'
@@ -35,8 +35,6 @@ interface ReviewStageProps {
   report?: GameReport | null
   /** The move to open at (1 = White's first, 0 = before it), instead of the end of the game. */
   start?: number
-  /** Open with that move compared with the engine's better one. */
-  startWithBest?: boolean
   /** Told which move is on the board each time it changes. */
   onMove?: (ply: number) => void
   /** The way back to this review at a move, for a game played on from there. Without it, that's the Play page. */
@@ -62,7 +60,7 @@ function showBoard() {
 /** A game gone over: first at a glance, then a move at a time with the coach, and its mistakes tried again. */
 export function ReviewStage({
   review: kept, title = 'Game review', subtitle, back, onClose, closeLabel = 'Back to the game', actions, report: known, start,
-  startWithBest = false, onMove, address, headers, link, flipKey, onLead,
+  onMove, address, headers, link, flipKey, onLead,
 }: ReviewStageProps) {
   // What's shown has marks on the moves the game began with too. What's reported on is the game as it was kept.
   const review = useLead(kept, onLead)
@@ -70,10 +68,9 @@ export function ReviewStage({
   const opensAt = start !== undefined && Number.isInteger(start) && start >= 0 && start <= last ? start : null
   // Opened at a move, it's that move that's wanted; otherwise the game at a glance comes first.
   const [tab, setTab] = useState<ReviewTab>(opensAt !== null ? 'moves' : 'summary')
-  // `best`: this one move, with the engine's better one drawn beside it. It ends with the next step.
-  const [view, setView] = useState({ ply: opensAt ?? last, best: opensAt !== null && startWithBest })
-  // The engine's better move as an arrow, on every move until it's switched off.
-  const [bestOn, setBestOn] = useState(false)
+  // `best`: the engine's move is on the board in place of this one, to see where it would have led. It ends with
+  // the next step.
+  const [view, setView] = useState({ ply: opensAt ?? last, best: false })
   const [playing, setPlaying] = useState(false)
   // While trying a move again: how far back in the game they're looking, or null for the position being tried.
   const [lookingAt, setLookingAt] = useState<number | null>(null)
@@ -180,13 +177,22 @@ export function ReviewStage({
     const worst = costliest(every)
     return (worst.some((g) => g.ply === ply) ? worst : every).find((g) => g.ply > ply)?.ply ?? null
   }, [review, practice.practice?.ply])
+  // The engine's move played in place of the one being looked at, if it would have played another.
+  const instead = useMemo(() => (view.ply > 0 ? previewBest(review, view.ply) : null), [review, view.ply])
+  /** Put the engine's move on the board in place of the one played, or the one played back. */
+  const seeBest = (on: boolean) => {
+    setInstant(false)
+    setPreview(null)
+    setView({ ply: view.ply, best: on })
+  }
   /** What a key does here, if anything. */
   const action = (key: string, onButton: boolean): (() => void) | null => {
     const status = trial?.status
     if (!status) {
       if (key === 'enter' && tab === 'summary' && !onButton) return fromTheTop
-      if (key === 'n' && wrongAfter !== undefined) return () => select(wrongAfter, true)
-      if (key === 'p' && wrongBefore !== undefined) return () => select(wrongBefore, true)
+      if (key === 'n' && wrongAfter !== undefined) return () => select(wrongAfter)
+      if (key === 'p' && wrongBefore !== undefined) return () => select(wrongBefore)
+      if (key === 'b' && tab === 'moves' && instead) return () => seeBest(!view.best)
       return null
     }
     if (key === 's' && (status === 'thinking' || status === 'wrong')) return showBest
@@ -212,8 +218,8 @@ export function ReviewStage({
   })
 
   const viewed = useMemo(
-    () => (view.ply > 0 ? previewMove(review, view.ply, view.best || bestOn) : null),
-    [review, view, bestOn],
+    () => (view.ply > 0 ? ((view.best ? instead : null) ?? previewMove(review, view.ply)) : null),
+    [review, view, instead],
   )
   // How many of the game's moves are on the board.
   const here = trial ? trial.ply - 1 : view.ply
@@ -250,27 +256,28 @@ export function ReviewStage({
           arrows: shown
             ? [
                 ...(shown.played ? [] : [{ startSquare: shown.from, endSquare: shown.to, color: MOVE_ARROW }]),
+                ...(shown.reply ? [{ startSquare: shown.reply.from, endSquare: shown.reply.to, color: THREAT_ARROW }] : []),
                 ...(shown.best ? [{ startSquare: shown.best.from, endSquare: shown.best.to, color: BEST_ARROW }] : []),
               ]
             : [],
           onMove: () => {},
         }
 
-  // The bar follows the position on the board: the move being looked at (or the position before it, when comparing
-  // with the best move), or the move just tried.
+  // The bar follows the position on the board: the move being looked at, or the move just tried. With the engine's
+  // move there in its place, it's how things stood before the move: what the engine's move would have kept.
   const evaluation: Eval | null = look !== null
     ? (review.evals[look] ?? null)
-    : ((trial?.attempt?.eval_after ?? review.evals[here]) ?? null)
+    : ((trial?.attempt?.eval_after ?? review.evals[!trial && view.best && instead ? here - 1 : here]) ?? null)
 
   const steps = (
     <StepButtons at={at} of={end} onStep={step}>
       {!trial && (
         <>
           <MistakeButton
-            label="Previous mistake (P)" disabled={wrongBefore === undefined} onClick={() => select(wrongBefore!, true)} icon="left"
+            label="Previous mistake (P)" disabled={wrongBefore === undefined} onClick={() => select(wrongBefore!)} icon="left"
           />
           <MistakeButton
-            label="Next mistake (N)" disabled={wrongAfter === undefined} onClick={() => select(wrongAfter!, true)} icon="right"
+            label="Next mistake (N)" disabled={wrongAfter === undefined} onClick={() => select(wrongAfter!)} icon="right"
           />
           <StepButton
             icon={playing ? 'pause' : 'start'} label={playing ? 'Pause' : 'Play through the game'} disabled={last === 0}
@@ -302,13 +309,8 @@ export function ReviewStage({
     <Coach
       review={review}
       ply={view.ply}
-      withBest={view.best || bestOn}
-      onBest={(on) => {
-        setInstant(true)
-        setPreview(null)
-        setBestOn(on)
-        if (!on) setView({ ply: view.ply, best: false })
-      }}
+      withBest={view.best && instead !== null}
+      onBest={seeBest}
       onPreview={peek}
       onStep={select}
       practice={trial}

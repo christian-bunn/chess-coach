@@ -133,6 +133,9 @@ class MoveGrade:
     # The opening the game has reached by this move (openings.mark_book), e.g. "Italian Game" and "C50".
     opening: str | None = field(default=None)
     eco: str | None = field(default=None)
+    # What the coach says of it once the game is over (coach.look_back): the review's wording, where `message` is
+    # for while the game is on.
+    looking_back: str | None = field(default=None)
 
 
 def classify(

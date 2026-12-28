@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from ..advice import HINT_LEVELS, Threatened, also_loose, hint, threat_holds, whats_threatened
 from ..bots import BOTS, DEFAULT_BOT, choose_move, find_bot
-from ..coach import describe_opponent_move, describe_user_move
+from ..coach import describe_opponent_move, describe_user_move, look_back
 from ..engine import Analysis, EngineService
 from ..faced import Faced, on_the_way, reply
 from ..facts import real_threat
@@ -196,15 +196,22 @@ async def threat_check(body: MovesIn, request: Request) -> list[Threatened]:
     return threats
 
 
+class GradeIn(MovesIn):
+    # The last move was the opponent's, so what's said of it is said of them.
+    theirs: bool = False
+
+
 @router.post("/api/grade")
-async def grade(body: MovesIn, request: Request) -> MoveGrade:
-    """Grade the last move in `moves` (the user's move) and add a coach comment."""
+async def grade(body: GradeIn, request: Request) -> MoveGrade:
+    """Grade the last move in `moves` (the user's move, or with `theirs` their opponent's) and add the coach's
+    comments: `message` for while the game is on, `looking_back` for going through it afterwards."""
     if not body.moves:
         raise HTTPException(400, "No move to grade")
     before = replay(body.moves[:-1], body.fen)
     move = replay(body.moves, body.fen).peek()
     result = await grade_played(engine_service(request), before, move)
-    result.message = describe_user_move(result, before)
+    result.message = describe_opponent_move(result, before) if body.theirs else describe_user_move(result, before)
+    result.looking_back = look_back(result, before, mine=not body.theirs)
     return result
 
 
@@ -227,6 +234,7 @@ async def bot_move(body: BotMoveIn, request: Request) -> BotMoveOut:
         move, _ = await asyncio.gather(choose_move(engines, board, bot, opening=body.opening), engines.analyse(board))
     result = await grade_played(engines, board, move)
     result.message = describe_opponent_move(result, board)
+    result.looking_back = look_back(result, board, mine=False)
     return BotMoveOut(**vars(result), faced=source)
 
 

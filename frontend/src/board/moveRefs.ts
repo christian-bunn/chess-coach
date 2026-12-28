@@ -16,6 +16,8 @@ export interface BoardPreview {
   label: string
   /** The engine's better move, drawn as a second arrow. */
   best?: { from: string; to: string }
+  /** The reply that punishes the move (with `played`), drawn as an arrow in the colour of a threat. */
+  reply?: { from: string; to: string }
   /** The side the board faces for it, when it isn't the one on show (a puzzle in the list, say). */
   orientation?: 'white' | 'black'
 }

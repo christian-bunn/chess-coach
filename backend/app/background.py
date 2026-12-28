@@ -18,7 +18,7 @@ import secrets
 import shutil
 import time
 from collections.abc import Callable, Iterable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from datetime import UTC, datetime
 from functools import wraps
 from pathlib import Path
@@ -29,9 +29,9 @@ import chess
 import chess.engine
 
 from . import openings
-from .coach import describe_opponent_move, describe_user_move
+from .coach import describe_opponent_move, describe_user_move, look_back
 from .engine import Analysis, Line
-from .grading import Eval, grade_move
+from .grading import Eval, MoveGrade, grade_move
 from .imports import ImportedGame, _time_control
 from .insights import REPORT_VERSION, game_report, outcome_of
 from .puzzles import PuzzleStore, puzzle_id
@@ -447,6 +447,41 @@ class LowPriorityStockfish:
             pass
 
 
+_GRADE_FIELDS = frozenset(f.name for f in fields(MoveGrade))
+
+
+def looked_back_on(snapshot: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A game's review with what the coach says of each move looking back (coach.look_back), put into words again
+    from the grades as they were kept: games reviewed before there was such a thing have it too, and every game
+    has it in today's words. Nothing is asked of the engine, and nothing kept is changed. A move it can't be worked
+    out for is left as it was."""
+    if not snapshot or not snapshot.get("plies"):
+        return snapshot
+    try:
+        board = chess.Board(snapshot["fen"]) if snapshot.get("fen") else chess.Board()
+    except ValueError:
+        return snapshot
+    plies = []
+    for ply in snapshot["plies"]:
+        said = dict(ply)
+        # `given`: the grade of a move that was on the board when the game began (keep_given).
+        for key in ("grade", "given"):
+            kept = ply.get(key)
+            if not kept:
+                continue
+            try:
+                grade = MoveGrade(**{k: v for k, v in kept.items() if k in _GRADE_FIELDS})
+                said[key] = {**kept, "looking_back": look_back(grade, board, grade.color == snapshot.get("userColor"))}
+            except (TypeError, ValueError, KeyError, AttributeError):
+                pass
+        plies.append(said)
+        try:
+            board.push_uci(ply["uci"])
+        except (ValueError, KeyError):
+            return snapshot
+    return {**snapshot, "plies": plies}
+
+
 async def review(
     engine: Engine, moves: list[str], color: str, result: str | None, fen: str | None = None,
     before_each: Callable[[int], Any] | None = None,
@@ -472,6 +507,7 @@ async def review(
         grade.ply = ply  # its place in this game, which from a set position isn't the move number's
         mine = grade.color == color
         grade.message = describe_user_move(grade, board) if mine else describe_opponent_move(grade, board)
+        grade.looking_back = look_back(grade, board, mine)
         plies.append({"uci": uci, "san": grade.san, "grade": asdict(grade)})
         evals.append(asdict(grade.eval_after))
         board, before = after_board, after

@@ -4,8 +4,8 @@ import type { GameReport } from './report'
 interface StoryProps {
   report: GameReport | string | null
   onRetry: () => void
-  /** Show a move on the board, with the engine's better one if there was one. */
-  onShow: (ply: number, withBest: boolean) => void
+  /** Show a move on the board. */
+  onShow: (ply: number) => void
 }
 
 /** What the game came down to: the move that decided it, and the one thing to work on. */
@@ -18,7 +18,7 @@ export function Story({ report, onRetry, onShow }: StoryProps) {
   return (
     <section className="rev-story" aria-label="The story of the game">
       {turn && (
-        <button type="button" className="rev-turn" onClick={() => onShow(turn.ply, turn.by === 'you')} title="Show it on the board">
+        <button type="button" className="rev-turn" onClick={() => onShow(turn.ply)} title="Show it on the board">
           <Icon name="bolt" />
           <span>{turn.text}</span>
           <Icon name="eye" />
@@ -36,7 +36,7 @@ export function Story({ report, onRetry, onShow }: StoryProps) {
             </Button>
           )}
           {focus.ply !== null && (
-            <Button icon="eye" onClick={() => onShow(focus.ply!, true)}>Show me</Button>
+            <Button icon="eye" onClick={() => onShow(focus.ply!)}>Show me</Button>
           )}
         </div>
       </div>

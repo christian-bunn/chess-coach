@@ -9,7 +9,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ..background import GameLibrary
+from ..background import GameLibrary, looked_back_on
 from ..config import Settings
 from ..grading import MoveGrade
 from ..imports import MAX_GAMES, MAX_PGN_CHARS, ImportProblem, ImportResult, import_chesscom, import_lichess, import_pgn
@@ -58,13 +58,16 @@ async def game(gid: str, request: Request) -> dict:
     """One game in full: its summary, plus `uci` (the moves), `clocks`, `snapshot` (the review) and `report`
     (insights.game_report). The last two are null until it's been analysed, but a game from a set position has
     a `snapshot` with no grades in it before then, for its `fen`. In a game played on from a line of moves, those
-    first moves have no `grade`; once the review has graded them they have a `given` instead (see keep_given)."""
+    first moves have no `grade`; once the review has graded them they have a `given` instead (see keep_given).
+    Every grade comes with `looking_back`, what the coach says of the move now the game is over, put into words
+    as it's sent (background.looked_back_on)."""
     library = _library(request)
     found = library.get(gid)
     if found is None:
         raise HTTPException(404, "That game isn't here any more")
     return {
-        **library.summary(gid), "uci": found["moves"], "clocks": found["clocks"], "snapshot": found["snapshot"],
+        **library.summary(gid), "uci": found["moves"], "clocks": found["clocks"],
+        "snapshot": looked_back_on(found["snapshot"]),
         "report": library.report(gid),
     }
 

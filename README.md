@@ -182,14 +182,19 @@ course's position, so you practise the answers you really meet.
 - **The review:** in two parts. The summary comes first: both sides' accuracy side by side, how many moves of
   each grade each side played (a count takes you to the next of them), accuracy in the opening, middlegame and
   endgame, the graph, where the game turned, one thing to work on with a button to practise it, and the moments
-  worth trying again. Then move by move (Enter, or any step): the coach's comment on the move sits on top with the
-  engine's better line and what the move allowed, every move is listed under it, and the graph and the step
-  buttons stay in view at the bottom. On the board the move's mark is on the piece and its two squares take the
-  mark's colour, on every move and on a move you try again. In a game played on from a line of moves (the end of
+  worth trying again. Then move by move (Enter, or any step): the coach's card sits on top and says what the move
+  was ("12.Qc1 is a miss") and, in a sentence or two, why: the move you missed by name and what it wins, or the
+  reply that punishes yours and the move that was best. Nothing is held back here the way it is while you play.
+  Under it are the first few moves of the better line, to point at or tap through; the engine's full lines are
+  behind the dots for when you want them. Every move is listed below, and the graph and the step buttons stay in
+  view at the bottom. On the board the move's mark is on the piece and its two squares take the mark's colour. A
+  move that had a better one has it drawn as a green arrow, and a move of yours that gave something away has the
+  reply that shows it in red. Best move (B) plays the engine's move on the board in place of yours, to see where
+  it would have led. In a game played on from a line of moves (the end of
   a course line, a move of another game), the moves that were already on the board get their marks too, book
   moves as book: the review grades them the first time it's opened and keeps them with the game, apart from the
-  moves you played, so your accuracy is still of those. N and P go to the next and previous mistake, the
-  best-move arrow stays on as you step, and the game plays itself through on request. From any move: analyse
+  moves you played, so your accuracy is still of those. N and P go to the next and previous mistake, and the
+  game plays itself through on request. From any move: analyse
   from here, ask why not another move, play on from here against a bot, or take the game away as PGN.
 - **Patterns:** the mistakes that keep coming back across your games, worst first, each with an example. It says
   so when there are too few games to be sure, and doesn't invent a reason for a mistake that has none it can show.
@@ -238,7 +243,7 @@ Press **?** on any page for the list. The ones that work on every board:
 | Right-click | Circle a square |
 | Enter, Space | The page's main button |
 
-Puzzles add H (hint), S (solution) and R (again); the review Enter (go through the game from its summary) and N and P (next and previous mistake); the analysis
+Puzzles add H (hint), S (solution) and R (again); the review Enter (go through the game from its summary), N and P (next and previous mistake) and B (the best move in place of the one played); the analysis
 board L (engine), X (threat), W (why not a move) and Space (play the best move).
 
 ## How moves are graded

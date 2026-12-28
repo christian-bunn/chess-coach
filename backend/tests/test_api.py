@@ -319,6 +319,30 @@ def test_the_moves_a_game_began_with_keep_the_grades_its_review_gives_them(clien
     assert client.post(f"/api/games/{'0' * 12}/given", json={"grades": [first]}).status_code == 404
 
 
+def test_what_the_coach_says_looking_back(client, tmp_path):
+    fresh_progress(client, tmp_path)
+    moves = ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f3"]  # 4.Qf3 passes up mate on f7
+    mine = client.post("/api/grade", json={"moves": moves}).json()
+    # While the game is on the mate is for the student to find. Looking back, it's named.
+    assert mine["missed_mate_in"] == 1 and "Qxf7" not in mine["message"]
+    assert "checkmate in one" in mine["looking_back"] and "4.Qxf7#" in mine["looking_back"]
+    # The same move by the other side is spoken of as theirs, in both comments.
+    theirs = client.post("/api/grade", json={"moves": moves, "theirs": True}).json()
+    had = "They had checkmate in one with 4.Qxf7#."
+    assert had in theirs["message"] and "your opponent" in theirs["message"].split(had)[0]
+    assert theirs["looking_back"].startswith(had) and "?" not in theirs["looking_back"]
+    # A game kept without it has it when it's opened, whoever's move it was.
+    grades = [client.post("/api/grade", json={"moves": moves[:n]}).json() | {"ply": n, "looking_back": None} for n in (6, 7)]
+    plies = [{"uci": uci, "san": "", "grade": None} for uci in moves[:5]]
+    plies += [{"uci": uci, "san": grade["san"], "grade": grade} for uci, grade in zip(moves[5:], grades)]
+    snapshot = {"plies": plies, "evals": [None] * 8, "userColor": "white", "result": None}
+    gid = client.app.state.library.add_played(snapshot, opponent="Casual", opponent_rating=1400, mode="graded")
+    kept = client.get(f"/api/games/{gid}").json()["snapshot"]["plies"]
+    assert kept[6]["grade"]["looking_back"] == mine["looking_back"]
+    assert kept[5]["grade"]["looking_back"] == client.post("/api/grade", json={"moves": moves[:6], "theirs": True}).json()["looking_back"]
+    assert client.app.state.library.get(gid)["snapshot"]["plies"][6]["grade"]["looking_back"] is None
+
+
 def test_openings(client):
     groups = client.get("/api/openings/featured").json()
     assert [g["group"] for g in groups] == ["For White", "Against 1.e4", "Against 1.d4"]

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, type MoveGrade } from '../api'
-import type { ReviewSnapshot } from '../board/game'
+import { sideAt, type ReviewSnapshot } from '../board/game'
 
 /**
  * How many of a game's first moves were on the board when it began: a game played on from the end of an opening
@@ -31,10 +31,11 @@ export function useLead(review: ReviewSnapshot, onGraded?: (grades: MoveGrade[])
       const grades: MoveGrade[] = []
       try {
         for (let ply = 1; ply <= lead; ply++) {
-          const grade = await api.grade(moves.slice(0, ply), controller.signal, review.fen)
+          // Whose move it was decides how it's spoken of: "you missed", or "they could have".
+          const theirs = sideAt(ply - 1, review.fen) !== review.userColor
+          const grade = await api.grade(moves.slice(0, ply), controller.signal, review.fen, theirs)
           if (controller.signal.aborted) return
-          // The comment is written for a move of the student's; of their opponent's, the grade says what there is to say.
-          grades.push({ ...grade, ply, message: grade.color === review.userColor ? grade.message : null })
+          grades.push({ ...grade, ply })
           setFound({ of: review, grades: [...grades] })
         }
         keep.current?.(grades)

@@ -4,7 +4,7 @@ import chess
 import chess.engine
 import pytest
 
-from app.coach import describe_opponent_move, describe_user_move
+from app.coach import describe_opponent_move, describe_user_move, look_back
 from app import grading
 from app.engine import Analysis, Line
 from app.grading import classify, grade_move, material_change, win_percent
@@ -249,3 +249,74 @@ class TestOpponentComments:
         board = board_after("e4", "e5")
         g = grade(board, "Nf3", fake_analysis(board, ("Nf3", Cp(40))), Cp(-40), "Nc6")
         assert describe_opponent_move(g, board) is None
+
+
+class TestLookingBack:
+    """Once the game is over nothing is held back: a move that had a better one hears which, and nobody is asked
+    to find anything."""
+
+    def test_a_missed_mate_is_named(self):
+        board = board_after("e4", "e5", "Qh5", "Nc6", "Bc4", "Nf6")
+        before = fake_analysis(board, ("Qxf7#", Mate(1)), ("Bxf7+", Cp(300)), ("Qf3", Cp(40)))
+        g = grade(board, "Qf3", before, Cp(-40), reply="Nd4")
+        assert g.classification == "miss"
+        assert look_back(g, board, mine=True) == "You missed checkmate in one: 4.Qxf7#. Now the game is about level."
+        assert look_back(g, board, mine=False) == "They had checkmate in one with 4.Qxf7#."
+        # While the game was on, the same move kept the answer for the student to find.
+        assert "Qxf7" not in describe_user_move(g, board)
+
+    def test_a_miss_says_what_the_missed_move_wins(self):
+        board = board_after("e4", "e5", "Nf3", "Ba3")
+        g = grade(board, "d4", fake_analysis(board, ("bxa3", Cp(350)), ("Nxa3", Cp(340))), Cp(-20), reply="Bb4+")
+        assert g.classification == "miss" and g.best_material_change == 3
+        assert look_back(g, board, mine=True) == "You missed 3.bxa3, which wins a piece. Now the game is about level."
+
+    def test_a_miss_that_wins_nothing_says_how_things_would_have_stood(self):
+        board = board_after("e4", "e5", "Nf3", "Nc6")
+        g = grade(board, "a3", fake_analysis(board, ("Bb5", Cp(600))), Cp(-150), "d5")
+        assert g.classification == "miss" and g.best_material_change == 0
+        assert look_back(g, board, mine=True) == (
+            "You missed 3.Bb5, which would have left you winning. You're still better, but by less."
+        )
+
+    def test_a_blunder_says_what_it_cost_and_what_was_best(self):
+        board = board_after("e4", "d5")
+        g = grade(board, "Qg4", fake_analysis(board, ("exd5", Cp(50))), Cp(700), "Bxg4")
+        assert look_back(g, board, mine=True) == (
+            "2.Qg4 puts your queen on g4, and 2...Bxg4 takes it. The best move was 2.exd5, which wins a pawn."
+        )
+        # Of the opponent's, what it gave the student, and no question after it.
+        assert look_back(g, board, mine=False) == "2.Qg4 puts their queen on g4 where you can win it."
+
+    def test_it_only_says_the_opponent_is_better_when_they_are(self):
+        board = board_after("e4", "e5", "Nf3", "Nc6")
+        level = grade(board, "d3", fake_analysis(board, ("Bb5", Cp(40))), Cp(40), "d5")
+        assert look_back(level, board, mine=True) == "After 3...d5 the game is about level. 3.Bb5 was better."
+        worse = grade(board, "a3", fake_analysis(board, ("Bb5", Cp(40))), Cp(150), "d5")
+        assert look_back(worse, board, mine=True) == "After 3...d5 your opponent is better. The best move was 3.Bb5."
+        assert look_back(worse, board, mine=False) == (
+            "The game was level, and 3.a3 gives you the better position. 3.Bb5 was much stronger for them."
+        )
+
+    def test_allowing_mate(self):
+        board = board_after("e4", "e5", "Qh5", "Nc6", "Bc4")
+        g = grade(board, "Nf6", fake_analysis(board, ("g6", Cp(-50))), Mate(1), reply="Qxf7#")
+        assert look_back(g, board, mine=True) == "It allows checkmate in one. The best move was 3...g6."
+        assert look_back(g, board, mine=False) == "3...Nf6 lets you checkmate in one."
+
+    def test_good_moves(self):
+        board = board_after("e4", "e5", "Nf3", "Nc6")
+        best = grade(board, "Bb5", fake_analysis(board, ("Bb5", Cp(40))), Cp(-40), "a6")
+        assert look_back(best, board, mine=True) == "The engine would play it too."
+        excellent = grade(board, "Bc4", fake_analysis(board, ("Bb5", Cp(40)), ("Bc4", Cp(35))), Cp(-35), "Bc5")
+        assert look_back(excellent, board, mine=True) == "Nearly as good as the engine's move, 3.Bb5."
+        good = grade(board, "d3", fake_analysis(board, ("Bb5", Cp(40))), Cp(-8), "d5")
+        assert look_back(good, board, mine=True) == "3.Bb5 was a little stronger."
+        # Of the opponent's good moves there's nothing to say.
+        assert all(look_back(g, board, mine=False) is None for g in (best, excellent, good))
+
+    def test_taking_back_is_not_winning(self):
+        board = board_after("e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Bxc6")
+        g = grade(board, "dxc6", fake_analysis(board, ("dxc6", Cp(0)), ("bxc6", Cp(-10))), Cp(0), reply="O-O")
+        assert g.material_change == 3 and look_back(g, board, mine=True) == "The engine would play it too."
+

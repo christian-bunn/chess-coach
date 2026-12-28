@@ -39,6 +39,20 @@ def _standing(win: float) -> str:
     return "keeps you in the game"
 
 
+def _left_with(win: float) -> str:
+    """Where a move that gave something away leaves the student once it's answered, from their win% after it. A
+    move can cost a good deal and still leave them ahead, so it doesn't say the opponent is better unless they are."""
+    if win >= 80:
+        return "you're still winning, but by less"
+    if win >= 60:
+        return "you're still better, but by less"
+    if win >= 45:
+        return "the game is about level"
+    if win >= 20:
+        return "your opponent is better"
+    return "your opponent is winning"
+
+
 def _why_bad(grade: MoveGrade, board: chess.Board) -> str:
     """Explain what the opponent gets after the move, using the engine's refutation."""
     if grade.allows_mate_in == 1:
@@ -57,7 +71,7 @@ def _why_bad(grade: MoveGrade, board: chess.Board) -> str:
         if captured and captured.color != after.turn and PIECE_VALUES[captured.piece_type] <= lost + 1:
             return f"{reply} wins your {PIECE_NAMES[captured.piece_type]}."
         return f"After {reply} you lose {material_phrase(lost)}."
-    return f"Your opponent can answer {reply} and gets the better position."
+    return f"After {reply} {_left_with(grade.win_after)}."
 
 
 def _reason(grade: MoveGrade, board: chess.Board) -> Reason | None:
@@ -182,26 +196,32 @@ def _find_it(grade: MoveGrade, board: chess.Board) -> str:
     return f"Can you find the best move? It's {kind}."
 
 
-def _your_chance(reason: Reason | None, grade: MoveGrade, board: chess.Board) -> str:
-    """What the opponent's bad move gives the student, without naming the move that takes it: that's for the
-    student to find (the hints can help)."""
+def _your_chance(reason: Reason | None, grade: MoveGrade, board: chess.Board, ask: bool = True) -> str:
+    """What the opponent's bad move gives the student, without naming the move that takes it. With `ask`, while the
+    game is on, it ends by asking for that move: it's for the student to find (the hints can help)."""
     kind = reason.kind if reason else "worse"
     move = reason.move if reason else numbered_san(board, chess.Move.from_uci(grade.uci))
+
+    def asking(said: str, question: str) -> str:
+        return f"{said} {question}" if ask else said
+
     if kind == "allows_mate":
         if reason.amount == 1:
-            return f"{move} lets you checkmate in one. Can you find it?"
-        return f"{move} lets you force checkmate in {reason.amount}. Can you find the first move?"
+            return asking(f"{move} lets you checkmate in one.", "Can you find it?")
+        return asking(f"{move} lets you force checkmate in {reason.amount}.", "Can you find the first move?")
     if kind == "hung":
-        return f"{move} puts their {reason.piece} on {reason.square} where you can win it. Can you find how?"
+        return asking(f"{move} puts their {reason.piece} on {reason.square} where you can win it.", "Can you find how?")
     if kind == "ignored":
-        return (
-            f"Their {reason.piece} on {reason.square} was already under attack, and {move} didn't deal with it. "
-            "Can you win it?"
+        return asking(
+            f"Their {reason.piece} on {reason.square} was already under attack, and {move} didn't deal with it.",
+            "Can you win it?",
         )
     if kind == "defender":
-        return f"{move} moves their {reason.other} away from guarding the {reason.piece} on {reason.square}. Can you win it?"
+        return asking(
+            f"{move} moves their {reason.other} away from guarding the {reason.piece} on {reason.square}.", "Can you win it?"
+        )
     if kind == "loses":
-        return f"After {move} you can win {material_phrase(reason.amount)}. Can you find how?"
+        return asking(f"After {move} you can win {material_phrase(reason.amount)}.", "Can you find how?")
     if grade.classification == "inaccuracy":
         return f"{_best(grade, board)} was better for them."
     # Nothing concrete was won: the move is bad for reasons the engine can only put a number on. Saying where
@@ -211,7 +231,7 @@ def _your_chance(reason: Reason | None, grade: MoveGrade, board: chess.Board) ->
     standing = f"{gives}." if was >= ALREADY_WINNING else f"{_your_standing_before(was)}, and {gives}."
     best = _best(grade, board)
     better = f"{best} was much stronger for them." if best else ""
-    return " ".join(filter(None, [standing, better, _find_it(grade, board)]))
+    return " ".join(filter(None, [standing, better, _find_it(grade, board) if ask else ""]))
 
 
 def describe_opponent_move(grade: MoveGrade, board: chess.Board) -> str | None:
@@ -237,3 +257,113 @@ def describe_opponent_move(grade: MoveGrade, board: chess.Board) -> str | None:
         return " ".join(parts)
     parts.append(_your_chance(reason, grade, board))
     return " ".join(parts)
+
+
+# ---- Looking back: the same moves, once the game is over
+
+
+def _takes_back(board: chess.Board, move: chess.Move) -> bool:
+    """Whether `move` takes on the square where the opponent has just taken something."""
+    if not is_recapture(board, move):
+        return False
+    earlier = board.copy()
+    return earlier.is_capture(earlier.pop())
+
+
+def _wins(points: int, board: chess.Board, uci: str | None) -> str | None:
+    """"wins a pawn", if the move's line wins material. Taking back what was just taken isn't winning it."""
+    if points < 1 or not uci or _takes_back(board, chess.Move.from_uci(uci)):
+        return None
+    return f"wins {material_phrase(points)}"
+
+
+def _since(win: float) -> str:
+    """How the student stands after a move that let a chance go, from their win% after it."""
+    if win >= 80:
+        return "You're still winning."
+    if win >= 60:
+        return "You're still better, but by less."
+    if win >= 45:
+        return "Now the game is about level."
+    return "Now you're a little worse."
+
+
+def _missed(grade: MoveGrade, board: chess.Board) -> str:
+    """A miss, looking back: the move that was missed by name, what it would have done, and where things stand."""
+    best = _best(grade, board)
+    if grade.missed_mate_in == 1:
+        missed = f"You missed checkmate in one: {best}."
+    elif grade.missed_mate_in:
+        missed = f"You missed a forced checkmate in {grade.missed_mate_in}, starting with {best}."
+    elif wins := _wins(grade.best_material_change, board, grade.best_move):
+        missed = f"You missed {best}, which {wins}."
+    else:
+        left = "winning" if grade.win_before >= 80 else "clearly better"
+        missed = f"You missed {best}, which would have left you {left}."
+    return f"{missed} {_since(grade.win_after)}"
+
+
+def _looking_back_mine(grade: MoveGrade, board: chess.Board) -> str:
+    c, best = grade.classification, _best(grade, board)
+    if c == "forced":
+        return "It was the only legal move."
+    if grade.delivers_mate:
+        return "Checkmate."
+    if c == "book":
+        return f"Opening theory: the {grade.opening}." if grade.opening else "Opening theory."
+    if c == "great":
+        return f"The only move that {_standing(grade.win_after)}."
+    if c == "best":
+        wins = _wins(grade.material_change, board, grade.uci)
+        return f"It {wins}." if wins else "The engine would play it too."
+    if c == "excellent":
+        if grade.missed_mate_in:
+            return f"You're still winning. There was also a forced mate in {grade.missed_mate_in}, starting with {best}."
+        return f"Nearly as good as the engine's move, {best}." if best else "Nearly as good as the engine's move."
+    if c == "good":
+        return f"{best} was a little stronger."
+    why = _reason_text(grade, board) or _why_bad(grade, board)
+    if c == "inaccuracy":
+        return " ".join(filter(None, [why, f"{best} was better."]))
+    if c == "miss":
+        return _missed(grade, board)
+    if grade.missed_mate_in == 1:
+        return " ".join(filter(None, [f"You had checkmate in one here: {best}.", why]))
+    if grade.missed_mate_in:
+        return " ".join(filter(None, [f"You had a forced checkmate in {grade.missed_mate_in} here, starting with {best}.", why]))
+    wins = _wins(grade.best_material_change, board, grade.best_move)
+    better = f"The best move was {best}{f', which {wins}' if wins else ''}." if best else ""
+    return " ".join(filter(None, [why, better]))
+
+
+def _looking_back_theirs(grade: MoveGrade, board: chess.Board) -> str | None:
+    if grade.classification not in BAD_MOVES:
+        return None
+    reason, best, parts = _reason(grade, board), _best(grade, board), []
+    if reason is not None and reason.kind == "missed_mate":
+        if reason.amount == 1:
+            parts.append(f"They had checkmate in one with {best}.")
+        else:
+            parts.append(f"They had a forced checkmate in {reason.amount}, starting with {best}.")
+        if reason.also is None:
+            return parts[0]
+        reason = reason.also
+    elif reason is not None and reason.kind == "missed_win":
+        if reason.amount >= 2:
+            return f"They could have won {material_phrase(reason.amount)} with {best}."
+        return f"{best} was much stronger for them."
+    parts.append(_your_chance(reason, grade, board, ask=False))
+    return " ".join(parts)
+
+
+def look_back(grade: MoveGrade, board: chess.Board, mine: bool) -> str | None:
+    """What the coach says of a move once the game is over and being gone through, where the comments above are
+    for while it's being played. Nothing is held back to be found: a move that had a better one hears which, and
+    what it would have done. It's a sentence or two with no grade at the front, which the review shows beside it.
+
+    `board` is the position before the move, with the moves that led to it. `mine`: it was the student's move.
+    Of their opponent's, only the bad ones get anything said (None otherwise), and the move that punished one is
+    left to the next move's comment.
+    """
+    return _looking_back_mine(grade, board) if mine else _looking_back_theirs(grade, board)
+

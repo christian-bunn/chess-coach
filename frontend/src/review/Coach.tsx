@@ -7,7 +7,7 @@ import type { MoveRef } from '../board/moveRefs'
 import { MoveRefText } from '../board/MoveRefText'
 import { useApp } from '../state'
 import { Button } from '../ui'
-import { hadBetter, notBest, numberedLine, withoutAnswer, withoutGrade } from './review'
+import { hadBetter, lookingBack, notBest, numberedLine, shortLine, withoutAnswer, withoutGrade } from './review'
 import type { Practice } from './useReviewPractice'
 
 /** A grade's mark: the same one the board puts on the piece. */
@@ -15,18 +15,32 @@ export function Grade({ of, big = false }: { of: Classification; big?: boolean }
   return <span className={big ? 'badge' : 'badge small'} style={{ background: GRADE_META[of].color }}>{GRADE_META[of].symbol}</span>
 }
 
+/** What a move was, said after its name: "12.Qc1 is a miss". */
+const IS: Record<Classification, string> = {
+  great: 'is a great move',
+  best: 'is the best move',
+  excellent: 'is excellent',
+  good: 'is good',
+  book: 'is a book move',
+  forced: 'is forced',
+  inaccuracy: 'is an inaccuracy',
+  mistake: 'is a mistake',
+  miss: 'is a miss',
+  blunder: 'is a blunder',
+}
+
 /** What there is to say of a move the coach left without a comment: only what its grade says already. */
 function plainly(grade: MoveGrade): string {
-  if (grade.classification === 'forced') return 'The only move.'
+  if (grade.classification === 'forced') return 'It was the only legal move.'
   if (grade.classification === 'book') return `Opening theory${grade.opening ? `: the ${grade.opening}` : ''}.`
-  return notBest(grade) ? `The engine preferred ${grade.best_san}.` : "The engine's move too."
+  return notBest(grade) ? `The engine preferred ${grade.best_san}.` : 'The engine would play it too.'
 }
 
 interface CoachProps {
   review: ReviewSnapshot
   /** The move on the board (1 = White's first), 0 for the start. */
   ply: number
-  /** The board shows the engine's better move beside it. */
+  /** The board shows the engine's move, played in place of this one. */
   withBest: boolean
   onBest: (on: boolean) => void
   /** Show a move mentioned in a comment on the board (null: back to what it showed). */
@@ -44,8 +58,10 @@ interface CoachProps {
 }
 
 /**
- * The coach on the move that's on the board: whose it was, its grade, the comment, the engine's line where it would
- * have played another, and what to do next. While a move is being tried again, it's that move and how the try went.
+ * The coach on the move that's on the board: what it was ("12.Qc1 is a miss"), a sentence or two on why, the start
+ * of the engine's line where it had a better move, and what to do next. The engine's lines in full are with the other
+ * things to do with the position, for whoever wants them. While a move is being tried again, it's that move and how
+ * the try went.
  */
 export function Coach({
   review, ply, withBest, onBest, onPreview, onStep, practice, practiceBox, onPractice, onSummary, analyseLink, playBack,
@@ -63,16 +79,22 @@ export function Coach({
   const grade: MoveGrade | null = played?.grade ?? null
   const context = useMemo(() => review.plies.slice(0, shown).map((p) => p.uci), [review, shown])
   const over = useMemo(() => gameFrom(context, review.fen).isGameOver(), [context, review.fen])
-  const evaluation = review.evals[shown]
+  const name = played && moveLabel(shown - 1, played.san, review.fen).replace(' ', '')
+  // With the engine's move on the board in place of the one played, it's that move the card is about.
+  const instead = !practice && withBest && grade?.best_san ? moveLabel(shown - 1, grade.best_san, review.fen).replace(' ', '') : null
+  // The engine's move keeps what there was before the move, which is how the position before it is valued.
+  const evaluation = review.evals[instead ? shown - 1 : shown]
   const head = played && (
     <header>
-      {grade && <Grade of={grade.classification} big />}
+      {grade && <Grade of={instead ? 'best' : grade.classification} big />}
       <div className="rev-coach-what">
-        <strong>{moveLabel(shown - 1, played.san, review.fen)}</strong>
-        {grade && <span>{GRADE_META[grade.classification].label}</span>}
+        <span>
+          <strong>{instead ?? name}</strong>
+          {grade && ` ${IS[instead ? 'best' : grade.classification]}`}
+        </span>
         {grade && (
           <span className="muted">
-            {played.given ? 'before the game began' : grade.color === review.userColor ? 'by you' : 'by your opponent'}
+            {instead ? `in place of ${name}` : played.given ? 'before the game began' : grade.color === review.userColor ? 'by you' : 'by your opponent'}
           </span>
         )}
       </div>
@@ -80,7 +102,7 @@ export function Coach({
       {!practice && (
         <Button
           size="small" variant="quiet" icon="more" aria-expanded={more} aria-label="More to do with this position" onClick={() => setMore(!more)}
-          title="More: analyse from here, ask why not another move, or play on from here"
+          title="More: the engine's lines, analyse from here, ask why not another move, or play on from here"
         />
       )}
     </header>
@@ -112,11 +134,18 @@ export function Coach({
   const another = grade !== null && notBest(grade)
   // A move that was there when the game began wasn't a choice made in it, so there's nothing to try again.
   const mine = grade?.color === review.userColor && !played.given
-  // Only a move that was graded down had a better one; otherwise it's just what the engine would have played.
+  const better = grade !== null && hadBetter(grade)
+  const said = grade && (lookingBack(grade) ?? plainly(grade))
+  // How it works, for a move of the student's: the first few moves of the better one, or of their own where the
+  // coach says it wins something. Of their opponent's moves the arrow on the board is enough.
+  const shows = mine && grade.best_line.length > 1 && (better || said?.startsWith('It wins '))
+  const how = shows ? shortLine(grade.best_line, context.slice(0, -1), review.fen) : []
+  // The engine's lines in full, for whoever asks. Only a move that was graded down had a better one; otherwise it's
+  // just what the engine would have played.
   const lines = grade
     ? [
-        { label: hadBetter(grade) ? 'Better' : "The engine's line", moves: another ? grade.best_line : [], from: shown - 1 },
-        { label: hadBetter(grade) ? 'What it allowed' : 'The engine expects', moves: grade.refutation, from: shown },
+        { label: better ? 'Better' : "The engine's line", moves: another ? grade.best_line : [], from: shown - 1 },
+        { label: better ? 'What it allowed' : 'The engine expects', moves: grade.refutation, from: shown },
       ].filter((line) => line.moves?.length)
     : []
   return (
@@ -125,17 +154,18 @@ export function Coach({
       {/* What's said scrolls if it's long; the buttons under it stay where they are. */}
       <div className="rev-coach-says">
         {grade && (
-          <p>
-            {grade.message
-              ? <MoveRefText text={withoutGrade(grade.message)} context={context} fen={review.fen} onPreview={onPreview} />
-              : plainly(grade)}
-          </p>
+          <p><MoveRefText text={said ?? ''} context={context} fen={review.fen} onPreview={onPreview} /></p>
         )}
         {/* A move that was on the board when the game began, before its turn has come (useLead.ts). */}
         {!grade && <p className="muted">The coach hasn't looked at this move yet.</p>}
-        {lines.map(({ label, moves, from }) => (
+        {how.length > 0 && (
+          <p className="rev-line">
+            <span className="muted">{better ? 'Best line' : 'The line'}:</span> <MoveRefText line text={numberedLine(how, shown - 1, review.fen)} context={context} fen={review.fen} onPreview={onPreview} />
+          </p>
+        )}
+        {more && lines.map(({ label, moves, from }) => (
           <p key={label} className="rev-line">
-            <span className="muted">{label}:</span> <MoveRefText text={numberedLine(moves, from, review.fen)} context={context} fen={review.fen} onPreview={onPreview} />
+            <span className="muted">{label}:</span> <MoveRefText line text={numberedLine(moves, from, review.fen)} context={context} fen={review.fen} onPreview={onPreview} />
           </p>
         ))}
         {more && (
@@ -159,10 +189,10 @@ export function Coach({
         )}
       </div>
       <div className="rev-buttons">
-        {grade && mine && hadBetter(grade) && <Button size="small" icon="refresh" onClick={() => onPractice(shown)}>Try again</Button>}
+        {mine && better && <Button size="small" icon="refresh" onClick={() => onPractice(shown)}>Try again</Button>}
         <Button
           size="small" icon="eye" aria-pressed={withBest} disabled={!another && !withBest} onClick={() => onBest(!withBest)}
-          title={withBest ? 'Take the best move off the board' : 'Draw the best move on the board. It stays on as you step through the game.'}
+          title={withBest ? 'Back to the move that was played (B)' : 'Play the best move on the board in its place (B)'}
         >
           Best move
         </Button>

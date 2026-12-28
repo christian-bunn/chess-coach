@@ -93,7 +93,6 @@ export function GamePage({ id }: { id: string }) {
       subtitle={subtitle}
       back={back()}
       start={start ? Number(start) : undefined}
-      startWithBest={linked !== null}
       // Kept with the game so the next look doesn't wait for them. If that fails they're worked out again then.
       onLead={(grades) => void games.keepGiven(id, grades).catch(() => {})}
       onMove={onMove}

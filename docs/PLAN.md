@@ -278,6 +278,40 @@ move, with two arrows), and the comment and the step buttons were far down one l
   to be from "before the game began", and left out of accuracy, key moments and trying again
   (`sideGrades(review, mine, given)`). The review straight after a game does the same without keeping them.
 
+## What the coach says in the review (28 December 2026)
+
+Said of the two-part review: it "throws gibberish at the user", a bad experience for someone learning, and on a
+miss it should just show the best move. A recording of Chess.com's review came with it: one headline ("Nf6 is a
+mistake"), one plain sentence, an arrow on the board, and Retry, Show, Best and Next.
+
+What was wrong: the review showed the comments written for live play, which keep the answer back on purpose (a miss
+said only "There was a much stronger move here", an opponent's mistake ended "Can you find the best move? It's a
+capture."), and under every move it printed two of the engine's lines, eight moves each.
+
+- **Looking back** (`coach.look_back`): a second wording of every grade for when the game is over. A miss names
+  the move and what it would have done ("You missed 12.O-O-O, which wins a pawn. Now the game is about level."),
+  a mistake says what the reply does and what was best, an opponent's bad move says what it gave away and asks
+  nothing. It has no grade at the front (the card shows it) and no exclamation marks. It's all from the grade as
+  kept, so nothing is asked of the engine. `MoveGrade.looking_back` is set wherever a move is graded
+  (`/api/grade`, which takes `theirs` for an opponent's move, `/api/bot-move`, the background review), and
+  `GET /api/games/{id}` puts every kept grade into words again as it's sent (`background.looked_back_on`), so
+  games from before have it and no file is rewritten. `message` is unchanged and is still what's shown while a
+  move is being tried again, where the answer has to stay hidden.
+- **One sentence was wrong sometimes**: "Your opponent can answer X and gets the better position" was said of any
+  move that lost ground, even one that left the student ahead. It's now "After X" and how things really stand by
+  the engine's number (`coach._left_with`): still winning but by less, about level, your opponent is better.
+- **The card** (`review/Coach.tsx`): "12.Qc1 is a miss", whose it was, the evaluation; the sentence; and for a
+  move of the student's the start of the better line, as far as the move that wins what there is to win
+  (`shortLine`), written as lines usually are ("12.O-O-O d6 13.Bxc5", `MoveRefText line`). The engine's two full
+  lines moved behind the dots with the other things to do.
+- **The board** (`previewMove`): a move that was graded down always has the better one as a green arrow, and a
+  move of the student's that gave something away (not a miss) has the engine's reply in red. Best move (B) no
+  longer toggles an arrow: it plays the engine's move in place of the one played, with the best-move mark on it
+  (`previewBest`), which is the only clear way to show castling or a move to a square the played piece now
+  stands on. The card then speaks of that move, "in place of" the other.
+- Left alone: the key moments on the summary keep the comment that holds the answer back, since Try again sits
+  right under each.
+
 ## Where it stands (26 December 2026)
 
 All of it is built, on the `full-app` branch. Checked at the end:

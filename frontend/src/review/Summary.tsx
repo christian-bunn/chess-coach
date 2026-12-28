@@ -29,7 +29,7 @@ interface SummaryProps {
   at: number
   /** How many of the game's moves are on the board. */
   here: number
-  /** Show a move on the board, with the engine's better one if asked. It opens the move-by-move view. */
+  /** Show a move on the board, or if asked the engine's move in its place. It opens the move-by-move view. */
   onShow: (ply: number, withBest?: boolean) => void
   onPractice: (ply: number) => void
   /** Show a move mentioned in a comment on the board (null: back to what it showed). */

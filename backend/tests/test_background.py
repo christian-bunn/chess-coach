@@ -12,7 +12,7 @@ import pytest
 
 from app.background import (
     PUZZLES_PER_GAME, SUMMARY_FIELDS, Analyser, Depth, GameLibrary, LowPriorityStockfish, catch_up, clearest_mistakes,
-    review, save_puzzles,
+    looked_back_on, review, save_puzzles,
 )
 from app.config import find_stockfish
 from app.engine import Analysis, Line
@@ -304,6 +304,23 @@ class TestPlayedGames:
         assert library.keep_given(gid, grades[1:]) == 0
         with pytest.raises(KeyError):
             library.keep_given("0" * 12, grades)
+
+    def test_a_kept_review_is_put_into_words_for_looking_back(self, tmp_path):
+        snapshot = self.reviewed(tmp_path)
+        assert all(ply["grade"]["looking_back"] != ply["grade"]["message"] for ply in snapshot["plies"] if ply["grade"]["message"])
+        # A game reviewed before there was such a thing: its grades have only the comments made as it was played.
+        old = {**snapshot, "plies": [{**ply, "grade": {k: v for k, v in ply["grade"].items() if k != "looking_back"}} for ply in snapshot["plies"]]}
+        old["plies"][0] = {**old["plies"][0], "grade": None, "given": old["plies"][0]["grade"]}  # on the board at the start
+        old["plies"][1] = {**old["plies"][1], "grade": {"classification": "book"}}  # half a grade, from who knows where
+        said = looked_back_on(old)
+        assert [p["grade"] for p in said["plies"][2:]] == [p["grade"] for p in snapshot["plies"][2:]]
+        assert said["plies"][0]["given"] == snapshot["plies"][0]["grade"] and said["plies"][0]["grade"] is None
+        assert said["plies"][1] == old["plies"][1]
+        # What was kept is as it was, and a game with no review yet, or moves that can't be played, comes back as it is.
+        assert all("looking_back" not in (p["grade"] or {}) for p in old["plies"])
+        assert looked_back_on(None) is None
+        broken = {**old, "plies": [{"uci": "e2e5", "san": "", "grade": None}]}
+        assert looked_back_on(broken) is broken
 
     def test_a_game_from_a_set_up_position(self, tmp_path):
         library, fen = GameLibrary(tmp_path / "games"), "6k1/5ppp/8/8/8/8/5PPP/R5K1 b - - 0 23"

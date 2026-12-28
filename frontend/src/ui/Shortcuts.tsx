@@ -50,6 +50,7 @@ const GROUPS: { title: string; keys: [ReactNode, string][] }[] = [
     keys: [
       [<kbd>Enter</kbd>, 'From the summary: go through the game from its first move'],
       [<><kbd>N</kbd> <kbd>P</kbd></>, 'The next and the previous mistake of yours'],
+      [<kbd>B</kbd>, 'The best move on the board in place of the one played, and back'],
       [<><kbd>S</kbd> <kbd>R</kbd></>, 'While trying a move again: show the best move, or have another go'],
     ],
   },
