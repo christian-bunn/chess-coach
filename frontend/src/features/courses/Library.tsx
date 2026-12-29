@@ -29,12 +29,24 @@ export function Library() {
   const { courses, next, due } = found
   const underWay = courses.filter((c) => c.learned > 0)
   const soonest = underWay.flatMap((c) => c.next_due ?? []).sort()[0]
-  const start = underWay.length === 0 ? courses[0] : null
-  const rest = courses.filter((c) => c.learned === 0 && c !== start)
+  const rest = courses.filter((c) => c.learned === 0)
+  // A course for Black is an answer to White's first move.
+  const against = (first: string) => rest.filter((c) => c.side === 'black' && c.position[0] === first)
   const groups = [
     { title: 'With the white pieces', courses: rest.filter((c) => c.side === 'white') },
-    { title: 'With the black pieces', courses: rest.filter((c) => c.side === 'black') },
+    { title: 'With Black, against 1.e4', courses: against('e2e4') },
+    { title: 'With Black, against 1.d4', courses: against('d2d4') },
+    { title: 'With Black, against the rest', courses: rest.filter((c) => c.side === 'black' && !['e2e4', 'd2d4'].includes(c.position[0])) },
   ].filter((g) => g.courses.length > 0)
+  // The courses come in the order to recommend them, so a group's first is the one to suggest, unless the student
+  // already has one of its kind.
+  const kind = (c: api.CourseInfo) => (c.side === 'white' ? 'white' : c.position[0])
+  const suggested = new Set(groups.flatMap((g) => (underWay.some((c) => kind(c) === kind(g.courses[0])) ? [] : [g.courses[0].id])))
+  // What a full set still lacks, for the line about it.
+  const has = (wanted: string) => underWay.some((c) => kind(c) === wanted)
+  const missing = [!has('white') && 'one for White', !has('e2e4') && 'an answer to 1.e4', !has('d2d4') && 'an answer to 1.d4']
+    .filter((m): m is string => !!m)
+  const stillToPick = missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing[0]
   return (
     <Page
       title="Opening courses" back={back}
@@ -62,10 +74,13 @@ export function Library() {
           {next && <Button variant="primary" size="large" icon="start" to={runAddress(next.course, next.line, 'learn')}>Learn it</Button>}
         </div>
       )}
-      {start && (
-        <Section title="Start here">
-          <CourseCard course={start} big />
-        </Section>
+      {missing.length > 0 && rest.length > 0 && (
+        <p className="courses-set muted">
+          A full set of openings is three courses: one to play as White, an answer to 1.e4 and an answer to 1.d4.{' '}
+          {underWay.length === 0
+            ? 'Start with whichever you like the look of, and add the others when it\'s going well.'
+            : `Still to pick: ${stillToPick}.`}
+        </p>
       )}
       {underWay.length > 0 && (
         <Section title="Your courses">
@@ -74,7 +89,7 @@ export function Library() {
       )}
       {groups.map((g) => (
         <Section key={g.title} title={g.title}>
-          <div className="courses-list">{g.courses.map((c) => <CourseCard key={c.id} course={c} />)}</div>
+          <div className="courses-list">{g.courses.map((c) => <CourseCard key={c.id} course={c} suggested={suggested.has(c.id)} />)}</div>
         </Section>
       ))}
       {courses.length === 0 && <Callout title="There are no courses here">They belong in backend/data/courses.</Callout>}
@@ -82,7 +97,7 @@ export function Library() {
   )
 }
 
-function CourseCard({ course: c, big = false }: { course: api.CourseInfo; big?: boolean }) {
+function CourseCard({ course: c, big = false, suggested = false }: { course: api.CourseInfo; big?: boolean; suggested?: boolean }) {
   const finished = c.learned === c.total
   return (
     <Card to={`/learn/courses/${c.id}`} className={`courses-card ${big ? 'big' : ''}`} label={c.name}>
@@ -99,7 +114,10 @@ function CourseCard({ course: c, big = false }: { course: api.CourseInfo; big?: 
               {c.due > 0 && <Chip tone="accent">{c.due} to review</Chip>}
             </>
           ) : (
-            <span>{count(c.total, 'short line')} · as {c.side === 'white' ? 'White' : 'Black'}</span>
+            <>
+              <span>{count(c.total, 'short line')} · as {c.side === 'white' ? 'White' : 'Black'}</span>
+              {suggested && <Chip tone="accent">A good first one</Chip>}
+            </>
           )}
         </div>
       </div>

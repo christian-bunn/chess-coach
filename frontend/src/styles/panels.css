@@ -13,6 +13,10 @@
   padding: 0;
   cursor: pointer;
 }
+/* (It sits in a sentence, so it's never as tall as a button, even on a phone.) */
+button.move-ref {
+  min-height: 0;
+}
 button.move-ref:hover:not(:disabled),
 button.move-ref:focus-visible {
   background: var(--info-soft);

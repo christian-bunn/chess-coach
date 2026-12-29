@@ -61,6 +61,10 @@ class NewLine:
     left: int  # how many are still new, this one included
     title: str = ""  # what the line is called (its chapter, say), if anything
     line: str = ""  # its id, so the plan can open it ready to learn (a course with reviews due opens on those)
+    # It's the first line of a course the student hasn't begun, and no course is part-way through. Which opening to
+    # learn is theirs to choose, so the plan sends them to the list of courses and not to this one.
+    start: bool = False
+    first: bool = False  # and they haven't begun any course at all
 
 
 @dataclass(frozen=True)
@@ -200,6 +204,8 @@ def _matches(kind: str, of: str, record: Mapping[str, Any]) -> bool:
     """Whether something in the log counts towards a task."""
     if kind == "tactics" and of:
         return record["kind"] == "tactic" and of in (record["detail"].get("themes") or ())
+    if kind == "new-line" and not of:  # an opening to pick: a line of any course
+        return _about(kind, record) is not None
     return _about(kind, record) == of
 
 
@@ -408,9 +414,17 @@ class _Planner:
             what = f"Next up: {new.title}." if new.title else "One new line at a time is how it sticks."
             weight = 2 * (2 if focus == "openings" else 1) * (1.5 if "openings" in weak else 1)
             page = f"/learn/courses/{new.course}" + (f"?{urlencode({'line': new.line, 'mode': 'learn'})}" if new.line else "")
-            ideas.append(_Idea("new-line", new.course, page, 5, 1,
-                               lambda n: (f"Learn a new {new.name} line", f"{what} {new.left} still to learn."),
-                               weight * self._gap("new-line")))
+            if new.start:
+                says = (("Pick an opening to learn",
+                         "There's a short course on each of the main openings. Choose one, and learn its first line.")
+                        if new.first else
+                        ("Pick your next opening",
+                         "You know every line of the courses you've begun. Choose another to go with them."))
+                ideas.append(_Idea("new-line", "", "/learn/courses", 5, 1, lambda n: says, weight * self._gap("new-line")))
+            else:
+                ideas.append(_Idea("new-line", new.course, page, 5, 1,
+                                   lambda n: (f"Learn a new {new.name} line", f"{what} {new.left} still to learn."),
+                                   weight * self._gap("new-line")))
         finished = {r["detail"].get("lesson") for _, r in self.days if r["kind"] == "lesson"}
         if (lesson := s.lesson) is not None and lesson.id not in finished:
             weight = {"new": 4, "some": 2.5, "club": 1}[level]

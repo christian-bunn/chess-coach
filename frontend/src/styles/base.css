@@ -62,9 +62,26 @@
   box-sizing: border-box;
 }
 
+html {
+  /* An iPhone makes text bigger of its own accord when it's turned on its side. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 body {
   margin: 0;
   background: var(--bg);
+  /* The page itself never scrolls (its parts do), so it shouldn't stretch and spring back under a finger either. */
+  overscroll-behavior: none;
+}
+/* A tap is a tap: no grey flash over what was touched, and no waiting to see whether a second tap makes it a zoom. */
+a,
+button,
+label,
+summary,
+input,
+select {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 h1,

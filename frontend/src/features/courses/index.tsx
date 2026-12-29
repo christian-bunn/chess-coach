@@ -6,11 +6,13 @@ import { CoursePage } from './CoursePage'
 import './courses.css'
 import { Library } from './Library'
 import { queueFrom } from './lines'
+import { Quiz } from './Quiz'
 import { Run } from './Run'
 
 /** Opening courses: /learn/courses is all of them, /learn/courses/<id> is one, and ?line=<id> is a line of it on the
  * board (&mode=learn or review; by default a new line is learned and a known one played from memory). What the session
- * goes on to is in the address too (see Queue in lines.ts), and &finished=<moves> is a line already done, to look at. */
+ * goes on to is in the address too (see Queue in lines.ts), and &finished=<moves> is a line already done, to look at.
+ * ?quiz is the quick quiz on the lines learned so far. */
 export default function CoursesPage() {
   const id = useRoute().parts[2]
   return id ? <CourseById key={id} id={id} /> : <Library />
@@ -47,6 +49,7 @@ function CourseById({ id }: { id: string }) {
   if (!course) return <Page title="Course" back={back}>{error ? <Failed error={error} onRetry={tryLoading} /> : <Loading />}</Page>
 
   const wanted = query.get('line')
+  if (!wanted && query.has('quiz')) return <Quiz course={course} />
   if (!wanted) return <CoursePage course={course} forgotten={forgotten} />
   const line = course.lines.find((l) => l.id === wanted)
   if (!line) {

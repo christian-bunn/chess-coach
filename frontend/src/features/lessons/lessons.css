@@ -516,14 +516,15 @@
   .lessons-actions .btn.primary {
     flex: 1;
   }
-  /* The main button stays in view, however long the reply above it. The panel has to stop being a scroll box of its
-     own for that; on a phone it's as tall as what's in it anyway. */
-  .stage-panel:has(.lessons-actions) {
-    overflow: visible;
-  }
+  /* The main button stays in view at the foot of the panel, however long the reply above it. */
   .lessons-actions:has(.primary) {
     position: sticky;
-    bottom: 8px;
+    bottom: -12px;
+    z-index: 1;
+    margin: 0 -12px -12px;
+    padding: 8px 12px 10px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
   }
   .lessons-ask {
     font-size: 1.25rem;

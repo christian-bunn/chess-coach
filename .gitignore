@@ -25,3 +25,7 @@ backend/.venv/
 # Node
 node_modules/
 frontend/dist/
+
+# A server copy's passcode and name (deploy/setup.sh), and copies of its progress
+deploy/.env
+coach-progress-*.tar.gz

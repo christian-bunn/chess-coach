@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { OpeningLine, RepertoireEntry } from '../../api'
 import { moveLabel, numbered, sans } from '../../board/game'
 import { analyseAddress } from '../../board/links'
+import { Link } from '../../router'
 import { fromNow } from '../../time'
-import { Button, Failed, Tabs } from '../../ui'
+import { Button, Failed, Icon, Tabs } from '../../ui'
+import { list as listCourses, type CourseInfo } from '../courses/api'
 import { FROM_THE_START, type Named, type OpeningSide, type useOpenings } from './useOpenings'
 import { YourGames } from './YourGames'
 
@@ -22,6 +24,7 @@ const SIDE_NAMES: Record<OpeningSide, string> = { white: 'White', black: 'Black'
 const SIDES = [{ id: 'white', label: 'White' }, { id: 'black', label: 'Black' }] as const
 const MASTERED_STREAK = 4
 const LONGEST = 100 // moves in a line that can be practised or kept (the backend takes no more)
+const BOOK_MOVES = 6 // shown to begin with: the main ones, with the rest a tap away
 
 const isDue = (entry: RepertoireEntry) => new Date(entry.due).getTime() <= Date.now()
 
@@ -29,15 +32,17 @@ const isDue = (entry: RepertoireEntry) => new Date(entry.due).getTime() <= Date.
 export function OpeningsPanel(props: OpeningsPanelProps) {
   const { openings } = props
   const { line } = openings
+  // While exploring, the name is the position's own: it changes as the moves do.
+  const name = line && (openings.practice ? line.name : openings.here.name || line.name)
   return (
     <section className="puzzles openings" aria-label="Learn openings">
       <div className="review-head">
-        <h2>{line ? line.name : 'Learn openings'}</h2>
+        <h2>{name ?? 'Learn openings'}</h2>
         {line && <button onClick={props.onClose}>All openings</button>}
       </div>
       {line ? (
         <>
-          {line.pgn && <p className="muted puzzle-summary">{[line.eco, line.pgn].filter(Boolean).join(' · ')}</p>}
+          {openings.practice && line.pgn && <p className="muted puzzle-summary">{[line.eco, line.pgn].filter(Boolean).join(' · ')}</p>}
           <div className="review-body">
             {openings.practice ? <Practice {...props} /> : <Explore {...props} />}
           </div>
@@ -218,26 +223,55 @@ function InRepertoire({ entry, onRemove }: { entry: RepertoireEntry; onRemove: (
   )
 }
 
+/** The courses that are about the moves on the board: one whose own position has been reached, or is where these
+ * moves are heading. The one for the side being looked at comes first. */
+function coursesOn(courses: CourseInfo[], moves: string[], side: OpeningSide): CourseInfo[] {
+  const starts = (long: string[], short: string[]) => short.every((uci, i) => long[i] === uci)
+  return courses
+    .filter((c) => starts(moves, c.position) || (moves.length >= 2 && starts(c.position, moves)))
+    .sort((a, b) => Number(b.side === side) - Number(a.side === side) || b.position.length - a.position.length)
+    .slice(0, 3)
+}
+
 function Explore({ openings, onPlayFrom }: OpeningsPanelProps) {
   const { path, at, current, here, position, positionFailed, positionAgain, step, explore, setHover, startPractice, side, setSide, board } =
     openings
   const pathSans = useMemo(() => sans(path), [path])
+  const [courses, setCourses] = useState<CourseInfo[]>([])
+  useEffect(() => {
+    listCourses().then(setCourses, () => {}) // without them, the explorer is as it was
+  }, [])
+  const taught = useMemo(() => coursesOn(courses, current, side), [courses, current, side])
+  // The main book moves, and the one the line on the board goes on with. The whole list is asked for, one position
+  // at a time.
+  const [all, setAll] = useState<string | null>(null)
+  const where = current.join(' ')
+  const moves = position?.moves ?? []
+  const listed = all === where ? moves : moves.filter((m, i) => i < BOOK_MOVES || m.uci === path[at])
   return (
     <>
       {pathSans.length === 0 ? (
-        <span className="muted">The starting position.</span>
+        <span className="muted">The starting position. Any first move starts an opening.</span>
       ) : (
         <Path moves={pathSans} at={at} onStep={step} />
       )}
-      <p>
-        {position?.opening ? (
-          <>
-            Here: <strong>{position.opening.name}</strong> <span className="muted">· {position.opening.eco}</span>
-          </>
-        ) : (
-          position && <span className="muted">{at === 0 ? 'Any first move starts an opening.' : 'Out of the named lines.'}</span>
-        )}
-      </p>
+      {position && !position.opening && at > 0 && <p className="muted">Out of the named lines.</p>}
+      {taught.length > 0 && (
+        <div className="opening-courses">
+          {taught.map((c) => (
+            <Link key={c.id} to={`/learn/courses/${c.id}`} className="opening-course">
+              <Icon name="book" size={20} />
+              <span>
+                <strong>Course: {c.name}</strong>
+                <span className="muted">
+                  As {SIDE_NAMES[c.side]} · {c.total} short lines{c.learned > 0 && ` · ${c.learned} learned`}
+                </span>
+              </span>
+              <Icon name="right" size={18} />
+            </Link>
+          ))}
+        </div>
+      )}
       <div className="opening-side">
         <span>Your side</span>
         <Tabs options={[...SIDES]} value={side} onChange={setSide} label="Your side" />
@@ -252,7 +286,7 @@ function Explore({ openings, onPlayFrom }: OpeningsPanelProps) {
         </p>
       ) : (
         <ol className="opening-list book-moves">
-          {position.moves.map((m) => (
+          {listed.map((m) => (
             <li key={m.uci}>
               <button
                 type="button"
@@ -274,8 +308,13 @@ function Explore({ openings, onPlayFrom }: OpeningsPanelProps) {
           ))}
         </ol>
       )}
+      {listed.length < moves.length && (
+        <div className="moment-actions">
+          <button onClick={() => setAll(where)}>Show all {moves.length} book moves</button>
+        </div>
+      )}
       <p className="muted">
-        Click a book move, or make any move on the board. The moves with the most named lines through them come first.
+        Tap a book move, or make any move on the board. The moves with the most named lines through them come first.
       </p>
       <YourGames moves={current} side={side} onPlay={explore} onHover={setHover} />
       <div className="moment-actions">

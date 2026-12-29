@@ -99,11 +99,18 @@ def test_the_daily_plan_is_told(client):
     assert told["lines_due"] == ()
     new = told["new_line"]
     assert (new.course, new.left) == ("ponziani", len(courses()[0].lines)) and new.title == courses()[0].lines[0].title
+    assert new.start and new.first  # nothing begun: which opening to learn is theirs to pick
     first = courses()[0].lines[0]
     state.course_progress["ponziani"].learn(first.id)
     told = signals(state)
     assert [(due.course, due.due) for due in told["lines_due"]] == [("ponziani", 1)]
     assert told["new_line"].title == courses()[0].lines[1].title  # the new line isn't the one that's due
+    assert not told["new_line"].start and not told["new_line"].first
+    # With every line of the courses begun learned, the next course is theirs to pick too.
+    for line in courses()[0].lines:
+        state.course_progress["ponziani"].learn(line.id)
+    after = signals(state)["new_line"]
+    assert after.start and not after.first and after.course == courses()[1].id
 
 
 # 1.e4 e5 2.Nf3 Nc6 3.c3 Nf6 4.d3, where the course plays 4.d4

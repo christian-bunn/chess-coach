@@ -60,6 +60,7 @@ export default function ExplorerPage() {
       title="Opening explorer"
       back={{ to: '/learn', label: 'Learn' }}
       taken={false}
+      idle={!line}
       evaluation={practice ? undefined : openings.evaluation}
       board={{
         game: board.game,

@@ -35,7 +35,10 @@ def signals(state) -> dict:
     new = next_new(progress)
     return {
         "lines_due": tuple(LinesDue(c.id, c.name, due[c.id]) for c in all_courses() if due[c.id]),
-        "new_line": new and NewLine(new.course, new.name, new.total - new.learned, new.title, new.line),
+        "new_line": new and NewLine(
+            new.course, new.name, new.total - new.learned, new.title, new.line,
+            start=new.kind == "start", first=not any(p.lines for p in progress.values()),
+        ),
     }
 
 

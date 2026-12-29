@@ -13,7 +13,8 @@ Three rules hold everywhere:
   lesson's advice) say so.
 - **It's yours alone.** Everything runs on this computer and listens only to it. No account, no ads, nothing sent
   anywhere. The one exception is bringing in your own games from Chess.com or Lichess, when you ask for it, and
-  then only your username goes to that site.
+  then only your username goes to that site. (A second copy can be put on a server for someone else, on purpose
+  and behind a passcode: see [A copy for someone else](#a-copy-for-someone-else). Yours stays as it is.)
 - **Your progress is kept.** It lives in `progress/` as plain files. A change to the app takes old files along
   with it.
 
@@ -148,13 +149,18 @@ course's position, so you practise the answers you really meet.
 - **Fundamentals:** 19 short lessons on what wins and loses games below about 1500: what the pieces are worth,
   whether a piece is safe, checks-captures-threats, the basic tactics, king safety, winning a won game. Mostly
   doing: find the move, tap the squares, answer a question.
-- **Opening courses:** six short courses of the lines you'll really meet, 10 to 14 lines each, 6 to 9 moves
-  deep, with the plan in plain words. For White: the Ponziani, the Italian Game, the London System, and what to
-  do when Black doesn't answer 1.e4 with 1...e5. For Black: 1...e5, and the Queen's Gambit Declined. You learn a
+- **Opening courses:** twelve short courses of the lines you'll really meet, 10 to 14 lines each, 6 to 9 moves
+  deep, with the plan in plain words. For White: the Ponziani, the Italian Game, the Ruy Lopez, the Vienna Game,
+  the London System, the Queen's Gambit, and what to do when Black doesn't answer 1.e4 with 1...e5. For Black
+  against 1.e4: 1...e5, the Caro-Kann and the Sicilian. Against 1.d4: the Queen's Gambit Declined and the King's
+  Indian. They're listed that way, since a full set of openings is one of each kind, and the daily plan leaves the
+  choice to you: with no course under way it says to pick one, and doesn't pick for you. You learn a
   line with the moves shown, play it from memory, and it comes back on its own schedule. Step back at any point
   to reread why a move is played; a line you slip on comes round once more before the session ends; a good move
-  the course doesn't use isn't held against you; a chapter can be practised whole, and a line or a course put
-  back to new. And the courses follow you into your games: every review says how far the game followed a course,
+  the course doesn't use isn't held against you; a chapter, or everything you've learned, can be practised whole,
+  and a line or a course put back to new. The quick quiz asks ten positions from the lines you've learned, one move
+  each and in no order, and shows the move and its plan when you miss one; it's practice, so nothing is
+  rescheduled. And the courses follow you into your games: every review says how far the game followed a course,
   who left it and with what, and what the course plays there, with a button to practise that line. Leave a line
   you'd learned in a game you play here, and it comes back the next day.
 - **Checkmates:** 14 patterns (back rank, ladder, smothered, Arabian, Anastasia's and the rest): what each looks
@@ -171,8 +177,10 @@ course's position, so you practise the answers you really meet.
   and where, what's left unguarded) and plays the line out. Eight questions, no clock, and the coach's voice can
   read the moves aloud.
 - **Opening explorer:** all 3,865 named openings, to look through, practise and keep in a repertoire, from any
-  line you've reached on the board. Beside the book moves: what happened in your own games from this position,
-  move by move, won, drawn and lost. The line is in the address, so it survives a reload and can be linked to.
+  line you've reached on the board. The name at the top is the position's own and changes as you step. Where a
+  course teaches what's on the board, it's there to open. Beside the book moves (the main ones first, the rest on
+  request): what happened in your own games from this position, move by move, won, drawn and lost. The line is in
+  the address, so it survives a reload and can be linked to.
 
 ### Analyse
 
@@ -230,6 +238,19 @@ Modern and Letters; the last two are drawn for this app), how fast the pieces mo
 moves made ahead of time, threat checks, sounds and how loud, the coach's voice, how the coach behaves in a coached game, whether
 the next puzzle comes by itself, the evaluation bar, and a copy of all your progress to download.
 
+### On a phone
+
+Every page works on a phone, and is laid out for one. On a page with a board, the board stays where it is and the
+panel under it scrolls, so what the coach says is read with the position still in view; the board gives up a
+little of its size when it has to, so that the panel always has room for a few lines. The title is one row, the
+taken pieces share a row, and the button for what to do next stays at the foot of the panel. A list to choose
+from (the openings, your mistakes) has the whole page until something is on the board. On a small phone with the
+browser's bars showing there isn't room for both, so the page scrolls as a whole; on its side, the board and the
+panel sit next to each other. Pieces move by a tap on the piece and a tap on the square, or by dragging.
+
+On an iPhone, open it in Safari and choose Share, then *Add to Home Screen* (the home page says so once). It then
+opens like an app: full screen, clear of the notch and the home bar, with more room for the board.
+
 ### Keys and the mouse
 
 Press **?** on any page for the list. The ones that work on every board:
@@ -286,6 +307,17 @@ A copy of the whole folder is made by itself once a day, when the coach starts, 
 another disk. To go back to a copy, or move to another computer: close the coach and unzip it over `progress/`.
 `COACH_PROGRESS_DIR` keeps the folder somewhere else. (How the app looks and sounds, a half-played game and
 saved analysis boards are kept by the browser, not in the folder.)
+
+## A copy for someone else
+
+The coach is for one person, and it keeps one person's progress. For a friend to use it from their phone at any
+time, they get a copy of their own on a small server: [deploy/README.md](deploy/README.md) has the steps, written
+for Oracle Cloud's free server. That copy is reached over https at its own address and asks for a passcode, made
+on the server when it's set up. Until the passcode has been typed, it gives out the page and nothing else.
+
+Nothing about your own copy changes. Without a passcode and a server name in its environment (`COACH_PASSCODE`,
+`COACH_HOSTS`), the coach still listens only to this computer, answers only to its own names and asks for
+nothing, and it refuses to start with a server name and no passcode.
 
 ## Working on it
 

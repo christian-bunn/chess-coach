@@ -1,0 +1,162 @@
+# The words of the Vienna Game course (see tools/grow_course.py).
+#   moves :: note               why the last of these moves is played, wherever it's played from that position
+#   moves => title | what next  the line that ends with these moves
+
+1.e4 :: Take a share of the centre, and open the way for your bishop and queen.
+1.e4 e5 2.Nc3 :: The Vienna. The knight guards e4 and looks at d5. It also leaves your f-pawn free to move, and that's the idea: f4 comes next in many lines.
+
+# --- 2...Nf6 3.f4 d5
+
+1.e4 e5 2.Nc3 Nf6 :: The most common reply. Black attacks e4, but your knight already guards it.
+1.e4 e5 2.Nc3 Nf6 3.f4 :: The Vienna Gambit. You offer a pawn to pull Black's own pawn away from e5. If Black takes it, you push e5 and hit the knight.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 :: The right answer. Black hits back in the centre instead of taking your pawn.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 :: Take the pawn on e5, and attack the knight on f6 as you do it.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 :: The knight jumps into the middle. It stands well there, so your plan is to challenge it.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 :: Develop, and guard e5. The knight also covers h4, so Black's queen can't come there with check.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Be7 :: Quiet and sensible. Black gets ready to castle.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Be7 6.d4 :: Back up the pawn on e5 and open the way for your other bishop. Your pawns now have more room than Black's.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Be7 6.d4 O-O 7.Bd3 :: Put a second attacker on the knight on e4, and get ready to castle.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Be7 6.d4 O-O 7.Bd3 f5 :: Black props up the knight with a pawn. You can still take that pawn as it goes past.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Be7 6.d4 O-O 7.Bd3 f5 8.exf6 :: Take it in passing. Leave it there, and the knight on e4 would be very hard to move.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Be7 6.d4 O-O 7.Bd3 f5 8.exf6 Bxf6 9.O-O :: Castle. Your king is safe, and your rook has an open file to work on once the knight on f3 moves.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Be7 6.d4 O-O 7.Bd3 f5 8.exf6 Bxf6 9.O-O => The quiet main line: 5...Be7 | The knight on e4 is attacked twice and guarded once, so be ready to swap it off with Nxe4. If Black guards it again, e5 is a fine square for your own knight.
+
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Nc6 :: Black develops and adds an attacker to e5.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Nc6 6.Bb5 :: Pin the knight to the king, so it can't take on e5. Don't rush with d4 here: ...Bb4 would pin your own knight and leave you worse.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Nc6 6.Bb5 Be7 7.O-O :: King to safety first. The pin on c6 is still doing its job.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Nc6 6.Bb5 Be7 7.O-O O-O 8.d4 :: Now that you've castled, d4 is good. It backs up e5 and lets your last bishop out.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Nc6 6.Bb5 Be7 7.O-O O-O 8.d4 Bg4 :: Black pins your knight on f3 to the queen.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Nc6 6.Bb5 Be7 7.O-O O-O 8.d4 Bg4 9.Qe1 :: Step out of the pin, and attack the knight on e4 a second time. If Black takes on f3, take back with the g-pawn, not the rook, so that d4 stays safe.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Nc6 6.Bb5 Be7 7.O-O O-O 8.d4 Bg4 9.Qe1 => Pin the knight: 5...Nc6 6.Bb5 | Keep up the pressure on e4. If the knight takes on c3, take back with the b-pawn and your centre is stronger. If Black hits e5 with ...f6 or ...f5, stay calm: your pieces are ready for open lines.
+
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Bg4 :: Black pins your knight before you can play d4.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Bg4 6.Qe2 :: Attack the knight on e4 again. Black has to do something about it, because now you're threatening to win a pawn there.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Bg4 6.Qe2 Nxc3 7.dxc3 :: Take away from the centre this time. It opens the way for your bishop and leaves the d-file for your rook.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Bg4 6.Qe2 Nxc3 7.dxc3 c6 :: Black guards d5 in good time, before your rook comes to d1.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Bg4 6.Qe2 Nxc3 7.dxc3 c6 8.Bf4 :: Develop, and give e5 another guard. The way is clear to castle on the queenside.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Bg4 6.Qe2 Nxc3 7.dxc3 c6 8.Bf4 Nd7 9.O-O-O :: King safe and rook on the d-file in one move.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Bg4 6.Qe2 Nxc3 7.dxc3 c6 8.Bf4 Nd7 9.O-O-O => The early pin: 5...Bg4 | Play h3 to ask the bishop what it wants. If it goes back to e6, your knight can jump to d4 and hit it again. You've castled on the queenside, so your g-pawn and h-pawn are free to run.
+
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Bc5 :: An active square, and a look at your king. But you can hit the bishop straight away.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Bc5 6.d4 :: Chase the bishop, back up e5 and close its line to your king, all with one pawn.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Bc5 6.d4 Bb4 :: The bishop moves again to pin your knight. Now Black attacks c3 twice.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Bc5 6.d4 Bb4 7.Bd2 :: Break the pin. If Black castles without thinking, take on e4: your bishop then takes on b4 and you win a piece.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Bc5 6.d4 Bb4 7.Bd2 Bxc3 8.bxc3 :: Take with the pawn. It backs up d4, and Black has given a good bishop for a knight.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Bc5 6.d4 Bb4 7.Bd2 Bxc3 8.bxc3 O-O 9.Bd3 :: Point the bishop at the knight on e4, and get ready to castle.
+1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Bc5 6.d4 Bb4 7.Bd2 Bxc3 8.bxc3 O-O 9.Bd3 => The bishop goes hunting: 5...Bc5 | Castle next. If Black takes on d2, take back with the queen. Your centre is strong and Black has no dark-squared bishop, so there's no hurry: bring the queen to e1 and over to the kingside.
+
+# --- 2...Nf6 3.f4 exf4
+
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 :: The natural move, and not the best one. Black's pawn has left e5, so yours can go there.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 :: This is why you played f4. The pawn hits the knight, and there's no good square for it.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 :: Going home is the best Black has. It costs two moves, but it loses nothing.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 :: Develop, and stop the queen coming to h4 with check. The pawn on f4 won't run away.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 d6 :: Black tries to break up your centre.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 d6 6.d4 :: Hold e5 with a second pawn, and open the bishop's line to f4.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 d6 6.d4 dxe5 7.Qe2 :: A neat pin. The pawn on e5 can't take on d4, because it would open the file from your queen to the king.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 d6 6.d4 dxe5 7.Qe2 Be7 8.Qxe5 :: Take the pawn back, with the queen strong in the middle. She also looks at c7 and g7.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 d6 6.d4 dxe5 7.Qe2 Be7 8.Qxe5 Nf6 :: Black blocks the way to g7 and gets ready to castle.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 d6 6.d4 dxe5 7.Qe2 Be7 8.Qxe5 Nf6 9.Bxf4 :: And there's the other pawn. You're level on pawns, and your pieces are out faster.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 d6 6.d4 dxe5 7.Qe2 Be7 8.Qxe5 Nf6 9.Bxf4 => The knight goes home: 4...Ng8 | Your queen and bishop both look at c7. If Black castles without guarding it, take the pawn. Otherwise castle on the queenside and put your rooks on the open files in the middle.
+
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 g5 :: Black hangs on to the extra pawn, but the king's shelter is gone.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 g5 6.d4 :: Take the whole centre and open your bishop's line. You don't mind if Black chases the knight.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 g5 6.d4 g4 :: Black attacks the knight. It looks as if you have to move it, but you don't.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 g5 6.d4 g4 7.Bxf4 :: Let the knight go. All of Black's pieces are still at home, and every piece you bring out now helps the attack.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 g5 6.d4 g4 7.Bxf4 gxf3 8.Qxf3 :: You've given a knight for two pawns. In return, your queen and bishop are out and f7 is weak.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 g5 6.d4 g4 7.Bxf4 gxf3 8.Qxf3 d6 :: Hitting e5 looks natural, but it does nothing about f7. Black had to play ...d5, to keep your bishop off c4.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 g5 6.d4 g4 7.Bxf4 gxf3 8.Qxf3 d6 9.Bc4 :: Now the bishop hits f7. Your queen is behind the other bishop on the same file, so she joins in as soon as it moves.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 g5 6.d4 g4 7.Bxf4 gxf3 8.Qxf3 d6 9.Bc4 => Black grabs with 5...g5 | If Black takes on e5, take back with the bishop: it hits the rook on h8, and your queen now looks at f7. Otherwise castle on the kingside and put a rook on the f-file too.
+
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Qe7 :: A clever idea: the pawn on e5 is pinned, so it can't take the knight. But the pin is easy to break.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Qe7 5.Qe2 :: Put your queen in front of your king. The pin is gone, and now you really do threaten to take the knight.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Qe7 5.Qe2 Ng8 6.d4 :: Back up e5 and take the centre. If the queen gives check on h4, just step to d1 with your king: Nf3 comes next and chases her away.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Qe7 5.Qe2 Ng8 6.d4 Nc6 :: Black develops and attacks d4.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Qe7 5.Qe2 Ng8 6.d4 Nc6 7.Nf3 :: Guard d4 and e5 with one move. Black's queen is in the way of her own bishop, so Black can't get castled.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Qe7 5.Qe2 Ng8 6.d4 Nc6 7.Nf3 d6 :: Black attacks e5 again and forgets about the c7 square.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Qe7 5.Qe2 Ng8 6.d4 Nc6 7.Nf3 d6 8.Nd5 :: Hit the queen and the pawn on c7 at the same time. She can't do everything.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Qe7 5.Qe2 Ng8 6.d4 Nc6 7.Nf3 d6 8.Nd5 Qd8 9.Nxc7+ :: Take it anyway. If the queen takes your knight, exd6 is check from your queen, and the pawn takes hers next.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Qe7 5.Qe2 Ng8 6.d4 Nc6 7.Nf3 d6 8.Nd5 Qd8 9.Nxc7+ Kd7 10.Nxa8 :: The king had to move, so take the rook in the corner.
+1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Qe7 5.Qe2 Ng8 6.d4 Nc6 7.Nf3 d6 8.Nd5 Qd8 9.Nxc7+ Kd7 10.Nxa8 => The clever try 4...Qe7 | You're a whole rook up, and Black's king is stuck in the middle. The knight in the corner may be lost, and that's fine. Take on f4 with your bishop, castle on the queenside, and go for the king.
+
+# --- 2...Nf6 3.f4, the rest
+
+1.e4 e5 2.Nc3 Nf6 3.f4 Nc6 :: It guards e5, but it's a mistake. Your pawns are about to push both knights back.
+1.e4 e5 2.Nc3 Nf6 3.f4 Nc6 4.fxe5 :: Take, and make the knight come to e5, where a pawn can hit it.
+1.e4 e5 2.Nc3 Nf6 3.f4 Nc6 4.fxe5 Nxe5 5.d4 :: Chase the first knight, with a second pawn in the centre.
+1.e4 e5 2.Nc3 Nf6 3.f4 Nc6 4.fxe5 Nxe5 5.d4 Ng6 6.e5 :: And now the second one. Black has made four knight moves, and you own the centre.
+1.e4 e5 2.Nc3 Nf6 3.f4 Nc6 4.fxe5 Nxe5 5.d4 Ng6 6.e5 Ng8 7.Nf3 :: The pawns have done their work. Now develop behind them.
+1.e4 e5 2.Nc3 Nf6 3.f4 Nc6 4.fxe5 Nxe5 5.d4 Ng6 6.e5 Ng8 7.Nf3 d5 :: Black stops your d-pawn and lets the bishop on c8 out.
+1.e4 e5 2.Nc3 Nf6 3.f4 Nc6 4.fxe5 Nxe5 5.d4 Ng6 6.e5 Ng8 7.Nf3 d5 8.Bd3 :: The best diagonal: the bishop looks at the knight on g6 and the kingside behind it.
+1.e4 e5 2.Nc3 Nf6 3.f4 Nc6 4.fxe5 Nxe5 5.d4 Ng6 6.e5 Ng8 7.Nf3 d5 8.Bd3 Be7 9.O-O :: Castle. There's no pawn of yours left on the f-file, so the rook has work to do there.
+1.e4 e5 2.Nc3 Nf6 3.f4 Nc6 4.fxe5 Nxe5 5.d4 Ng6 6.e5 Ng8 7.Nf3 d5 8.Bd3 Be7 9.O-O => Chase the knights: 3...Nc6 | You have more room and more pieces out, so attack on the kingside. Bring the knight from c3 to e2 and g3, and the queen to e1 or d2. Black will try ...c5 to break your centre, so be ready to hold d4.
+
+1.e4 e5 2.Nc3 Nf6 3.f4 d6 :: Solid. Black guards e5 with a pawn, but shuts in the bishop on f8.
+1.e4 e5 2.Nc3 Nf6 3.f4 d6 4.Nf3 :: Develop, and attack e5 a second time.
+1.e4 e5 2.Nc3 Nf6 3.f4 d6 4.Nf3 Nc6 5.Bb5 :: Pin the knight that guards e5. It can't move while your bishop is there.
+1.e4 e5 2.Nc3 Nf6 3.f4 d6 4.Nf3 Nc6 5.Bb5 Bd7 :: Black breaks the pin.
+1.e4 e5 2.Nc3 Nf6 3.f4 d6 4.Nf3 Nc6 5.Bb5 Bd7 6.d3 :: Give e4 a pawn to lean on, and let your other bishop see f4.
+1.e4 e5 2.Nc3 Nf6 3.f4 d6 4.Nf3 Nc6 5.Bb5 Bd7 6.d3 exf4 7.Bxf4 :: Take back and develop in one move.
+1.e4 e5 2.Nc3 Nf6 3.f4 d6 4.Nf3 Nc6 5.Bb5 Bd7 6.d3 exf4 7.Bxf4 Be7 8.d4 :: Black's pawn has left e5, so step forward and put two pawns side by side.
+1.e4 e5 2.Nc3 Nf6 3.f4 d6 4.Nf3 Nc6 5.Bb5 Bd7 6.d3 exf4 7.Bxf4 Be7 8.d4 O-O 9.O-O :: Your king is safe, and the rook stands on a half-open file: no pawn of yours is in its way.
+1.e4 e5 2.Nc3 Nf6 3.f4 d6 4.Nf3 Nc6 5.Bb5 Bd7 6.d3 exf4 7.Bxf4 Be7 8.d4 O-O 9.O-O => The solid wall: 3...d6 | You have the better centre and more room. Bring the queen to d2 and a rook to e1. If Black pins your knight with ...Bg4, just carry on: d4 has enough guards.
+
+# --- 2...Nc6
+
+1.e4 e5 2.Nc3 Nc6 :: Solid. Black guards e5 before you can attack it.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 :: The bishop takes the diagonal to f7. We leave f4 for later, because here Black would be ready for it.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Nf6 :: Black develops and attacks e4, which your knight guards.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Nf6 4.d3 :: Guard e4 and the bishop on c4, and open the way for the other bishop. Now you're ready for f4.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Nf6 4.d3 Bc5 :: Black's bishop looks down the diagonal to g1, where your king would like to go.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Nf6 4.d3 Bc5 5.f4 :: Here it is. You attack e5, and if Black takes, your bishop takes back on f4 with a good game.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Nf6 4.d3 Bc5 5.f4 d6 :: Black keeps the pawn on e5 and lets the other bishop out.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Nf6 4.d3 Bc5 5.f4 d6 6.Nf3 :: Develop, and attack e5 again. You can't castle yet, because the bishop on c5 covers g1. The next moves deal with that.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Nf6 4.d3 Bc5 5.f4 d6 6.Nf3 Bg4 :: A pin on your knight. But you had other plans anyway.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Nf6 4.d3 Bc5 5.f4 d6 6.Nf3 Bg4 7.Na4 :: Go after the bishop on c5. It's the piece that stops you castling, so swap it off.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Nf6 4.d3 Bc5 5.f4 d6 6.Nf3 Bg4 7.Na4 Bb6 8.Nxb6 :: Take it. A knight on the edge for a strong bishop is a good trade.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Nf6 4.d3 Bc5 5.f4 d6 6.Nf3 Bg4 7.Na4 Bb6 8.Nxb6 axb6 9.c3 :: Keep Black's knight out of d4, and give your bishop on c4 a way back to c2. Now you can castle.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Nf6 4.d3 Bc5 5.f4 d6 6.Nf3 Bg4 7.Na4 Bb6 8.Nxb6 axb6 9.c3 => Slow and steady: 3...Nf6 4.d3 | Castle next. You have two bishops against a bishop and a knight, and they like open lines. If Black takes on f4, take back with the bishop, and your rook will have the f-file.
+
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 :: A fine square, but nothing guards g7 any more.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 :: An early queen move with a reason: she attacks g7. If Black forgets and plays ...Nf6, just take it.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 g6 :: Black guards g7 by moving the pawn. That leaves holes on f6 and h6.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 g6 5.Qf3 :: Now you threaten checkmate on f7.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 g6 5.Qf3 Nf6 :: The knight blocks the queen's way to f7.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 g6 5.Qf3 Nf6 6.Nge2 :: Develop. The queen has taken f3, so the knight goes to e2, and it covers d4.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 g6 5.Qf3 Nf6 6.Nge2 d6 7.d3 :: A small move with a big idea: your bishop can go to g5 and pin the knight on f6. If Black plays ...Bg4 first, move the queen to g3.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 g6 5.Qf3 Nf6 6.Nge2 d6 7.d3 O-O :: It looks like the safe move, but it's a mistake. The knight on f6 is about to be pinned, and Black needs ...h6 or ...Bg4 here.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 g6 5.Qf3 Nf6 6.Nge2 d6 7.d3 O-O 8.Bg5 :: The knight can't move without losing the queen, and you attack it twice.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 g6 5.Qf3 Nf6 6.Nge2 d6 7.d3 O-O 8.Bg5 Kg7 :: The king comes to guard the knight. It's not enough.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 g6 5.Qf3 Nf6 6.Nge2 d6 7.d3 O-O 8.Bg5 Kg7 9.Nd5 :: Add a third attacker to the pinned knight. Black has only two guards.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 g6 5.Qf3 Nf6 6.Nge2 d6 7.d3 O-O 8.Bg5 Kg7 9.Nd5 => The queen goes to g4, then f3 | You're winning the pinned knight. If Black takes on d5, take the queen on d8. Remember the idea: when a piece is pinned, don't rush to take it. Bring one more attacker.
+
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 Qf6 :: Black guards g7 and attacks f2 with two pieces. It looks frightening, but you have something better.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 Qf6 5.Nd5 :: Don't guard f2. Hit the queen, and look at c7 as well.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 Qf6 5.Nd5 Qxf2+ :: Black takes the pawn with check, but the queen has stopped guarding g7.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 Qf6 5.Nd5 Qxf2+ 6.Kd1 :: Just step aside. Your king is safe here, and you now attack both g7 and c7.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 Qf6 5.Nd5 Qxf2+ 6.Kd1 Bf8 :: This guards g7 but forgets c7. Black had to move the king to f8, and you'd still be better.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 Qf6 5.Nd5 Qxf2+ 6.Kd1 Bf8 7.Nxc7+ :: A fork: the king and the rook in the corner.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 Qf6 5.Nd5 Qxf2+ 6.Kd1 Bf8 7.Nxc7+ Kd8 8.Nxa8 :: Take the rook. You've lost a pawn and won a rook and a pawn for it.
+1.e4 e5 2.Nc3 Nc6 3.Bc4 Bc5 4.Qg4 Qf6 5.Nd5 Qxf2+ 6.Kd1 Bf8 7.Nxc7+ Kd8 8.Nxa8 => Black's queen goes raiding | Watch out for ...d5, which uncovers an attack on your queen. Then bring her back to e2, where she offers a swap. You're a rook up, so every trade helps you.
+
+# --- 2...Bc5 and 2...d6
+
+1.e4 e5 2.Nc3 Bc5 :: The bishop comes out, but nobody attacks e4 and nobody guards e5.
+1.e4 e5 2.Nc3 Bc5 3.Nf3 :: Attack the pawn on e5 while it's loose.
+1.e4 e5 2.Nc3 Bc5 3.Nf3 Nc6 :: It looks like the obvious way to guard e5. It allows a well-known trick.
+1.e4 e5 2.Nc3 Bc5 3.Nf3 Nc6 4.Nxe5 :: Take the pawn. You'll get the piece back next move.
+1.e4 e5 2.Nc3 Bc5 3.Nf3 Nc6 4.Nxe5 Nxe5 5.d4 :: A fork with a pawn: it attacks the bishop and the knight, and Black can't save both.
+1.e4 e5 2.Nc3 Bc5 3.Nf3 Nc6 4.Nxe5 Nxe5 5.d4 Bd6 6.dxe5 :: Take the knight. The pieces are level again.
+1.e4 e5 2.Nc3 Bc5 3.Nf3 Nc6 4.Nxe5 Nxe5 5.d4 Bd6 6.dxe5 Bxe5 7.Bd3 :: Black has no pawn left in the centre and you have one on e4. Guard it, and get ready to castle.
+1.e4 e5 2.Nc3 Bc5 3.Nf3 Nc6 4.Nxe5 Nxe5 5.d4 Bd6 6.dxe5 Bxe5 7.Bd3 Nf6 8.O-O :: King safe. Now your f-pawn is ready to move.
+1.e4 e5 2.Nc3 Bc5 3.Nf3 Nc6 4.Nxe5 Nxe5 5.d4 Bd6 6.dxe5 Bxe5 7.Bd3 Nf6 8.O-O O-O 9.Bg5 :: Pin the knight to the queen.
+1.e4 e5 2.Nc3 Bc5 3.Nf3 Nc6 4.Nxe5 Nxe5 5.d4 Bd6 6.dxe5 Bxe5 7.Bd3 Nf6 8.O-O O-O 9.Bg5 => The fork trick against 2...Bc5 | Push f4 when you can. It hits the bishop on e5 and opens the way for your rook. If Black takes on c3, take back with the b-pawn: your two bishops make up for the untidy pawns.
+
+1.e4 e5 2.Nc3 d6 :: Black guards e5 first. It's safe, but it shuts in the bishop on f8.
+1.e4 e5 2.Nc3 d6 3.Nf3 :: Develop, and get ready for d4.
+1.e4 e5 2.Nc3 d6 3.Nf3 Nf6 4.d4 :: Nothing stops you, so open the centre.
+1.e4 e5 2.Nc3 d6 3.Nf3 Nf6 4.d4 exd4 5.Nxd4 :: Take back with the knight, right in the middle. You have a pawn on e4 and Black's is only on d6, so you have more room.
+1.e4 e5 2.Nc3 d6 3.Nf3 Nf6 4.d4 exd4 5.Nxd4 Be7 6.Bf4 :: Bring the bishop out. The queen will go behind it, and then you castle on the queenside.
+1.e4 e5 2.Nc3 d6 3.Nf3 Nf6 4.d4 exd4 5.Nxd4 Be7 6.Bf4 O-O 7.Qd2 :: Clear the last square between your king and rook.
+1.e4 e5 2.Nc3 d6 3.Nf3 Nf6 4.d4 exd4 5.Nxd4 Be7 6.Bf4 O-O 7.Qd2 Nc6 8.O-O-O :: Castle, and put the rook on the d-file. The queen guards your knight on d4 along with it.
+1.e4 e5 2.Nc3 d6 3.Nf3 Nf6 4.d4 exd4 5.Nxd4 Be7 6.Bf4 O-O 7.Qd2 Nc6 8.O-O-O => More room against 2...d6 | If Black takes on d4, take back with the queen. Then play f3 to hold e4, and push your g-pawn and h-pawn at Black's king. The kings are on opposite sides, so the faster attack wins.

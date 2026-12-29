@@ -219,6 +219,26 @@ def test_no_new_line_while_old_ones_pile_up():
     assert "new-line" not in kinds(plan(replace(few, new_line=NewLine("ponziani", "Ponziani", 0)), minutes=30))
 
 
+def test_an_opening_is_the_students_to_pick(tmp_path):
+    """With no course part-way through, the plan doesn't choose an opening for them: it sends them to the list."""
+    few = replace(NOTHING_DUE, lesson=None, drill=None, vision=None)
+    new = NewLine("ponziani", "Ponziani Opening", 13, "The knights meet on g6", "abc", start=True, first=True)
+    task = next(t for t in plan(replace(few, new_line=new), minutes=30).tasks if t.kind == "new-line")
+    assert (task.id, task.page, task.title) == ("new-line", "/learn/courses", "Pick an opening to learn")
+    again = next(t for t in plan(replace(few, new_line=replace(new, first=False)), minutes=30).tasks if t.kind == "new-line")
+    assert again.title == "Pick your next opening" and "Ponziani" not in again.why
+    # Part-way through a course, it's that course's next line, as before.
+    named = next(t for t in plan(few, minutes=30).tasks if t.kind == "new-line")
+    assert (named.id, named.title) == ("new-line:ponziani", "Learn a new Ponziani line")
+    # A first line of whichever course they chose is what ticks it off.
+    student = Student(tmp_path, signals=replace(few, new_line=new))
+    picked = next(t for t in student.look()["tasks"] if t["kind"] == "new-line")
+    student.log.add("line", ok=True, course="black-caro-kann", line="x", mode="learn")
+    assert next(t for t in student.look()["tasks"] if t["id"] == picked["id"])["done"] == 1
+    student.log.add("line", ok=True, course="black-caro-kann", line="y", mode="review")
+    assert next(t for t in student.look()["tasks"] if t["id"] == picked["id"])["done"] == 1
+
+
 def test_nothing_finished_for_good_comes_back():
     done = [{"at": "2026-11-01T09:00:00+00:00", "kind": "lesson", "ok": True, "seconds": None,
              "detail": {"lesson": "safe"}}]

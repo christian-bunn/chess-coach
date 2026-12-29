@@ -408,9 +408,28 @@ textarea::placeholder {
     padding: 18px 16px 32px;
     gap: 24px;
   }
+  /* A row of tabs beside the title is no wider than the page: it scrolls sideways inside itself instead. */
+  .page-head > *,
+  .page-actions > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .tabs {
+    scrollbar-width: none;
+  }
+  .tabs button {
+    padding: 0.35em 0.62em;
+    font-size: 0.94rem;
+  }
   button,
   .btn {
     min-height: 42px;
+  }
+  /* An iPhone zooms the page in on any box with smaller writing than this when it's tapped, and doesn't zoom back. */
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
   }
   .switch {
     min-height: 28px;

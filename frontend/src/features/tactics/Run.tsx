@@ -142,7 +142,7 @@ function Ready({ mode, onStart, starting, error }: { mode: RunMode; onStart: () 
     game: new Chess(), orientation: 'white', interactive: false, userColor: 'w', lastMove: null, badge: null, arrows: [], onMove: () => {},
   }), [])
   return (
-    <BoardStage title={about.name} back={BACK} board={board} taken={false}>
+    <BoardStage title={about.name} back={BACK} board={board} taken={false} idle>
       <div className="tactics-panel">
         <p className="tactics-what">{about.what}</p>
         <ul className="tactics-spot">{about.how.map((line) => <li key={line}>{line}</li>)}</ul>

@@ -1,0 +1,35 @@
+# A copy of the coach on a server, for one person: the coach itself, and Caddy in front of it for https.
+# Start it with deploy/setup.sh, which writes the two values this needs into deploy/.env.
+services:
+  coach:
+    build: ..
+    restart: unless-stopped
+    environment:
+      # What they type once to get in, and the server's own name. Without both, the coach won't start here.
+      COACH_PASSCODE: ${COACH_PASSCODE:?run deploy/setup.sh first}
+      COACH_HOSTS: ${COACH_DOMAIN:?run deploy/setup.sh first}
+      COACH_ENGINE_THREADS: ${COACH_ENGINE_THREADS:-1}
+      COACH_ENGINE_HASH_MB: ${COACH_ENGINE_HASH_MB:-128}
+    volumes:
+      - progress:/data
+    # No ports: only Caddy, on the same private network, can reach it.
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - coach
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      COACH_DOMAIN: ${COACH_DOMAIN:?run deploy/setup.sh first}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  progress:      # the student's games, puzzles, courses and ratings
+  caddy_data:    # the https certificate
+  caddy_config:

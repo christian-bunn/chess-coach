@@ -523,4 +523,12 @@
     max-height: 180px;
     overflow-y: auto;
   }
+  /* Under a board that stays put there's room for a few lines: what the coach has just said comes before who the
+     opponent is. */
+  .play-coach .play-opponent {
+    order: 2;
+    padding: 12px 0 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+  }
 }

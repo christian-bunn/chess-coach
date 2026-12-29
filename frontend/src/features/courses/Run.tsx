@@ -221,7 +221,7 @@ function Intro({ title, text }: { title: string; text: string }) {
 }
 
 /** A move with its story: the plan first, then, smaller, what it does on the board. */
-function Story({ line, at, quiet = false, onShow, children }: {
+export function Story({ line, at, quiet = false, onShow, children }: {
   line: api.CourseLine
   at: number
   /** Something already played, rather than the move to think about now. */

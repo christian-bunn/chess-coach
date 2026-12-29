@@ -312,6 +312,89 @@ capture."), and under every move it printed two of the engine's lines, eight mov
 - Left alone: the key moments on the summary keep the comment that holds the answer back, since Try again sits
   right under each.
 
+## Openings for someone else, on an iPhone (29 December 2026)
+
+Asked for a friend who wants the app for openings, on his phone: make the openings parts the best they can be, and
+the whole app iPhone friendly. (Where it runs for him is a separate question, and not decided here.)
+
+**The phone.** The app already narrowed to one column, but on a real iPhone the board filled the screen and the
+panel started below it: in Safari, 22 pixels of the coach's words were in view while a line was being learned.
+
+- **The board stays, the panel scrolls** (`styles/board.css`, under 760 wide). The page is as tall as the screen
+  and never scrolls itself; the panel under the board does. The board's size is what's left after the tabs, the
+  title, the rows above and below it and `--panel-min` (132 pixels, 96 in a game on the clock), so the panel always
+  shows a few lines. The app's own top bar isn't shown on a page with a board (`.shell:has(.stage)`); the page's
+  title is one row with only the back arrow; the two rows of taken pieces share one under the board, or sit in the
+  clocks' rows. Inside the panel nothing scrolls on its own and every part is as tall as its content.
+- **`idle`** on `BoardStage`: a list or a start button with nothing on the board yet (the openings list, your
+  mistakes, the start of a run) has the whole page on a phone.
+- **Short and sideways.** Under 620 high (a small phone with Safari's bars) there's no room to keep both in view,
+  so the page scrolls as it used to with the board at full width. On its side, the board is as tall as the screen
+  and the panel is beside it.
+- **An iPhone's own habits**: `viewport-fit=cover` and the safe-area insets (top, sides, under the tabs), a dark
+  strip behind the clock when it's opened from the Home Screen, no zoom on tapping a text box (16px at least), no
+  double-tap zoom or grey flash on buttons, no rubber-banding of the page, and a move's name in a sentence stays
+  the height of the sentence. The home page says once, in Safari on an iPhone, how to add it to the Home Screen.
+- **The button for what's next stays in view** in a course line and a lesson (the foot of the panel), and the
+  "that's done" notice goes over the top of the board, where it doesn't cover it.
+
+**The openings.**
+
+- **Twelve courses, where there were six.** The Queen's Gambit, the Vienna Game and the Ruy Lopez for White; the
+  Caro-Kann, the Sicilian and the King's Indian for Black. Made the same way as the first six: a seed and its
+  notes written by hand, every move checked and explained by `tools/grow_course.py`, the claims the notes make
+  about other moves checked too.
+- **Which opening is the student's choice.** The list of courses is in three groups (White, against 1.e4, against
+  1.d4), says that a full set is one of each, and marks one in each group as a good first one. It no longer says
+  "Start here". With no course part-way through, the daily plan's task is "Pick an opening to learn" (or "your next
+  opening") and opens the list; a first line of any course ticks it off (`NewLine.start`, `today._matches`).
+- **Quick quiz** (`courses/Quiz.tsx`, `?quiz`): ten positions from the lines learned, in no order and from as many
+  lines as there are, each asked once however many lines pass through it, and never the opening's own first moves.
+  One try: right plays the move and says why, wrong draws it. At the end, the ones missed and a button to play
+  their lines. Nothing is recorded, so no line's schedule moves.
+- **Practise all** on a course: every learned line from memory, due or not, as a chapter could be already.
+- **The explorer** shows the position's own name as its title, the six main book moves first, and a link to any
+  course that teaches what's on the board (its position reached, or these moves on the way to it).
+
+Checked: 1,278 backend tests pass (one skipped, the optional voice), with the typecheck and the production build.
+Tried in the browser at 390 by 664 (an iPhone in Safari), 375 by 553, 844 by 390 and desktop size, on a copy of the
+progress folder and on an empty one: the setup questions, a line learned and played from memory by tapping, a
+Black course, the quiz, the explorer, a game on the clock, a review, a puzzle, a lesson. Not tried on a real
+iPhone: the notch and home-bar insets and opening from the Home Screen can't be imitated in a desktop browser.
+
+## A copy on a server, for one friend (29 December 2026)
+
+Asked: how the friend can use it from his phone whenever, without it running on this Mac (a laptop, which sleeps),
+and for nothing. Chosen: Oracle Cloud's Always Free server. Until now the app refused anything that wasn't this
+computer, on purpose, and "playing other people, accounts, and anything on the internet" was left out. This doesn't
+change that for the copy on this computer. It adds a second way to run it, which has to be asked for.
+
+- **The passcode** (`app/access.py`). With `COACH_PASSCODE` set, every `/api/` address but four (whether a
+  passcode is needed, signing in, signing out, the health check) answers 401 without a signed cookie. The page
+  itself is still given out: it's the code that's public anyway, and it's what shows the box to type in. The cookie
+  can't be read by scripts, goes only over https, lasts 90 days and is renewed in use; it holds only when it ends
+  and a signature made with a key from the passcode, so nothing is kept on the server and a new passcode signs
+  everyone out. Eight wrong tries from one address in 15 minutes, or sixty from anywhere, and the sign-in answers
+  429 without looking at what it's given. `COACH_HOSTS` adds the server's name to the names the coach answers to
+  and to the pages that may ask it things. A name without a passcode stops the coach from starting, and a passcode
+  under 12 characters does too. On a server the list of everything it can be asked (/docs) is off.
+- **The page** (`ui/Gate.tsx`): asks `/api/access` before anything is drawn, and shows the box if a passcode is
+  wanted. Any request answered 401 later (the sign-in ran out) brings the box back. Settings has Sign out, only
+  on such a copy.
+- **The server** (`Dockerfile`, `deploy/`): one image with the built page, the backend and Debian's Stockfish,
+  run as its own user with the progress in a volume; Caddy in front for https, the only thing that can reach the
+  coach's port; `setup.sh` to install Docker, open the server's own firewall as Oracle's documentation says to,
+  make the passcode (twenty letters and digits, about 100 bits) and start it; `copy-progress.sh` to bring the
+  progress back to this computer, since Oracle may take back a free server it counts as idle. No voice model on the
+  server: the browser reads aloud itself.
+- **One copy, one person.** Accounts were not added. A second person needs a second copy.
+
+Checked: the passcode's tests, and all the others, pass. The sign-in was used in the browser on a copy started with
+a passcode (wrong, right, sign out). The image was built on this computer (the same kind of processor as the free
+server) and run behind Caddy: https, the headers, 401 before the passcode, the Secure cookie, guessing stopped at
+the ninth try, a move graded by the engine inside it. Not done here, because only the owner of the account can:
+making the Oracle server, and a real certificate for a real address.
+
 ## Where it stands (26 December 2026)
 
 All of it is built, on the `full-app` branch. Checked at the end:

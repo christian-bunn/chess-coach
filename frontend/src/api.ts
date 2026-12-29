@@ -73,6 +73,8 @@ export interface Analysis {
 export const SAVED = 'coach:saved'
 /** Sent to the window when nothing answers. The app then waits for the coach to come back, and carries on. */
 export const UNREACHABLE = 'coach:unreachable'
+/** Sent to the window when a copy of the coach on a server wants its passcode (again): ui/Gate.tsx asks for it. */
+export const LOCKED = 'coach:locked'
 function unreachable(): Error {
   window.dispatchEvent(new Event(UNREACHABLE))
   return new Error("The coach isn't answering just now.")
@@ -94,6 +96,10 @@ export async function request<T>(path: string, body?: unknown, signal?: AbortSig
     if (signal?.aborted) throw e
     throw unreachable()
   })
+  if (response.status === 401) {
+    window.dispatchEvent(new Event(LOCKED))
+    throw new Error('Sign in first.')
+  }
   if (!response.ok) {
     const text = await response.text().catch(() => '')
     let detail: unknown = null

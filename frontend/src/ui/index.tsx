@@ -66,7 +66,7 @@ export function Page({ title, intro, back, actions, children }: {
 export function BackLink({ to, label }: { to: string; label: string }) {
   return (
     <Link to={to} className="back-link">
-      <Icon name="left" size="1em" /> {label}
+      <Icon name="left" size="1em" /> <span>{label}</span>
     </Link>
   )
 }

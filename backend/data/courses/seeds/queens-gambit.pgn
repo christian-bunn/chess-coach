@@ -1,0 +1,23 @@
+[Event "2...e6: swap on d5, then develop"]
+[Course "Queen's Gambit"]
+[Side "white"]
+
+{ Black says no to your pawn and props up d5 with another one. Bring out a knight, swap pawns on d5, and pin Black's knight with Bg5. Then the same moves come nearly every time: e3, Bd3, Nf3, Qc2 and castle. Your bishop is already outside your pawns, so nothing gets stuck at home. } 1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. cxd5 exd5 ( 4... Nxd5 5. e4 Nxc3 6. bxc3 c5 7. Nf3 cxd4 8. cxd4 Bb4+ 9. Bd2 Bxd2+ 10. Qxd2 ) 5. Bg5 Be7 ( 5... Bd6 6. Bxf6 Qxf6 7. Nxd5 Qd8 8. Nc3 O-O 9. e3 ) 6. e3 O-O 7. Bd3 Nbd7 8. Nf3 c6 9. Qc2 Re8 10. O-O *
+
+[Event "2...dxc4: win the pawn back"]
+[Course "Queen's Gambit"]
+[Side "white"]
+
+{ Black takes the pawn, but it's only a loan. Play 3.e3 and your bishop on f1 is ready to take it back. If Black tries to hang on with ...b5, hit that pawn with a4 and Black's queenside falls apart. If Black gives the pawn back, you develop quickly and have a good share of the centre. } 1. d4 d5 2. c4 dxc4 3. e3 Nf6 ( 3... b5 4. a4 c6 ( 4... a6 5. axb5 axb5 6. Rxa8 ) 5. axb5 cxb5 6. Qf3 Nc6 7. Qxc6+ Bd7 8. Qa6 ) ( 3... e5 4. Bxc4 exd4 5. exd4 Nf6 6. Nf3 Bd6 7. O-O O-O 8. Nc3 h6 9. Re1 ) 4. Bxc4 e6 5. Nf3 c5 6. O-O a6 7. a4 Nc6 8. Qe2 Be7 9. Rd1 O-O 10. Nc3 *
+
+[Event "2...c6: keep it simple"]
+[Course "Queen's Gambit"]
+[Side "white"]
+
+{ This is the Slav: Black props up d5 with the c-pawn, so the bishop on c8 can still get out. Swap on d5 again. If Black takes back with the pawn, the position is level and calm, and you put your bishop on f4 before you play e3. If the queen takes back, chase her and take the whole centre. } 1. d4 d5 2. c4 c6 3. cxd5 cxd5 ( 3... Qxd5 4. Nc3 Qd8 5. e4 Nf6 6. Nf3 Bg4 7. Be3 Bxf3 8. Qxf3 e6 9. Bd3 Be7 10. O-O ) 4. Nc3 Nf6 5. Bf4 Nc6 6. e3 Bf5 7. Nf3 e6 8. Bb5 Nd7 9. O-O Be7 10. Rc1 *
+
+[Event "Other second moves: take the centre"]
+[Course "Queen's Gambit"]
+[Side "white"]
+
+{ When Black doesn't use a pawn to prop up d5, swap on d5 straight away. A piece has to take back, and a piece in the middle can be chased or pushed about while you build a big centre. The odd one out is 2...e5, the Albin, where Black gives a pawn: take it, but watch out for a famous trap. } 1. d4 d5 2. c4 Nf6 ( 2... Nc6 3. cxd5 Qxd5 4. e3 e5 5. Nc3 Bb4 6. Bd2 Bxc3 7. bxc3 exd4 8. cxd4 Nf6 9. Nf3 O-O 10. Be2 ) ( 2... Bf5 3. cxd5 Bxb1 4. Rxb1 Qxd5 5. a3 Nf6 6. Nf3 e6 7. g3 Nc6 8. Bg2 Be7 9. O-O O-O 10. b4 ) ( 2... e5 3. dxe5 d4 4. Nf3 Nc6 5. g3 Bg4 6. Bg2 Qd7 7. O-O O-O-O 8. Nbd2 Nge7 9. Qa4 Kb8 10. b4 ) 3. cxd5 Nxd5 4. e4 Nf6 5. Nc3 e6 6. Nf3 Bb4 7. Bd3 O-O 8. e5 Nd5 9. Bxh7+ Kxh7 10. Ng5+ *

@@ -41,3 +41,33 @@
   font-size: 0.9rem;
   background: var(--surface);
 }
+
+/* A course that teaches what's on the board. */
+.opening-courses {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.opening-course {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+  text-decoration: none;
+}
+.opening-course > span {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+.opening-course .muted {
+  font-size: 0.88rem;
+}
+.opening-course > .icon:first-child {
+  color: var(--accent-text);
+}

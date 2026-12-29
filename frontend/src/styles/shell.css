@@ -208,26 +208,62 @@ button.nav-link {
 @media (max-width: 760px) {
   :root {
     --nav-width: 0px;
+    /* The bar of tabs at the bottom, with the room an iPhone's home bar needs under it. */
+    --tabbar: calc(52px + max(4px, env(safe-area-inset-bottom, 0px) - 12px));
   }
   .shell {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
+    /* Clear of the clock and the notch when it's opened from the Home Screen, and of the notch when the phone is on
+       its side. */
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+  }
+  /* What's behind the phone's own clock and battery: always dark, since they're drawn in white. */
+  .shell::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 60;
+    height: env(safe-area-inset-top, 0px);
+    background: #17131b;
   }
   .sidebar {
     display: none;
   }
+  /* Each in its own row by name: the top bar isn't always there. */
+  .topbar {
+    grid-row: 1;
+  }
+  .content {
+    grid-row: 2;
+  }
+  .tabbar {
+    grid-row: 3;
+  }
   .just-done {
     right: 12px;
     left: 12px;
-    bottom: 72px;
+    bottom: calc(var(--tabbar) + 10px);
+  }
+  /* On a page with a board, what to do next is at the bottom: the notice goes over the top of the board instead. */
+  .shell:has(.stage) .just-done {
+    top: calc(env(safe-area-inset-top, 0px) + 48px);
+    bottom: auto;
   }
   .topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 6px 12px;
+    height: 46px;
+    padding: 0 6px 0 12px;
     background: var(--surface);
     border-bottom: 1px solid var(--line);
+  }
+  /* A page with a board has its own title where this would be, and needs the room. */
+  .shell:has(.stage) .topbar {
+    display: none;
   }
   .topbar .brand {
     padding: 0;
@@ -240,15 +276,19 @@ button.nav-link {
   .tabbar {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
-    padding: 4px 4px max(4px, env(safe-area-inset-bottom));
+    align-items: start;
+    height: var(--tabbar);
+    padding: 3px 4px 0;
     background: var(--surface);
     border-top: 1px solid var(--line);
   }
   .tabbar .nav-link {
     flex-direction: column;
-    gap: 1px;
-    padding: 6px 0;
-    font-size: 0.7rem;
+    gap: 0;
+    height: 48px;
+    padding: 5px 0 0;
+    font-size: 0.68rem;
+    -webkit-tap-highlight-color: transparent;
   }
   .tabbar .nav-link.active {
     background: none;
@@ -349,4 +389,40 @@ kbd {
   .tabbar button.nav-link {
     display: none;
   }
+}
+
+/* A copy on a server, before its passcode has been typed. */
+.signin {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: max(20px, env(safe-area-inset-top, 0px)) 16px max(20px, env(safe-area-inset-bottom, 0px));
+}
+.signin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(400px, 100%);
+  padding: 28px 24px;
+}
+.signin-card .logo {
+  width: 44px;
+  height: 44px;
+}
+.signin-card label {
+  margin-top: 6px;
+  font-weight: 600;
+}
+.signin-card input {
+  width: 100%;
+  padding: 0.6em 0.8em;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-size: max(16px, 1.05rem);
+}
+.signin-problem {
+  color: var(--bad);
 }

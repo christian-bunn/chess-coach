@@ -39,6 +39,9 @@ export interface StageProps {
   /** What a flip belongs to, on a page that shows one thing after another (the next puzzle, a new game): each has
    * its own, and so starts the right way round. Without it, the flip belongs to the page's address. */
   flipKey?: string
+  /** Nothing is on the board to look at yet (a list to choose from, a start button). On a phone the board makes way
+   * for the panel then. */
+  idle?: boolean
   /** The panel beside the board. */
   children: ReactNode
 }
@@ -69,7 +72,7 @@ function keepFlip(key: string, flipped: boolean) {
 /** Every page with a board: the board on one side, big, and a panel beside it (below it on a phone). */
 export function BoardStage({
   title, meta, back, actions, board, evaluation, clock = null, names, toMove = null, taken = true, under, onFlip, flipKey,
-  children,
+  idle = false, children,
 }: StageProps) {
   useTitle(title)
   const { path } = useRoute()
@@ -106,7 +109,7 @@ export function BoardStage({
     </div>
   )
   return (
-    <div className={`stage ${clock ? 'timed' : ''} ${evaluation === undefined ? 'no-eval' : ''} ${under ? 'has-under' : ''}`}>
+    <div className={`stage ${clock ? 'timed' : ''} ${evaluation === undefined ? 'no-eval' : ''} ${under ? 'has-under' : ''} ${material ? 'has-taken' : ''} ${idle ? 'idle' : ''}`}>
       <header className="stage-head">
         <div className="stage-title">
           {back && <BackLink {...back} />}

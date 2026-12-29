@@ -330,9 +330,9 @@ def test_blacks_courses(progress):
 
 
 def test_two_courses_that_share_a_start(progress):
-    game = moves_of("e4", "e5", "Nf3", "Nc6", "Bb5", "a6")
+    game = moves_of("e4", "e5", "Nf3", "Nc6", "d4", "exd4")  # the Scotch, which no course plays
     found = parting(game, "white", progress)
-    assert [m.san for m in found.expected] == ["c3", "Bc4"]
+    assert [m.san for m in found.expected] == ["c3", "Bc4", "Bb5"]
     # Once one of them is under way, it's the one that counts, whether or not the line itself has been learned.
     progress["italian"].learn(module.course("italian").lines[0].id)
     found = parting(game, "white", progress)
@@ -442,12 +442,25 @@ def test_a_line_due_already_isnt_put_off(tmp_path, progress, learned, clock):
 
 # ------------------------------------------------------------------------------------------- the courses shipped
 
-SHIPPED = ["ponziani", "other-replies", "black-e5", "black-qgd", "italian", "london"]
+SHIPPED = [
+    "ponziani", "other-replies", "black-e5", "black-qgd", "italian", "london",
+    "ruy-lopez", "vienna", "queens-gambit", "black-caro-kann", "black-sicilian", "black-kings-indian",
+]
 
 
 def test_the_courses_are_all_there_in_order():
     assert [c.id for c in courses()] == SHIPPED
-    assert [c.side for c in courses()] == ["white", "white", "black", "black", "white", "white"]
+    assert [c.side for c in courses()] == ["white", "white", "black", "black", "white", "white",
+                                           "white", "white", "white", "black", "black", "black"]
+
+
+def test_a_full_set_of_openings_can_be_picked():
+    """One to play as White, an answer to 1.e4 and an answer to 1.d4: the page lists them that way, by the first
+    move of the position on each course's card."""
+    first = {c.id: c.position.split()[0] for c in courses() if c.side == "black"}
+    assert {"e4", "d4"} == set(first.values())
+    assert [cid for cid, move in first.items() if move == "d4"] == ["black-qgd", "black-kings-indian"]
+    assert sum(c.side == "white" for c in courses()) == 7
 
 
 @pytest.mark.parametrize("cid", SHIPPED)

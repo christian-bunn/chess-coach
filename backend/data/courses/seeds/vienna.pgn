@@ -1,0 +1,29 @@
+[Event "2...Nf6 3.f4 d5: the main line"]
+[Course "Vienna Game"]
+[Side "white"]
+
+{ This is Black's best answer: hit back in the centre. You swap a pair of centre pawns, and your pawn on e5 takes the f6 square away from Black's knights. Then it's the same few moves nearly every time: Nf3, d4, a bishop out, and castle. The knight Black puts on e4 looks proud, so keep asking it questions. } 1. e4 e5 2. Nc3 Nf6 3. f4 d5 4. fxe5 Nxe4 5. Nf3 Be7 ( 5... Nc6 6. Bb5 Be7 7. O-O O-O 8. d4 Bg4 9. Qe1 ) ( 5... Bg4 6. Qe2 Nxc3 7. dxc3 c6 8. Bf4 Nd7 9. O-O-O ) ( 5... Bc5 6. d4 Bb4 7. Bd2 Bxc3 8. bxc3 O-O 9. Bd3 ) 6. d4 O-O 7. Bd3 f5 8. exf6 Bxf6 9. O-O *
+
+[Event "2...Nf6 3.f4 exf4: push the pawn to e5"]
+[Course "Vienna Game"]
+[Side "white"]
+
+{ Taking the pawn is what most people do, and it's just what you want. Push 4.e5 and the knight on f6 has nowhere good to go. If Black knows what's coming, the knight goes straight home to g8 and you're ahead in development. If Black tries to be clever, you win material. } 1. e4 e5 2. Nc3 Nf6 3. f4 exf4 4. e5 Ng8 ( 4... Qe7 5. Qe2 Ng8 6. d4 Nc6 7. Nf3 d6 8. Nd5 Qd8 9. Nxc7+ Kd7 10. Nxa8 ) 5. Nf3 d6 ( 5... g5 6. d4 g4 7. Bxf4 gxf3 8. Qxf3 d6 9. Bc4 ) 6. d4 dxe5 7. Qe2 Be7 8. Qxe5 Nf6 9. Bxf4 *
+
+[Event "2...Nf6 3.f4: Black holds on to e5"]
+[Course "Vienna Game"]
+[Side "white"]
+
+{ Some players leave your f-pawn alone and guard e5 instead. With 3...d6 that's sound, and you simply develop and castle. With 3...Nc6 it isn't: take on e5, and your centre pawns chase both knights around the board. Take on e5 against 3...Bb4 as well. } 1. e4 e5 2. Nc3 Nf6 3. f4 Nc6 ( 3... d6 4. Nf3 Nc6 5. Bb5 Bd7 6. d3 exf4 7. Bxf4 Be7 8. d4 O-O 9. O-O ) 4. fxe5 Nxe5 5. d4 Ng6 6. e5 Ng8 7. Nf3 d5 8. Bd3 Be7 9. O-O *
+
+[Event "2...Nc6: bishop to c4 first"]
+[Course "Vienna Game"]
+[Side "white"]
+
+{ With a knight on c6, Black is ready for 3.f4, so bring the bishop to c4 first. Against 3...Nf6, play d3 and only then f4. Against 3...Bc5, look at g7: nothing guards it but the bishop that has just left home, so 4.Qg4 asks an awkward question. } 1. e4 e5 2. Nc3 Nc6 3. Bc4 Nf6 ( 3... Bc5 4. Qg4 g6 ( 4... Qf6 5. Nd5 Qxf2+ 6. Kd1 Bf8 7. Nxc7+ Kd8 8. Nxa8 ) 5. Qf3 Nf6 6. Nge2 d6 7. d3 O-O 8. Bg5 Kg7 9. Nd5 ) 4. d3 Bc5 5. f4 d6 6. Nf3 Bg4 7. Na4 Bb6 8. Nxb6 axb6 9. c3 *
+
+[Event "2...Bc5 and 2...d6: open the centre"]
+[Course "Vienna Game"]
+[Side "white"]
+
+{ When Black doesn't attack e4, you don't need the f-pawn. Play 3.Nf3 and then open the centre with d4. After 2...Bc5 3.Nf3 Nc6 there's a neat trick to win the centre, and after 2...d6 you get easy development and more room. If Black plays both ...Bc5 and ...d6, 4.d4 is still the move. } 1. e4 e5 2. Nc3 Bc5 ( 2... d6 3. Nf3 Nf6 4. d4 exd4 5. Nxd4 Be7 6. Bf4 O-O 7. Qd2 Nc6 8. O-O-O ) 3. Nf3 Nc6 4. Nxe5 Nxe5 5. d4 Bd6 6. dxe5 Bxe5 7. Bd3 Nf6 8. O-O O-O 9. Bg5 *

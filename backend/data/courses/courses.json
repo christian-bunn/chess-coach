@@ -46,5 +46,53 @@
   "description": "One set-up against nearly everything. You put your pawns and pieces on the same squares each time, so you can spend your thinking on the middlegame instead of the opening.",
   "suits": "Anyone who'd rather learn one plan well than many lines, or who wants a change from 1.e4.",
   "plan": "Play d4 and Bf4, then e3, Nf3, c3, Bd3 and Nbd2: a pyramid of pawns with the bishop outside it. From there, look to plant a knight on e5 and attack the king."
+ },
+ {
+  "id": "ruy-lopez",
+  "level": "Beginner and up",
+  "position": "e4 e5 Nf3 Nc6 Bb5",
+  "description": "One of the oldest openings there is, and still a favourite of world champions. Your bishop leans on the knight that guards e5, and one calm plan carries you through most of what Black can try.",
+  "suits": "Anyone who likes building up slowly and having more room. It's an alternative to the Italian and the Ponziani: all three start 1.e4 e5 2.Nf3 Nc6.",
+  "plan": "Put the bishop on b5, and step back to a4 and b3 when it's chased. Castle, guard e4 with Re1 or d3, then play c3 and push d4 when you're ready. Once e4 is guarded, watch for the chance to take on c6 and win the pawn on e5."
+ },
+ {
+  "id": "vienna",
+  "level": "Beginner and up",
+  "position": "e4 e5 Nc3",
+  "description": "A quiet-looking knight move with a sharp idea behind it. You keep your f-pawn free, push it to f4, and open the centre while many players are still working out what's going on. If Black takes the pawn, you're the one who gets the attack.",
+  "suits": "Anyone who likes attacking and wants something their opponents haven't studied. It's an alternative to the Ponziani and the Italian: all three start 1.e4 e5.",
+  "plan": "Play 2.Nc3. Against 2...Nf6 push 3.f4, and if Black takes, hit the knight with e5. Against 2...Nc6 bring the bishop to c4 first. Against 2...Bc5 or 2...d6 you don't need f4: play Nf3 and open the centre with d4."
+ },
+ {
+  "id": "queens-gambit",
+  "level": "Beginner and up",
+  "position": "d4 d5 c4",
+  "description": "The classic way to play 1.d4. You offer a pawn from the side to pull Black out of the centre, and you nearly always get it back. The plans are clear, your king is safe, and many natural replies already give you an edge.",
+  "suits": "Anyone who wants to play 1.d4 and fight for the centre. It's a more direct choice than the London, and it only covers games that start 1.d4 d5.",
+  "plan": "Attack d5 with 2.c4. If Black props it up with a pawn, swap on d5 and get your bishop out to g5 or f4 before you play e3. If Black takes on c4, play e3 and win the pawn back. If Black does neither, swap on d5 and build a big centre."
+ },
+ {
+  "id": "black-caro-kann",
+  "level": "Beginner and up",
+  "position": "e4 c6 d4 d5",
+  "description": "A solid answer to 1.e4 that's hard to break down. You put a pawn on d5 with another one behind it, and unlike in the French, your light-squared bishop gets out before the door closes.",
+  "suits": "Anyone who wants a safe, sensible game against 1.e4 and would rather not face the Italian, the Scotch and the early queen attacks.",
+  "plan": "Play ...c6 and ...d5. Get the light-squared bishop out to f5 or g4 before you play ...e6. Then develop the knights, castle, and hit the centre with ...c5. In the Panov, play ...e6 first and aim at White's lonely d-pawn."
+ },
+ {
+  "id": "black-sicilian",
+  "level": "Beginner and up",
+  "position": "e4 c5 Nf3 d6",
+  "description": "The most popular fighting answer to 1.e4. You swap a side pawn for a centre pawn, tuck your king behind a strong bishop on g7, and play for a win with Black. The same set-up works against most of what White tries.",
+  "suits": "Anyone who wants more of a fight than 1...e5 and likes having one set-up to come back to.",
+  "plan": "Play ...d6, ...Nf6, ...g6 and ...Bg7, then castle and bring out ...Nc6. Use the half-open c-file for your rooks. When White attacks on the side or plays slowly, hit the centre with ...d5."
+ },
+ {
+  "id": "black-kings-indian",
+  "level": "Beginner and up",
+  "position": "d4 Nf6 c4 g6 Nc3 Bg7",
+  "description": "A fighting answer to 1.d4. You let White have the centre, tuck your king away behind a strong bishop, and then strike back. You make the same first moves against nearly everything, so you're soon playing chess instead of remembering it.",
+  "suits": "Anyone who wants to play for a win with Black against 1.d4, and doesn't mind having a little less room at first.",
+  "plan": "Play ...Nf6, ...g6, ...Bg7 and ...d6, then castle. Hit the centre with ...e5, or with ...c5 if White has pushed the f-pawn. When White locks the centre with d5, move your knight and attack on the kingside with ...f5."
  }
 ]

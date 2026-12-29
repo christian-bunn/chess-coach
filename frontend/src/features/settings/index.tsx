@@ -5,6 +5,7 @@ import { setSoundsOn, setVolume, soundsOn, volume } from '../../board/sounds'
 import { BOARD_THEMES, boardColours, setPrefs, usePrefs, type Speed } from '../../prefs'
 import { useApp } from '../../state'
 import { Button, Page, Section, Tabs } from '../../ui'
+import { askAccess } from '../../ui/Gate'
 import { showShortcuts } from '../../ui/Shortcuts'
 import { ProfileSettings } from '../home/ProfileSettings'
 import type { CoachMode, RetryMode } from '../play/useCoachGame'
@@ -132,11 +133,35 @@ export default function SettingsPage() {
         </Row>
       </Section>
       <YourData />
+      <SignedIn />
     </Page>
   )
 }
 
 interface Backups { folder: string; progress: string; keep: number; copies: { name: string; day: string; bytes: number }[] }
+
+/** On a copy of the coach that's on a server: a way to make this browser forget the passcode. On your own computer
+ * there's no passcode, and this isn't shown. */
+function SignedIn() {
+  const [hosted, setHosted] = useState(false)
+  useEffect(() => {
+    void askAccess().then((access) => setHosted(!!access?.required))
+  }, [])
+  if (!hosted) return null
+  const signOut = () => {
+    void fetch('/api/signout', { method: 'POST' }).finally(() => window.location.reload())
+  }
+  return (
+    <Section title="This copy">
+      <Row
+        title="Signed in with the passcode"
+        about="This copy of the coach is on a server, and this browser remembers its passcode. Sign out on a phone or computer that isn't yours."
+      >
+        <Button onClick={signOut}>Sign out</Button>
+      </Row>
+    </Section>
+  )
+}
 
 /** Where the student's progress is kept, the copies made of it, and a copy to take away. */
 function YourData() {

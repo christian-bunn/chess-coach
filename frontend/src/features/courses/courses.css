@@ -109,6 +109,15 @@
   flex-wrap: wrap;
   gap: 10px 14px;
 }
+/* The other things to do with a course, under the one to do next. */
+.courses-more {
+  gap: 8px;
+  padding-top: 4px;
+}
+.courses-set {
+  max-width: 76ch;
+  margin-top: -12px;
+}
 .courses-chapter-intro {
   color: var(--muted);
   max-width: 76ch;
@@ -385,6 +394,21 @@ button.courses-move.now {
   }
   .courses-run-head {
     display: none;
+  }
+  /* The button for what to do next (start, a hint, back to your move) stays at the foot of the panel, however much
+     there is to read above it. Its row has to belong to the whole panel for that, not to the footer. */
+  .courses-run-foot {
+    display: contents;
+  }
+  .courses-run-foot > .courses-actions {
+    position: sticky;
+    bottom: -12px;
+    z-index: 1;
+    order: 5;
+    margin: 0 -12px -12px;
+    padding: 8px 12px 10px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
   }
   .courses-card {
     gap: 14px;

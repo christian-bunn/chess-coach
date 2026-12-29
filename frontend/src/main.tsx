@@ -10,11 +10,14 @@ import './styles/board.css'
 import './styles/panels.css'
 import App from './App'
 import { AppProvider } from './state'
+import { Gate } from './ui/Gate'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AppProvider>
-      <App />
-    </AppProvider>
+    <Gate>
+      <AppProvider>
+        <App />
+      </AppProvider>
+    </Gate>
   </StrictMode>,
 )

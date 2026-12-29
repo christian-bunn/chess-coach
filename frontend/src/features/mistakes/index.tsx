@@ -230,6 +230,7 @@ export default function MistakesPage() {
   return (
     <BoardStage
       title="Your mistakes" back={{ to: '/tactics', label: 'Tactics' }} board={board} taken={puzzle !== null && !puzzle.fen}
+      idle={puzzle === null}
       under={puzzle && <StepButtons at={at} of={spots.length - 1} onStep={stepTo} />}
     >
       <PuzzlePanel

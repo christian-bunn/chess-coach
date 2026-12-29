@@ -48,13 +48,6 @@ export function CoursePage({ course, forgotten }: {
             ) : (
               <Button variant="primary" size="large" icon="book" to="/learn/courses">Pick another course</Button>
             )}
-            <Button
-              icon="pawn" size="large"
-              title="A game from this position. The bot answers the way your real opponents did in the games you’ve brought in, as often as they did"
-              onClick={() => playFrom({ moves: course.position, side: course.side, name: course.name, back: `/learn/courses/${course.id}`, faced: true })}
-            >
-              Play it against what you face
-            </Button>
             <span className="muted">
               {due.length > 0
                 ? fresh.length > 0 && `Then ${count(fresh.length, 'new line')} to go.`
@@ -62,6 +55,31 @@ export function CoursePage({ course, forgotten }: {
                   ? `${fresh[0].title}. ${days <= 1 ? 'Nearly there.' : `At ${A_DAY} new lines a day, you'd finish in ${days} days.`}${soonest ? ` The next review is ${fromNow(soonest)}.` : ''}`
                   : `You know the whole course. The next review is ${soonest ? fromNow(soonest) : 'not set'}.`}
             </span>
+          </div>
+          <div className="courses-actions courses-more">
+            {learned.length > 0 && (
+              <Button
+                icon="bolt" to={`/learn/courses/${course.id}?quiz`}
+                title="Ten positions from the lines you've learned, one move each. It doesn't change when they come back"
+              >
+                Quick quiz
+              </Button>
+            )}
+            {learned.length > 1 && (
+              <Button
+                icon="refresh" to={runAddress(course.id, learned[0].id, 'review', { lines: learned.slice(1).map((l) => l.id) })}
+                title="Play every line you've learned from memory, due or not"
+              >
+                Practise all {learned.length}
+              </Button>
+            )}
+            <Button
+              icon="pawn"
+              title="A game from this position. The bot answers the way your real opponents did in the games you’ve brought in, as often as they did"
+              onClick={() => playFrom({ moves: course.position, side: course.side, name: course.name, back: `/learn/courses/${course.id}`, faced: true })}
+            >
+              Play it against what you face
+            </Button>
           </div>
         </div>
         <Ring value={summary.learned / summary.total} size={92}>{summary.learned}/{summary.total}</Ring>

@@ -96,7 +96,7 @@ function Ready({ summary, going, onStart, starting, error }: {
   const last = summary?.last
   return (
     <BoardStage
-      title={TITLE} back={BACK} taken={false}
+      title={TITLE} back={BACK} taken={false} idle
       board={{ game: START, orientation: 'white', interactive: false, userColor: 'w', lastMove: null, badge: null, arrows: [], onMove: () => {} }}
     >
       <div className="tactics-panel">

@@ -1,0 +1,13 @@
+# https for the coach. Caddy gets the certificate for the server's name by itself and renews it, and sends anything
+# that arrives over plain http to https.
+{$COACH_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		# It's one person's copy: nothing for a search engine.
+		X-Robots-Tag "noindex, nofollow"
+	}
+	reverse_proxy coach:8000
+}
