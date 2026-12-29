@@ -1,8 +1,8 @@
 # A copy of the coach on a server
 
 Chess Coach is made to run on your own computer, for you. This folder puts **a second copy** on a small server, so
-that one other person can use it from their phone at any time. Their copy has its own progress and nothing of yours
-is on it.
+that a friend, or a handful of friends, can use it from their phones at any time. Each of them has their own
+progress there, and nothing of yours is on it.
 
 It's written for Oracle Cloud's Always Free server, which costs nothing. Any Linux server with Docker would do.
 
@@ -12,9 +12,13 @@ What the copy has that yours doesn't:
 - **a passcode**, made on the server when it's set up. Until it has been typed, the server gives out the page itself
   and nothing else: no games, no progress, no engine. A browser that has typed it is remembered for 90 days from
   when it last used the coach. After eight wrong tries from one place, the sign-in stops answering for 15 minutes;
+- **names.** With the passcode, each person types a name, and the name is which progress is theirs. The first time
+  a name is used the coach asks before starting someone new, so a slip of the keyboard doesn't. There's room for
+  twelve people. A name is not a password: see [What it does and doesn't protect](#what-it-does-and-doesnt-protect);
 - nothing else open: the coach's own port can't be reached from outside, and it doesn't list what it can be asked.
 
-The rules are in `backend/app/access.py`, and tested in `backend/tests/test_access.py`.
+The rules are in `backend/app/access.py` and `backend/app/people.py`, and tested in `backend/tests/test_access.py`
+and `test_people.py`.
 
 ## Before you start
 
@@ -93,11 +97,13 @@ address.
 
 ## 4. Hand it over
 
-Send the address and the passcode to the one person it's for, by two different routes if you can.
+Send the address and the passcode to the people it's for, by two different routes if you can. They each choose
+their own name the first time they open it (2 to 20 letters or numbers), and type the same name ever after: "Sam",
+"sam" and "SAM" are the same person.
 
-On an iPhone: open the address in Safari, type the passcode, then **Share**, **Add to Home Screen**. Opened from
-the Home Screen it's full screen, like an app. It asks for the passcode once more there, because the Home Screen
-keeps its own memory.
+On an iPhone: open the address in Safari, type a name and the passcode, then **Share**, **Add to Home Screen**.
+Opened from the Home Screen it's full screen, like an app. It asks for the name and passcode once more there,
+because the Home Screen keeps its own memory.
 
 ## Looking after it
 
@@ -125,13 +131,24 @@ Everyone is signed out and has to type the new one.
 sudo docker compose -f deploy/docker-compose.yml logs --tail 50 coach
 ```
 
-**Keep a copy of their progress**, on your own computer (run this one there, in this project's folder):
+**Keep a copy of everyone's progress**, on your own computer (run this one there, in this project's folder):
 
 ```bash
 ./deploy/copy-progress.sh ubuntu@<the server's public IP>
 ```
 
-It leaves `coach-progress-<date>.tar.gz` beside you. They can also take a copy themselves, in the coach's Settings.
+It leaves `coach-progress-<date>.tar.gz` beside you, with a folder for each person inside (`people/<name>/`).
+Each of them can also take a copy of their own, in the coach's Settings.
+
+**Take someone off it.** Their progress is the folder with their name:
+
+```bash
+sudo docker compose -f deploy/docker-compose.yml exec coach rm -r /data/people/<their name, in small letters>
+```
+
+```bash
+sudo docker compose -f deploy/docker-compose.yml restart coach
+```
 
 **Putting progress back**, on a new server once the coach is running there (from your own computer):
 
@@ -157,10 +174,13 @@ put the copy back. The address will be new, and so will the passcode.
 
 ## What it does and doesn't protect
 
-- Whoever has the passcode has that copy: they can see and change everything in it. It's one copy for one person.
-  Two people on one copy share one set of progress.
-- The passcode is long and made by a machine, so it can't be guessed in any sensible time, and guessing is slowed.
-  It can still be passed on, so give it to someone you'd trust with it.
+- **The passcode is the lock.** It's long and made by a machine, so it can't be guessed in any sensible time, and
+  guessing is slowed. It can still be passed on, so give it to people you'd trust with it.
+- **A name is not a lock.** Anyone who has the passcode can type anyone else's name and see or change that
+  person's progress. That's as intended: it's for a handful of people who know each other, to keep their progress
+  apart, not to keep them out of each other's.
+- On a phone or computer more than one of them uses, Sign out (in Settings) before the next person. What the
+  browser itself keeps, such as a half-played game, is put away when a different name signs in.
 - The page itself (the app's code) is given to anyone who asks. It's the same code that's public on GitHub.
 - The check that it's running (`/api/health`) answers anyone, with "ok" and the engine's name.
 - Your own copy, on your own computer, is not changed by any of this: it still listens only to that computer and

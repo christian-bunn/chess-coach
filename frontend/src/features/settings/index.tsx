@@ -5,7 +5,7 @@ import { setSoundsOn, setVolume, soundsOn, volume } from '../../board/sounds'
 import { BOARD_THEMES, boardColours, setPrefs, usePrefs, type Speed } from '../../prefs'
 import { useApp } from '../../state'
 import { Button, Page, Section, Tabs } from '../../ui'
-import { askAccess } from '../../ui/Gate'
+import { askAccess, type Access } from '../../ui/Gate'
 import { showShortcuts } from '../../ui/Shortcuts'
 import { ProfileSettings } from '../home/ProfileSettings'
 import type { CoachMode, RetryMode } from '../play/useCoachGame'
@@ -140,22 +140,26 @@ export default function SettingsPage() {
 
 interface Backups { folder: string; progress: string; keep: number; copies: { name: string; day: string; bytes: number }[] }
 
-/** On a copy of the coach that's on a server: a way to make this browser forget the passcode. On your own computer
- * there's no passcode, and this isn't shown. */
+/** On a copy of the coach that's on a server: who this browser is signed in as, and a way to make it forget. On
+ * your own computer there's no passcode, and this isn't shown. */
 function SignedIn() {
-  const [hosted, setHosted] = useState(false)
+  const [access, setAccess] = useState<Access | null>(null)
   useEffect(() => {
-    void askAccess().then((access) => setHosted(!!access?.required))
+    void askAccess().then(setAccess)
   }, [])
-  if (!hosted) return null
+  if (!access?.required) return null
   const signOut = () => {
     void fetch('/api/signout', { method: 'POST' }).finally(() => window.location.reload())
   }
   return (
     <Section title="This copy">
       <Row
-        title="Signed in with the passcode"
-        about="This copy of the coach is on a server, and this browser remembers its passcode. Sign out on a phone or computer that isn't yours."
+        title={access.name ? `Signed in as ${access.name}` : 'Signed in with the passcode'}
+        about={
+          access.name
+            ? 'This copy of the coach is on a server, and your name is how it knows which progress is yours. Sign out to let someone else use this phone or computer, or on one that isn\'t yours.'
+            : 'This copy of the coach is on a server, and this browser remembers its passcode. Sign out on a phone or computer that isn\'t yours.'
+        }
       >
         <Button onClick={signOut}>Sign out</Button>
       </Row>

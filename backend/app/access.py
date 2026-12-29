@@ -12,6 +12,10 @@ has been given. Signing in sets a cookie that scripts can't read and that only g
 key made from the passcode, so changing the passcode signs everyone out, and nothing about a session is kept on the
 server. Wrong tries are counted, by address and all together, and after a few the sign-in answers 429 for a while.
 
+A server copy can be for a handful of people. Each gives a name with the passcode, the cookie says who they are, and
+every request of theirs goes to a coach of their own (app/people.py). A name nobody has used is asked about before
+it's taken on, so a slip of the keyboard doesn't start someone afresh.
+
 A server name without a passcode is refused when the coach starts: there is no way to put it on the internet open.
 """
 
@@ -30,6 +34,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from .people import Full, People, person_of
+
 LOCAL = ("127.0.0.1", "localhost", "testserver")
 COOKIE = "coach_session"
 SHORTEST = 12  # characters in a passcode
@@ -44,6 +50,16 @@ OPEN = frozenset({"/api/access", "/api/signin", "/api/signout", "/api/health"})
 
 class PasscodeIn(BaseModel):
     passcode: str = Field(max_length=200)
+    name: str = Field("", max_length=60)  # who they are, on a copy that more than one person uses
+    new: bool = False  # they've said yes to starting as someone nobody has been before
+
+
+@dataclass(frozen=True)
+class Session:
+    """A sign-in, as its cookie tells it."""
+
+    expires: int  # seconds since 1970
+    person: str  # their folder's name; "" where the copy doesn't ask who
 
 
 @dataclass
@@ -77,21 +93,24 @@ class Access:
 
     # ------------------------------------------------------------------------------------------ the cookie
 
-    def _mac(self, expires: int) -> str:
+    def _mac(self, expires: int, person: str) -> str:
         key = hashlib.sha256(b"chess-coach session\0" + (self.passcode or "").encode()).digest()
-        return hmac.new(key, str(expires).encode(), hashlib.sha256).hexdigest()
+        return hmac.new(key, f"{expires}.{person}".encode(), hashlib.sha256).hexdigest()
 
-    def token(self) -> str:
-        """What the cookie holds: when the sign-in ends, signed."""
+    def token(self, person: str = "") -> str:
+        """What the cookie holds: when the sign-in ends and whose it is, signed."""
         expires = int(self.clock()) + SESSION
-        return f"{expires}.{self._mac(expires)}"
+        return f"{expires}.{person}.{self._mac(expires, person)}"
 
-    def expires(self, token: str | None) -> int | None:
-        """When a cookie's sign-in ends, or None if it isn't one of ours or has ended already."""
-        when, _, mac = (token or "").partition(".")
-        if not when.isdigit() or not hmac.compare_digest(mac, self._mac(int(when))):
+    def session(self, token: str | None) -> Session | None:
+        """The sign-in a cookie stands for, or None if it isn't one of ours or has ended already."""
+        parts = (token or "").split(".")
+        if len(parts) != 3 or not parts[0].isdigit():
             return None
-        return int(when) if int(when) > self.clock() else None
+        when, person, mac = int(parts[0]), parts[1], parts[2]
+        if not hmac.compare_digest(mac, self._mac(when, person)) or when <= self.clock():
+            return None
+        return Session(when, person)
 
     # ------------------------------------------------------------------------------------------ signing in
 
@@ -118,34 +137,49 @@ class Access:
         return "wrong"
 
 
-def install(app: FastAPI, access: Access) -> None:
-    """Put the passcode in front of the API (if there is one), and add the sign-in. Call it before the app's other
-    middleware is added, so that the checks on where a request comes from are made first."""
+def install(app: FastAPI, access: Access, people: People | None = None) -> None:
+    """Put the passcode in front of the API (if there is one), and add the sign-in. With `people`, a sign-in is
+    someone's, and their requests are marked as theirs. Call it before the app's other middleware is added, so that
+    the checks on where a request comes from are made first."""
 
-    def set_cookie(response, request: Request) -> None:
+    def set_cookie(response, request: Request, person: str) -> None:
         response.set_cookie(
-            COOKIE, access.token(), max_age=SESSION, path="/", httponly=True, samesite="lax",
+            COOKIE, access.token(person), max_age=SESSION, path="/", httponly=True, samesite="lax",
             secure=request.url.scheme == "https",  # always, behind the server's https; not on this computer's http
         )
+
+    def signed_in(request: Request) -> Session | None:
+        """The sign-in this request comes with, if it's still good: and, where people have names, still someone's."""
+        session = access.session(request.cookies.get(COOKIE))
+        if session is not None and people is not None and people.name_of(session.person) is None:
+            return None
+        return session
 
     @app.middleware("http")
     async def signed_in_only(request: Request, call_next):
         path = request.url.path
         if not access.required or not path.startswith("/api/") or path in OPEN:
             return await call_next(request)
-        expires = access.expires(request.cookies.get(COOKIE))
-        if expires is None:
+        session = signed_in(request)
+        if session is None:
             return JSONResponse({"detail": "Sign in first."}, status_code=401)
+        if people is not None:
+            request.state.person = session.person  # app/people.py sends it to their own coach
         response = await call_next(request)
-        if expires - access.clock() < SESSION / 2:  # in use, so it carries on
-            set_cookie(response, request)
+        if session.expires - access.clock() < SESSION / 2:  # in use, so it carries on
+            set_cookie(response, request, session.person)
         return response
 
     @app.get("/api/access")
-    async def how_to_get_in(request: Request) -> dict[str, bool]:
-        """Whether this copy asks for a passcode, and whether this browser has given it."""
-        return {"required": access.required,
-                "signed_in": not access.required or access.expires(request.cookies.get(COOKIE)) is not None}
+    async def how_to_get_in(request: Request) -> dict:
+        """Whether this copy asks for a passcode, whether it asks who you are, and whether this browser has said."""
+        session = signed_in(request) if access.required else None
+        return {
+            "required": access.required,
+            "people": access.required and people is not None,
+            "signed_in": not access.required or session is not None,
+            "name": people.name_of(session.person) if session and people else None,
+        }
 
     @app.post("/api/signin")
     async def sign_in(body: PasscodeIn, request: Request):
@@ -158,8 +192,24 @@ def install(app: FastAPI, access: Access) -> None:
         if found == "wrong":
             await asyncio.sleep(WRONG_TAKES)
             return JSONResponse({"detail": "That isn't the passcode."}, status_code=401)
-        response = JSONResponse({"signed_in": True})
-        set_cookie(response, request)
+        shown, person = None, ""
+        if people is not None:  # the passcode is right, so it's safe to say whether a name is known
+            try:
+                shown, person = person_of(body.name)
+            except ValueError as e:
+                return JSONResponse({"detail": str(e)}, status_code=422)
+            if people.name_of(person) is None:
+                if not body.new:
+                    return JSONResponse({"detail": f"Nobody called {shown} has used this copy yet.", "unknown": shown},
+                                        status_code=404)
+                try:
+                    await asyncio.to_thread(people.add, shown, person)
+                except Full:
+                    return JSONResponse({"detail": f"This copy has all the people it takes ({people.most}). "
+                                                   "Ask whoever looks after it."}, status_code=403)
+            shown = people.name_of(person)
+        response = JSONResponse({"signed_in": True, "name": shown})
+        set_cookie(response, request, person)
         return response
 
     @app.post("/api/signout")

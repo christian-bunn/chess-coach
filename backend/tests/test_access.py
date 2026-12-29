@@ -79,7 +79,7 @@ def sign_in(client, passcode=PASSCODE):
 def test_on_your_own_computer_nothing_is_asked():
     client = TestClient(coach(Access()))
     assert client.get("/api/games").json() == ["a game"]
-    assert client.get("/api/access").json() == {"required": False, "signed_in": True}
+    assert client.get("/api/access").json() == {"required": False, "people": False, "signed_in": True, "name": None}
     assert sign_in(client, "anything").json() == {"signed_in": True} and COOKIE not in client.cookies
     assert client.get("/api/games", headers={"host": SERVER}).status_code == 400  # and it has no other name
 
@@ -97,7 +97,7 @@ def test_nothing_is_given_out_before_the_passcode(hosted):
     # The page itself, whether a passcode is needed, and the check that it's running are all there is.
     assert hosted.get("/").text == "the page"
     assert hosted.get("/api/health").json() == {"status": "ok"}
-    assert hosted.get("/api/access").json() == {"required": True, "signed_in": False}
+    assert hosted.get("/api/access").json() == {"required": True, "people": False, "signed_in": False, "name": None}
 
 
 def test_signing_in(hosted):
@@ -105,12 +105,12 @@ def test_signing_in(hosted):
     assert wrong.status_code == 401 and wrong.json() == {"detail": "That isn't the passcode."}
     assert COOKIE not in hosted.cookies and hosted.get("/api/games").status_code == 401
     right = sign_in(hosted, f"  {PASSCODE}\n")  # a space from the keyboard doesn't matter
-    assert right.status_code == 200 and right.json() == {"signed_in": True}
+    assert right.status_code == 200 and right.json() == {"signed_in": True, "name": None}
     kept = right.headers["set-cookie"].lower()
     assert "httponly" in kept and "secure" in kept and "samesite=lax" in kept and f"max-age={SESSION}" in kept
     assert PASSCODE not in right.headers["set-cookie"]
     assert hosted.get("/api/games").json() == ["a game"] and hosted.post("/api/games").json() == {"kept": True}
-    assert hosted.get("/api/access").json() == {"required": True, "signed_in": True}
+    assert hosted.get("/api/access").json()["signed_in"] is True
     assert hosted.post("/api/signout").json() == {"signed_in": False}
     assert hosted.get("/api/games").status_code == 401
 
@@ -118,8 +118,10 @@ def test_signing_in(hosted):
 def test_the_cookie_cant_be_made_up_and_doesnt_last_for_ever(hosted, clock):
     sign_in(hosted)
     real = hosted.cookies[COOKIE]
-    expires, mac = real.split(".")
-    for forged in (f"{int(expires) + 1000}.{mac}", f"{expires}.{'0' * len(mac)}", "nonsense", "", f"{expires}."):
+    expires, person, mac = real.split(".")
+    assert person == ""  # this copy doesn't ask who
+    for forged in (f"{int(expires) + 1000}..{mac}", f"{expires}..{'0' * len(mac)}", f"{expires}.someone.{mac}",
+                   f"{expires}.{mac}", "nonsense", "", f"{expires}.."):
         hosted.cookies.set(COOKIE, forged, domain=SERVER)
         assert hosted.get("/api/games").status_code == 401, forged
     hosted.cookies.set(COOKIE, real, domain=SERVER)
@@ -127,7 +129,7 @@ def test_the_cookie_cant_be_made_up_and_doesnt_last_for_ever(hosted, clock):
     clock.now += SESSION + 1
     assert hosted.get("/api/games").status_code == 401
     # Another passcode is another key: changing it signs everyone out.
-    assert Access("another-passcode-altogether", clock=clock).expires(Access(PASSCODE, clock=clock).token()) is None
+    assert Access("another-passcode-altogether", clock=clock).session(Access(PASSCODE, clock=clock).token()) is None
 
 
 def test_a_sign_in_carries_on_while_its_used(hosted, clock):

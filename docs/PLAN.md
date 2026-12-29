@@ -387,13 +387,28 @@ change that for the copy on this computer. It adds a second way to run it, which
   make the passcode (twenty letters and digits, about 100 bits) and start it; `copy-progress.sh` to bring the
   progress back to this computer, since Oracle may take back a free server it counts as idle. No voice model on the
   server: the browser reads aloud itself.
-- **One copy, one person.** Accounts were not added. A second person needs a second copy.
+- **Names** (`app/people.py`), asked for next: "you are prompted to put in your user name and then it takes you
+  to your kind of account that has your progress", and it doesn't matter that someone could open someone else's,
+  because it's a handful of people who know each other. So a server copy takes a name with the passcode. Each name
+  has a folder under `progress/people/` and a coach of its own in front of it: a second FastAPI app with every
+  feature's routes, made the first time that person signs in (`main.coach_for`), its files opened by the same code
+  that opens the one person's on a computer of their own (`main.progress_open`). The features know nothing of it.
+  The cookie's signature covers the name, the passcode check marks each request with it, and the innermost
+  middleware (`ToTheirOwn`) hands the request to that person's coach. They share the engine, which takes one
+  question at a time, and each has their own background reviewer, which starts its engine only while it has games
+  to grade. A name is 2 to 20 letters or numbers and becomes a folder name of small letters, digits and hyphens,
+  so it can't point anywhere else. A name nobody has used is asked about first; twelve people at most. On a server
+  copy the top-level app has no routes of its own but the health check and the sign-in. What the browser keeps
+  for one person (a half-played game, saved boards) is cleared when another name signs in on it.
 
-Checked: the passcode's tests, and all the others, pass. The sign-in was used in the browser on a copy started with
-a passcode (wrong, right, sign out). The image was built on this computer (the same kind of processor as the free
-server) and run behind Caddy: https, the headers, 401 before the passcode, the Secure cookie, guessing stopped at
-the ninth try, a move graded by the engine inside it. Not done here, because only the owner of the account can:
-making the Oracle server, and a real certificate for a real address.
+Checked: the passcode's and the names' tests, and all the others, pass (1,295). The sign-in was used in the browser
+on a copy started with a passcode: wrong, right, sign out; then two names, each with their own progress, a mistyped
+name asked about, and one person's half-played game gone when the other signed in. The image was built on this
+computer (the same kind of processor as the free server) and run behind Caddy: https, the headers, 401 before the
+passcode, the Secure cookie, guessing stopped at the ninth try, a move graded by the engine inside it. That was
+before names were added; the image wasn't built again after, because Docker stopped answering on this computer.
+Not done here, because only the owner of the account can: making the Oracle server, and a real certificate for a
+real address.
 
 ## Where it stands (26 December 2026)
 

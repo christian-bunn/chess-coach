@@ -310,10 +310,13 @@ saved analysis boards are kept by the browser, not in the folder.)
 
 ## A copy for someone else
 
-The coach is for one person, and it keeps one person's progress. For a friend to use it from their phone at any
-time, they get a copy of their own on a small server: [deploy/README.md](deploy/README.md) has the steps, written
-for Oracle Cloud's free server. That copy is reached over https at its own address and asks for a passcode, made
-on the server when it's set up. Until the passcode has been typed, it gives out the page and nothing else.
+The coach is for one person, and it keeps one person's progress. For friends to use it from their phones at any
+time, a second copy goes on a small server: [deploy/README.md](deploy/README.md) has the steps, written for Oracle
+Cloud's free server. That copy is reached over https at its own address and asks for a passcode, made on the
+server when it's set up. Until the passcode has been typed, it gives out the page and nothing else. With the
+passcode each person types a name, and each name has its own progress: a coach of their own behind the one
+address, sharing the engine. A name isn't a password. It keeps a handful of friends' progress apart; it doesn't
+keep them out of each other's.
 
 Nothing about your own copy changes. Without a passcode and a server name in its environment (`COACH_PASSCODE`,
 `COACH_HOSTS`), the coach still listens only to this computer, answers only to its own names and asks for

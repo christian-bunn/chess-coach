@@ -71,7 +71,7 @@ done
 say "Chess Coach is running at  https://$domain"
 if [ -n "$new" ]; then
   say "Its passcode is:  $(sed -n 's/^COACH_PASSCODE=//p' .env)"
-  say "Give that to the one person it's for. It's kept in deploy/.env on this server, and nowhere else."
+  say "Give that to the people it's for. Each of them picks a name of their own when they first open it. The passcode is kept in deploy/.env on this server, and nowhere else."
 else
   say "The passcode is the one from before (it's in deploy/.env on this server)."
 fi
