@@ -30,21 +30,30 @@ and `test_people.py`.
 
 ## 1. Make the server
 
-In Oracle's console: **Compute**, **Instances**, **Create instance**.
+**The network first.** In Oracle's console: **Networking**, **Virtual Cloud Networks**, **Actions**, **Start VCN
+Wizard**, **Create VCN with Internet Connectivity**. Give it a name and take the rest as offered. (A network made
+from inside the server's own form has no way out to the internet, and the form's "public IPv4 address" switch stays
+grey.)
+
+**Then the server.** **Compute**, **Instances**, **Create instance**.
 
 | | |
 |---|---|
 | Image | **Canonical Ubuntu 24.04** (22.04 or later; not "Minimal") |
-| Shape | **Ampere**, `VM.Standard.A1.Flex`, with **2 OCPUs and 12 GB** of memory: all of what's free |
-| Networking | as offered: a new network, a public subnet, **a public IPv4 address** |
-| SSH keys | "Generate a key pair for me", and **save the private key** it gives you |
+| Shape | **Ampere**, `VM.Standard.A1.Flex`, with **2 OCPUs and 12 GB** of memory: the bigger of the two free kinds |
+| Networking | the network you just made, its **public subnet**, and **a public IPv4 address** switched on |
+| SSH keys | "Generate a key pair for me", and **save the private key** it gives you (or paste a public key of your own) |
 
 Then **Create**, and write down the server's **public IP address**.
 
-- If it says **"Out of host capacity"**, Oracle has no free servers of that kind just now. Its advice is to try
-  another availability domain, or later.
-- The other free shape (`VM.Standard.E2.1.Micro`, 1 GB) is too small: the coach and its engine use about 650 MB by
-  themselves.
+If it says **"Out of capacity"**, Oracle has no free servers of that kind just now. Its advice is to try again
+later. Or take **the smaller free kind**: **Change shape**, **Specialty and previous generation**,
+`VM.Standard.E2.1.Micro` (1 GB of memory, a share of a processor). It's enough for a handful of people:
+
+- `setup.sh` sees the small server, gives it 2 GB of swap and gives the engine less memory;
+- building takes about 6 minutes there, and the coach then uses about 190 MB at rest;
+- the engine takes 3 or 4 seconds over a move, where a bigger computer takes one or two. Opening courses hardly
+  notice; a long game review does.
 
 ## 2. Let the web in, at Oracle
 
@@ -88,6 +97,13 @@ starts it. The first time takes a few minutes. At the end it prints two things:
 - **the address**, such as `https://203-0-113-7.sslip.io`;
 - **the passcode**, such as `abcde-fghjk-mnpqr-stuvw`. It's shown there and kept in `deploy/.env` on the server, and
   nowhere else.
+
+The passcode is only shown to a person at a terminal. Run any other way (by a script, or into a log), `setup.sh`
+leaves it out and says how to read it. To read it at any time, on the server:
+
+```bash
+sed -n 's/^COACH_PASSCODE=//p' ~/chess-coach/deploy/.env
+```
 
 The first visit can take a minute, while the certificate is fetched.
 
@@ -165,7 +181,7 @@ ssh ubuntu@<the new server> "cd chess-coach/deploy && sudo docker compose restar
 It's free, and it comes with conditions. From Oracle's documentation:
 
 - **An idle server may be taken back.** A server counts as idle if, over 7 days, its processor is under 20% busy
-  (95th percentile), its network under 20%, and, on this kind of server, its memory under 20%. One person playing
+  (95th percentile), its network under 20%, and, on the Ampere kind, its memory under 20%. One person playing
   chess for an hour a day may well count. The documentation doesn't say what notice is given.
 - **An account stays open** "as long as the account has been used within the past 60 days".
 

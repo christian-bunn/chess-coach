@@ -76,7 +76,8 @@ class EngineService:
         self.settings = settings
         self._analyser: chess.engine.UciProtocol | None = None
         self._player: chess.engine.UciProtocol | None = None
-        self._player_config = {"Threads": 2, "Hash": 64}
+        # The opponent needs little memory. On a small server ($COACH_ENGINE_HASH_MB turned down) it takes less.
+        self._player_config = {"Threads": 2, "Hash": min(64, settings.hash_mb)}
         self._stopping = False
         self._analyse_lock = asyncio.Lock()
         self._play_lock = asyncio.Lock()

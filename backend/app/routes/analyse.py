@@ -38,7 +38,7 @@ router = APIRouter(prefix="/api/analyse", lifespan=lifespan)
 def setup(state, settings: Settings) -> None:
     state.analyser = Analyser(
         state.library,
-        lambda: LowPriorityStockfish.start(settings.stockfish_path),
+        lambda: LowPriorityStockfish.start(settings.stockfish_path, hash_mb=min(64, settings.hash_mb)),
         puzzles=lambda: getattr(state, "puzzles", None),
         last_used=lambda: getattr(state.engines, "last_used", None),
     )

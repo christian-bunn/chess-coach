@@ -7,7 +7,8 @@
 #
 # It's safe to run again (after `git pull`, say): the passcode and the progress are kept.
 # What it does: installs Docker if it isn't there, lets web traffic through this machine's own firewall, makes a
-# passcode the first time, builds the coach and starts it. See deploy/README.md for the steps before and after.
+# passcode the first time, builds the coach and starts it. On a small server (under 2 GB of memory) it also adds
+# swap and gives the engine less memory. See deploy/README.md for the steps before and after.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -23,10 +24,26 @@ else
   domain="$where"
 fi
 
+# Oracle's other free server has 1 GB of memory: enough to run the coach, with the engine's tables kept small
+# (below), but not to build it. Swap (disk used as slow memory) covers the build and the odd busy moment.
+memory_mb="$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)"
+small=""
+[ "$memory_mb" -ge 2000 ] || small="yes"
+if [ -n "$small" ] && [ -z "$(sudo swapon --show --noheadings)" ]; then
+  say "A small server ($memory_mb MB of memory): giving it 2 GB of swap..."
+  if [ ! -f /swapfile ]; then
+    sudo fallocate -l 2G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none
+    sudo chmod 600 /swapfile
+    sudo mkswap /swapfile >/dev/null
+  fi
+  sudo swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
+fi
+
 if ! command -v docker >/dev/null || ! sudo docker compose version >/dev/null 2>&1; then
   say "Installing Docker..."
   sudo apt-get update -qq
-  sudo apt-get install -y -qq docker.io docker-compose-v2
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io docker-compose-v2 docker-buildx
 fi
 
 # Oracle's Ubuntu images let only SSH in. (Its docs say to change iptables for this, and not to use ufw.) The other
@@ -50,6 +67,10 @@ if [ ! -f .env ] || ! grep -q '^COACH_PASSCODE=' .env; then
   printf 'COACH_PASSCODE=%s\n' "$passcode" >.env
   new="yes"
 fi
+# Less memory for the engine on a small server, unless you've said how much yourself.
+if [ -n "$small" ] && ! grep -q '^COACH_ENGINE_HASH_MB=' .env; then
+  printf 'COACH_ENGINE_HASH_MB=32\n' >>.env
+fi
 # The name can change (a new address, a name of your own); the passcode stays.
 grep -v '^COACH_DOMAIN=' .env >.env.next || true
 printf 'COACH_DOMAIN=%s\n' "$domain" >>.env.next
@@ -69,10 +90,14 @@ done
 [ -n "${ready:-}" ] || { say "The coach didn't start. See why with: sudo docker compose -f deploy/docker-compose.yml logs coach"; exit 1; }
 
 say "Chess Coach is running at  https://$domain"
-if [ -n "$new" ]; then
+if [ -n "$new" ] && [ ! -t 1 ]; then
+  # Not a terminal (a script ran this, or it's going to a log): the passcode isn't written where it would be kept.
+  say "It has a new passcode, which isn't shown here because this isn't a terminal. Read it on the server with:  sed -n 's/^COACH_PASSCODE=//p' $PWD/.env"
+  say "Give that to the people it's for. Each of them picks a name of their own when they first open it."
+elif [ -n "$new" ]; then
   say "Its passcode is:  $(sed -n 's/^COACH_PASSCODE=//p' .env)"
   say "Give that to the people it's for. Each of them picks a name of their own when they first open it. The passcode is kept in deploy/.env on this server, and nowhere else."
 else
   say "The passcode is the one from before (it's in deploy/.env on this server)."
 fi
-say "If the page doesn't open, the usual reason is Oracle's own firewall: ports 80 and 443 have to be let in there too (deploy/README.md, step 3)."
+say "If the page doesn't open, the usual reason is Oracle's own firewall: ports 80 and 443 have to be let in there too (deploy/README.md, step 2)."

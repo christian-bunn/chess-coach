@@ -245,7 +245,7 @@ def test_the_queue_carries_on_when_the_server_starts(monkeypatch, tmp_path):
     waiting = GameLibrary(tmp_path / "games")
     waiting.add(imports.import_pgn(PGN, color="white").games)
 
-    async def start(path):
+    async def start(path, hash_mb=64):
         return CountingEngine()
 
     monkeypatch.setenv("COACH_PROGRESS_DIR", str(tmp_path))
