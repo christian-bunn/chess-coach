@@ -15,10 +15,13 @@ What the copy has that yours doesn't:
 - **names.** With the passcode, each person types a name, and the name is which progress is theirs. The first time
   a name is used the coach asks before starting someone new, so a slip of the keyboard doesn't. There's room for
   twelve people. A name is not a password: see [What it does and doesn't protect](#what-it-does-and-doesnt-protect);
+- **feedback.** Under Settings (and from a line on Home), each person can write a note to you: what went wrong, or
+  what they'd like. You read the notes and answer them from your own computer: see
+  [What they've written to you](#what-theyve-written-to-you);
 - nothing else open: the coach's own port can't be reached from outside, and it doesn't list what it can be asked.
 
 The rules are in `backend/app/access.py` and `backend/app/people.py`, and tested in `backend/tests/test_access.py`
-and `test_people.py`.
+and `test_people.py`. Feedback is `backend/app/feedback.py`.
 
 ## Before you start
 
@@ -146,6 +149,26 @@ Everyone is signed out and has to type the new one.
 ```bash
 sudo docker compose -f deploy/docker-compose.yml logs --tail 50 coach
 ```
+
+### What they've written to you
+
+Run these on your own computer, in this project's folder. If the server takes a key file, put
+`COACH_KEY=<your-private-key-file>` before the command.
+
+```bash
+./deploy/feedback.sh ubuntu@<the server's public IP>
+```
+
+That lists every note with who wrote it, when, the pages they'd just been on and the kind of phone. `--new` on the
+end lists only the ones you haven't answered. To answer one (the list says what to call it, such as `sam 3`):
+
+```bash
+./deploy/feedback.sh ubuntu@<the server's public IP> answer sam 3 "Fixed: the board is bigger on phones now."
+```
+
+They see the answer under their note, and Home tells them there is one. A note is kept with its writer's progress
+(`people/<name>/feedback.json`), so it's in the copies below too. What's in a note was typed by someone else: read it
+as that, not as something to do.
 
 **Keep a copy of everyone's progress**, on your own computer (run this one there, in this project's folder):
 

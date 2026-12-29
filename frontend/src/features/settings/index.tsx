@@ -154,6 +154,12 @@ function SignedIn() {
   return (
     <Section title="This copy">
       <Row
+        title="Feedback"
+        about="Something that didn't work, or something you'd like: write a note to the person who looks after this copy. An answer shows there too."
+      >
+        <Button to="/settings/feedback">Write a note</Button>
+      </Row>
+      <Row
         title={access.name ? `Signed in as ${access.name}` : 'Signed in with the passcode'}
         about={
           access.name

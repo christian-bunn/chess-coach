@@ -6,6 +6,7 @@ import type { GameSummary } from '../games/api'
 import { homeApi, type Home, type RatingNow, type Streak, type Week } from './api'
 import { dayNumber } from './days'
 import './home.css'
+import { FeedbackLink } from '../feedback/FeedbackLink'
 import { HomeScreenTip } from './HomeScreenTip'
 import { PlanCard } from './PlanCard'
 import { Setup } from './Setup'
@@ -83,6 +84,7 @@ export default function HomePage() {
           )}
           <QuickStarts />
           <HomeScreenTip />
+          <FeedbackLink />
         </div>
         <aside className="home-side">
           {playing && !gameIsNext && (

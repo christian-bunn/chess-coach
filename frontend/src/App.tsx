@@ -1,5 +1,6 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
 import { SAVED, api } from './api'
+import { visited } from './features/feedback/trail'
 import { Link, useRoute } from './router'
 import { useApp } from './state'
 import { JustDone, TodayCount, useToday } from './today'
@@ -32,6 +33,7 @@ const PAGES: Record<string, PageComponent> = {
   '/analyse/guess': lazy(() => import('./features/guess')),
   '/progress': lazy(() => import('./features/progress')),
   '/settings': lazy(() => import('./features/settings')),
+  '/settings/feedback': lazy(() => import('./features/feedback')),
 }
 
 function pageFor(parts: string[]): { address: string; Page: PageComponent } {
@@ -120,6 +122,11 @@ export default function App() {
   }, [offline])
   // A new page starts at the top; Back returns to where the page was left.
   useScrollMemory(`${path}?${query}`)
+  // Where they've just been goes with a note of feedback, if they write one.
+  useEffect(() => {
+    const asked = query.toString()
+    visited(asked ? `${path}?${asked}` : path)
+  }, [path, query])
   // The browser's tab and history say where you are (the page adds its own name: ui/title.ts).
   useEffect(() => {
     setSection(section === '/settings' ? 'Settings' : (NAV.find((n) => n.to === section && n.to !== '/')?.label ?? ''))

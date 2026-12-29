@@ -1,0 +1,57 @@
+.feedback-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 640px;
+}
+.feedback-form label {
+  font-weight: 600;
+}
+.feedback-form textarea {
+  width: 100%;
+  min-height: 7.5em;
+  line-height: 1.45;
+  resize: vertical;
+}
+.feedback-small {
+  font-size: 0.92rem;
+}
+.feedback-problem {
+  color: var(--bad);
+}
+.feedback-send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+.feedback-thanks {
+  color: var(--good);
+  font-weight: 600;
+}
+.feedback-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 640px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feedback-notes li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.feedback-notes .callout {
+  align-self: stretch;
+}
+/* As it was typed: its line breaks kept, and a long word (an address, say) not pushing the page wider. */
+.feedback-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The way to this page from Home. */
+.feedback-link {
+  font-size: 0.95rem;
+}

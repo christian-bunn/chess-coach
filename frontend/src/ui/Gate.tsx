@@ -18,11 +18,19 @@ export interface Access {
 export async function askAccess(): Promise<Access | null> {
   try {
     const response = await fetch('/api/access')
-    return response.ok ? ((await response.json()) as Access) : null
+    if (!response.ok) return null
+    last = (await response.json()) as Access
+    return last
   } catch {
     return null
   }
 }
+
+let last: Access | null = null
+
+/** What this copy said the last time it was asked. The app is drawn only once it has been (Gate, below), so the
+ * parts of it that are for a server copy alone can read this without asking again. */
+export const lastAccess = (): Access | null => last
 
 // Who last signed in on this browser. The app keeps some things in the browser itself (a half-played game, saved
 // analysis boards, the last list looked at), and those are one person's.

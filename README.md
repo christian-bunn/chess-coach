@@ -316,7 +316,8 @@ Cloud's free server. That copy is reached over https at its own address and asks
 server when it's set up. Until the passcode has been typed, it gives out the page and nothing else. With the
 passcode each person types a name, and each name has its own progress: a coach of their own behind the one
 address, sharing the engine. A name isn't a password. It keeps a handful of friends' progress apart; it doesn't
-keep them out of each other's.
+keep them out of each other's. Each of them can write you a note from Settings (what went wrong, what they'd
+like), and `deploy/feedback.sh` reads the notes and answers them from your own computer.
 
 Nothing about your own copy changes. Without a passcode and a server name in its environment (`COACH_PASSCODE`,
 `COACH_HOSTS`), the coach still listens only to this computer, answers only to its own names and asks for

@@ -6,11 +6,11 @@ Features don't call each other. What Home and Progress need from one, its module
 `rating_history(state)`, [{"at": ISO time, "rating": number}, ...], oldest first."""
 
 from . import (
-    analyse, bots, core, courses, endgames, finish, games, guess, home, lessons, mistakes, openings, safe, spot,
-    tactics,
+    analyse, bots, core, courses, endgames, feedback, finish, games, guess, home, lessons, mistakes, openings, safe,
+    spot, tactics,
 )
 
 FEATURES = (
     core, mistakes, games, openings, courses, tactics, endgames, finish, safe, spot, guess, lessons, bots, analyse,
-    home,
+    home, feedback,
 )
