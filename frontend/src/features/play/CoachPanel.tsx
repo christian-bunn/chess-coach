@@ -26,7 +26,9 @@ interface CoachPanelProps {
   onShowBest: () => void
   onContinue: () => void
   onRetryFailed: () => void
-  /** Give up on a threat check and see the threat. */
+  /** The coach is asking what the opponent's move threatens, and hasn't had an answer. */
+  asking: boolean
+  /** Be shown the threat it's asking about. */
   onShowThreat: () => void
   /** Hint: the idea behind the best move. */
   canIdea: boolean
@@ -52,20 +54,20 @@ const HINTS: Record<number, { title: string; icon: IconName }> = {
 
 /** Beside a game in progress: who it's against, what the coach has to say (the newest first and biggest), and hints. */
 export function CoachPanel(props: CoachPanelProps) {
-  const { messages, phase, level, played, fen, faced, greeting, coached, onPreview } = props
+  const { messages, phase, asking, level, played, fen, faced, greeting, coached, onPreview } = props
   const newest = messages.at(-1)
   const older = messages.slice(0, -1).reverse()
   const bot = asBot(level)
   const status =
     phase === 'bot' ? 'Thinking…' : phase === 'grading' ? (coached ? 'Waiting while the coach looks at your move' : 'Your move is being graded')
-      : phase === 'threat' ? 'Waiting for you to find the threat' : phase === 'decision' ? 'Waiting for you to decide' : phase === 'error' ? 'Waiting' : 'Your move'
-  // A button still holding the focus from the last turn would let Enter or Space answer the check by accident, so
-  // nothing has it when one comes up. (Tab still gets to "Show me".)
+      : phase === 'decision' ? 'Waiting for you to decide' : phase === 'error' ? 'Waiting' : 'Your move'
+  // A button still holding the focus from the last turn would let Enter or Space answer the coach's question by
+  // accident (a hint shows the threat), so nothing has it when one comes up. (Tab still gets to "Show me".)
   const panel = useRef<HTMLElement>(null)
   useEffect(() => {
     const held = document.activeElement
-    if (phase === 'threat' && held instanceof HTMLElement && panel.current?.contains(held)) held.blur()
-  }, [phase])
+    if (asking && held instanceof HTMLElement && panel.current?.contains(held)) held.blur()
+  }, [asking])
   return (
     <section className="play-coach" aria-label="Coach" ref={panel}>
       <div className="play-opponent">
@@ -85,7 +87,7 @@ export function CoachPanel(props: CoachPanelProps) {
               look={newest.context && played - newest.context.length > 3 ? 'past' : 'newest'}
             >
               {phase === 'decision' && <Decision {...props} />}
-              {phase === 'threat' && <div className="play-actions"><Button onClick={props.onShowThreat}>Show me</Button></div>}
+              {asking && <div className="play-actions"><Button onClick={props.onShowThreat}>Show me</Button></div>}
               {phase === 'error' && (
                 <div className="play-actions"><Button variant="primary" icon="refresh" onClick={props.onRetryFailed}>Try again</Button></div>
               )}

@@ -33,6 +33,8 @@ export interface BoardProps {
   marks?: Record<string, Mark>
   /** Tapping a square answers a question instead of moving a piece. */
   onSquare?: (square: string) => void
+  /** Told each square the student touches (a click, or picking a piece up), without changing what the touch does. */
+  onTouch?: (square: string) => void
   /** Off for drills where reading the squares is the point. */
   coordinates?: boolean
   /** In a game, while it isn't the student's turn: a move they make with their own pieces is handed over here, to be
@@ -79,6 +81,7 @@ export function Board({
   highlight = null,
   marks,
   onSquare,
+  onTouch,
   coordinates,
   onPremove,
   premove = null,
@@ -202,7 +205,10 @@ export function Board({
           numericNotationStyle: { fontSize: 'calc(var(--board-size) / 8 * 0.17)', fontWeight: 600 },
           lightSquareStyle: { backgroundColor: colours.light },
           canDragPiece: ({ square }) => ownsPiece(square) || waitingPiece(square),
-          onPieceDrag: ({ square }) => setSelected(square as Square | null),
+          onPieceDrag: ({ square }) => {
+            setSelected(square as Square | null)
+            if (square) onTouch?.(square)
+          },
           onPieceDrop: ({ sourceSquare, targetSquare }) => {
             setSelected(null)
             if (ahead && targetSquare) {
@@ -225,6 +231,7 @@ export function Board({
           },
           onSquareClick: ({ square }) => {
             noRings()
+            onTouch?.(square)
             if (onSquare) {
               onSquare(square)
               return

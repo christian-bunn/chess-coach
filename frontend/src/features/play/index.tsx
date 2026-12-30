@@ -38,15 +38,16 @@ export default function PlayPage() {
   latest.current = { coach, queued }
   useEffect(() => {
     const { coach: now, queued: waiting } = latest.current
-    if (now.phase !== 'threat') setCalledOff(null)
+    if (!now.asking) setCalledOff(null)
     if (!waiting) return
     // A take-back, another game, the review, the end: it isn't wanted any more.
     if (now.id !== waiting.game || now.plies.length < waiting.at || now.elsewhere || now.reviewOpen || now.phase === 'over' || now.phase === 'setup') {
       setQueued(null)
       return
     }
-    // The point of a threat check is to look before choosing a move, so one chosen before the threat was there goes.
-    if (now.phase === 'threat') {
+    // The point of asking about a threat is to look before choosing a move, so one chosen before the threat was there
+    // goes.
+    if (now.asking) {
       setQueued(null)
       setCalledOff(now.plies.length)
       return
@@ -62,7 +63,7 @@ export default function PlayPage() {
     const to = waiting.uci.slice(2, 4)
     const found = now.game.moves({ square: from as Parameters<typeof now.game.get>[0], verbose: true }).find((m) => m.to === to)
     if (found) now.actions.playMove(`${from}${to}${found.promotion ? 'q' : ''}`)
-  }, [coach.phase, coach.plies.length, coach.id, coach.elsewhere, coach.reviewOpen])
+  }, [coach.phase, coach.asking, coach.plies.length, coach.id, coach.elsewhere, coach.reviewOpen])
   const { parts, query } = useRoute()
   const { phase, plies, userColor, actions } = coach
   const from = parts[1] === 'from' && pending
@@ -185,7 +186,7 @@ export default function PlayPage() {
   const userChar = userColor === 'white' ? 'w' : 'b'
   // While the opponent is thinking, the board takes a move ahead of time (see `queued`).
   const canQueue = premoves && viewing === null && (phase === 'bot' || phase === 'grading') && coach.game.turn() !== userChar
-  // A threat check that's up, or the threat it was about, until the student moves.
+  // The question about a threat that's open, or the threat it was about, until the student moves.
   const check = coach.threatCheck?.at === plies.length ? coach.threatCheck : null
   const threat = check?.shown && squaresOf(check.shown.uci)
   const evaluation: Eval | null =
@@ -215,8 +216,8 @@ export default function PlayPage() {
             ...(threat ? [{ startSquare: threat.from, endSquare: threat.to, color: THREAT_ARROW }] : []),
             ...(coach.hintArrow ? [{ startSquare: coach.hintArrow.from, endSquare: coach.hintArrow.to, color: BEST_ARROW }] : []),
           ],
-          onSquare: phase === 'threat' ? actions.answerThreat : undefined,
-          marks: Object.fromEntries((check?.missed ?? []).map((square) => [square, 'bad' as const])),
+          // Touching what's threatened answers the coach's question. The touch still does what it always does.
+          onTouch: coach.asking ? actions.answerThreat : undefined,
           onMove: actions.playMove,
           highlight: coach.pieceHint,
           onPremove: canQueue ? (uci) => setQueued(uci ? { uci, at: plies.length, game: coach.id } : null) : undefined,
@@ -271,10 +272,11 @@ export default function PlayPage() {
             </div>
           )}
           {/* By the board as well as in the panel: that's where they're looking when they go to move. */}
-          {viewing === null && phase === 'threat' && check && (
-            <div className="play-back">
+          {viewing === null && coach.asking && (
+            // On a phone it's only shown for what the panel doesn't say: that a move made ahead of time was called off.
+            <div className={`play-back ${calledOff === plies.length ? '' : 'asked'}`}>
               <span>
-                {check.missed.length ? 'Not that one. Look again.' : `What does ${moveLabel(plies.length - 1, last?.san ?? '', coach.fen)} threaten? Click it.`}
+                What does {moveLabel(plies.length - 1, last?.san ?? '', coach.fen)} threaten?
                 {calledOff === plies.length && ' The move you made ahead of time is called off.'}
               </span>
             </div>
@@ -304,6 +306,7 @@ export default function PlayPage() {
         <CoachPanel
           messages={coach.messages}
           phase={phase}
+          asking={coach.asking}
           level={level}
           played={plies.length}
           faced={facedLine(coach.facedMoves, plies, viewing ?? plies.length, coach.fen, level?.name ?? 'your opponent')}

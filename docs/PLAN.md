@@ -182,10 +182,13 @@ reload.
 
 Asked for by the owner once the rest was done. Each is engine-grounded like everything else.
 
-- **Threat checks** in coached games (`advice.whats_threatened`, `POST /api/threat-check`, the `threat` phase in
-  `useCoachGame`): after a bot move that leaves a real threat, the board waits for a click on what's threatened.
-  Only real threats (the null-move search, material or a mate within three), never the same one twice, the clock
-  stopped, a premove dropped. The tally goes with the finished game and is charted on Progress.
+- **Threat checks** in coached games (`advice.whats_threatened`, `POST /api/threat-check`, `threatCheck` in
+  `useCoachGame`): after a bot move that leaves a real threat, the coach asks what it threatens. A click on what's
+  threatened answers it; any other touch is just the student looking at a piece, and nothing is said (at first the
+  board waited for the answer and a wrong click was corrected, which told people off for looking at their own
+  moves). They can play on without answering, and the move is graded as always. Only real threats (the null-move
+  search, material or a mate within three), never the same one twice, a premove dropped. The tally of those
+  found or shown goes with the finished game and is charted on Progress.
 - **Where you left your course** (`courses.parting`, `POST /api/courses/check`, `review/YourOpening.tsx`): every
   review says how far the game followed a course, who left and with what, and what the course plays, by position
   so a transposition isn't leaving. A learned line left in a game played here comes back the next day, once per

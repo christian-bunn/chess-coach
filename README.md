@@ -70,9 +70,11 @@ Three kinds of game:
 
 - **Coached:** every move graded as you play, comments at the moments that matter, a retry when you slip, hints
   in steps (the idea, the piece, the move) and take-backs. And threat checks: when the bot's move threatens to
-  win something or to mate, the board waits until you've clicked what's threatened, then says what it is. It only
-  asks when the engine finds a real threat, the clock stops while it does, and the game counts how many you
-  spotted at the first click.
+  win something or to mate, the coach asks what. Click what's threatened and it says yes and what it is; "Show
+  me" shows it. The board stays yours while it asks: touching a piece to see where it goes is never a wrong
+  answer, and you can just play your move, which is then graded like any other (the coach corrects a move once
+  it's played, not before). It only asks when the engine finds a real threat, and the game counts how many you
+  found against how many you had shown to you.
 - **Graded:** grades and the evaluation bar, but no help.
 - **Unassisted:** a real game. Nothing until it's over.
 
@@ -250,7 +252,8 @@ row, the buttons (a move back, a move on, a hint, the next puzzle) always in vie
 cog. A list to choose
 from (the openings, your mistakes) has the whole page until something is on the board. On a small phone with the
 browser's bars showing there isn't room for both, so the page scrolls as a whole; on its side, the board and the
-panel sit next to each other. Pieces move by a tap on the piece and a tap on the square, or by dragging.
+panel sit next to each other. Pieces move by a tap on the piece and a tap on the square, or by dragging. The page
+itself stays put under a finger: only what has more to show scrolls.
 
 On an iPhone, open it in Safari and choose Share, then *Add to Home Screen* (the home page says so once). It then
 opens like an app: full screen, clear of the notch and the home bar, with more room for the board.

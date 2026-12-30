@@ -59,14 +59,15 @@ export function keptGame(): { game: Kept; spent: number } | null {
       game: {
         ...game,
         fen: game.fen ?? null, // a game kept by an older version began at the start
-        // Nor did it ask about threats. (A check with nothing to ask would leave the board locked.)
+        // Nor did it ask about threats.
         threatCheck: game.threatCheck ?? null,
         threatLog: game.threatLog ?? [],
         standingThreat: game.standingThreat ?? null,
         // Or follow the student's own opponents.
         faced: game.faced ?? false,
         facedMoves: game.facedMoves ?? [],
-        phase: game.phase === 'threat' && !game.threatCheck ? 'user' : game.phase,
+        // A game kept while the board waited for an answer about a threat: it doesn't wait any more.
+        phase: (game.phase as string) === 'threat' ? 'user' : game.phase,
         // What was still being fetched is gone; a result that was on its way is sent again (it only counts once).
         messages: game.messages.filter((m) => !m.loading),
         recorded: typeof game.recorded === 'string' ? null : game.recorded,

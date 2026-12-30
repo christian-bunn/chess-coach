@@ -516,6 +516,10 @@
     flex: none;
     min-height: 38px;
   }
+  /* The coach's question is in the panel, which is right under the board here: saying it twice only pushes it down. */
+  .play-back.asked {
+    display: none;
+  }
   .play-feed {
     overflow: visible;
   }

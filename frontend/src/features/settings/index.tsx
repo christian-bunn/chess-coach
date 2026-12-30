@@ -117,7 +117,7 @@ export default function SettingsPage() {
             <option value="off">Never</option>
           </select>
         </Row>
-        <Row title="Threat checks" about="When your opponent's move threatens something, you find it before you can reply.">
+        <Row title="Threat checks" about="When your opponent's move threatens something, the coach asks what. Click it if you see it, or just play your move.">
           <Switch label="Threat checks" on={coach.threatChecks} onChange={coach.actions.setThreatChecks} />
         </Row>
         <Row title="Comments">

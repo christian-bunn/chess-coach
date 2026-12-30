@@ -663,6 +663,13 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* A label is short and is shown whole: what's beside it (the opening's name) gives way, not the label. */
+  .stage-meta > .chip {
+    flex: none;
+  }
+  .stage-meta > :not(.chip) {
+    min-width: 0;
+  }
   /* Where the page's name is a row of tabs (Analyse), the tabs are the title. */
   .stage-title:has(.tabs) h1 {
     position: absolute;
