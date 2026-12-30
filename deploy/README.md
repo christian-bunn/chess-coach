@@ -159,7 +159,9 @@ Run these on your own computer, in this project's folder. If the server takes a 
 ./deploy/feedback.sh ubuntu@<the server's public IP>
 ```
 
-That lists every note with who wrote it, when, the pages they'd just been on and the kind of phone. `--new` on the
+That lists every note with who wrote it, when, the pages they'd just been on, the kind of phone, and what the
+phone said about its screen (how much was showing of how much the page was laid out for: see
+`frontend/src/ui/screen.ts`). `--new` on the
 end lists only the ones you haven't answered. To answer one (the list says what to call it, such as `sam 3`):
 
 ```bash

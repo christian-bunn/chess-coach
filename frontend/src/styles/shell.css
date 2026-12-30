@@ -3,7 +3,7 @@
 .shell {
   display: grid;
   grid-template-columns: var(--nav-width) minmax(0, 1fr);
-  height: 100dvh;
+  height: var(--screen-h);
 }
 .content {
   overflow-y: auto;
@@ -216,7 +216,7 @@ button.nav-link {
     grid-template-rows: auto minmax(0, 1fr) auto;
     /* Clear of the clock and the notch when it's opened from the Home Screen, and of the notch when the phone is on
        its side. */
-    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+    padding: var(--safe-top) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   }
   /* What's behind the phone's own clock and battery: always dark, since they're drawn in white. */
   .shell::before {
@@ -226,7 +226,7 @@ button.nav-link {
     left: 0;
     right: 0;
     z-index: 60;
-    height: env(safe-area-inset-top, 0px);
+    height: var(--safe-top);
     background: #17131b;
   }
   .sidebar {
@@ -249,7 +249,7 @@ button.nav-link {
   }
   /* On a page with a board, what to do next is at the bottom: the notice goes over the top of the board instead. */
   .shell:has(.stage) .just-done {
-    top: calc(env(safe-area-inset-top, 0px) + 48px);
+    top: calc(var(--safe-top) + 48px);
     bottom: auto;
   }
   .topbar {
@@ -400,8 +400,8 @@ kbd {
 .signin {
   display: grid;
   place-items: center;
-  min-height: 100dvh;
-  padding: max(20px, env(safe-area-inset-top, 0px)) 16px max(20px, env(safe-area-inset-bottom, 0px));
+  min-height: var(--screen-h);
+  padding: max(20px, var(--safe-top)) 16px max(20px, env(safe-area-inset-bottom, 0px));
 }
 .signin-card {
   display: flex;

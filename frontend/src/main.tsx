@@ -11,6 +11,9 @@ import './styles/panels.css'
 import App from './App'
 import { AppProvider } from './state'
 import { Gate } from './ui/Gate'
+import { fitScreen } from './ui/screen'
+
+fitScreen() // before anything is drawn: the app is as tall as what's really showing
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

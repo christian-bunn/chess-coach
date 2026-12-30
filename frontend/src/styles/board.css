@@ -7,7 +7,7 @@
   --bar: 28px;
   --board-size: clamp(
     260px,
-    min(calc(100dvh - var(--around)), calc(100vw - var(--nav-width) - var(--panel-width) - var(--bar) - 84px)),
+    min(calc(var(--screen-h) - var(--around)), calc(100vw - var(--nav-width) - var(--panel-width) - var(--bar) - 84px)),
     920px
   );
   display: flex;
@@ -91,7 +91,7 @@
 .stage-panel {
   width: var(--panel-width);
   /* As tall as the board and its edges; what doesn't fit scrolls inside. */
-  height: calc(100dvh - 90px);
+  height: calc(var(--screen-h) - 90px);
   max-height: calc(var(--board-size) + 68px);
   min-height: 420px;
   display: flex;
@@ -516,7 +516,7 @@
 @media (max-width: 1000px) {
   .stage,
   .stage.timed {
-    --board-size: min(calc(100vw - var(--nav-width) - var(--bar) - 48px), 720px, calc(100dvh - 190px));
+    --board-size: min(calc(100vw - var(--nav-width) - var(--bar) - 48px), 720px, calc(var(--screen-h) - 190px));
     width: auto;
   }
   .stage-body {
@@ -557,8 +557,8 @@
     --panel-min: 132px;
     /* Everything that isn't the board or the panel: the tabs, the title, the rows above and below the board, and
        the gaps between them. */
-    --chrome: calc(env(safe-area-inset-top, 0px) + var(--tabbar) + var(--head) + var(--edges) + var(--under-row) + 26px);
-    --board-size: clamp(240px, calc(100dvh - var(--chrome) - var(--panel-min)), calc(100vw - 16px - var(--bar)));
+    --chrome: calc(var(--safe-top) + var(--tabbar) + var(--head) + var(--edges) + var(--under-row) + 26px);
+    --board-size: clamp(240px, calc(var(--screen-h) - var(--chrome) - var(--panel-min)), calc(100vw - 16px - var(--bar)));
     flex: 1;
     min-height: 0;
     width: 100%;
@@ -786,7 +786,7 @@
   }
   .stage,
   .stage.timed {
-    --board-size: clamp(240px, calc(100dvh - var(--tabbar) - var(--head) - 20px), calc(100vw - 16px - var(--bar)));
+    --board-size: clamp(240px, calc(var(--screen-h) - var(--tabbar) - var(--head) - 20px), calc(100vw - 16px - var(--bar)));
     padding-bottom: 20px;
   }
   .stage-panel,
@@ -803,7 +803,7 @@
   .stage,
   .stage.timed {
     --rows: 0px;
-    --board-size: clamp(200px, calc(100dvh - 62px - var(--rows)), 460px);
+    --board-size: clamp(200px, calc(var(--screen-h) - 62px - var(--rows)), 460px);
     width: 100%;
     padding: 6px 12px 8px;
     gap: 4px;
@@ -834,7 +834,7 @@
     width: auto;
     min-width: 0;
     max-width: none;
-    height: calc(100dvh - 62px);
+    height: calc(var(--screen-h) - 62px);
     padding: 12px;
     overflow-y: auto;
   }

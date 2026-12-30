@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ..config import Settings
-from ..feedback import ADDRESS, LONGEST, TRAIL, Feedback, Full
+from ..feedback import ADDRESS, LONGEST, SCREEN, TRAIL, Feedback, Full
 
 router = APIRouter(prefix="/api/feedback")
 
@@ -23,7 +23,9 @@ class NoteIn(BaseModel):
     text: str = Field(max_length=LONGEST)
     # The pages they'd just been on, the latest last, so that whoever reads the note knows where the trouble was.
     pages: list[Annotated[str, Field(max_length=ADDRESS)]] = Field(default_factory=list, max_length=TRAIL)
-    screen: str = Field("", max_length=20)  # "390x664"
+    # The screen as their browser reports it ("390x664 of 390x844 laid 664 ..."): what a page that looks wrong is
+    # explained by. See ui/screen.ts.
+    screen: str = Field("", max_length=SCREEN)
 
 
 def _view(note: dict) -> dict:

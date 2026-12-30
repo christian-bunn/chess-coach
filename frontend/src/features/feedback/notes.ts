@@ -1,4 +1,5 @@
 import { request } from '../../api'
+import { screenFacts } from '../../ui/screen'
 
 /** A note to whoever looks after this copy of the coach, and what they said back (backend/app/feedback.py). */
 export interface Note {
@@ -14,7 +15,8 @@ export const feedbackApi = {
   /** The newest first. */
   notes: () => request<{ notes: Note[] }>('/feedback').then((r) => r.notes),
   send: (text: string, pages: string[]) =>
-    request<Note>('/feedback', { text, pages, screen: `${window.innerWidth}x${window.innerHeight}` }),
+    // With the screen as the browser reports it: when something looks wrong on a phone, that's what says why.
+    request<Note>('/feedback', { text, pages, screen: screenFacts() }),
 }
 
 // When the latest answer this browser has shown was written, so that Home can say when there's a newer one.

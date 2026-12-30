@@ -24,6 +24,10 @@
   --radius: 14px;
   --radius-small: 9px;
   --nav-width: 208px;
+  /* How tall the app is, and the room it leaves for a phone's clock. They're what the phone says they are, except
+     where a phone turns out not to mean it: ui/screen.ts measures, and sets these to what's really there. */
+  --screen-h: 100dvh;
+  --safe-top: env(safe-area-inset-top, 0px);
   --display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
   color-scheme: dark;
   font-family: 'Figtree Variable', system-ui, -apple-system, sans-serif;

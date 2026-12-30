@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.access import Access
-from app.feedback import LONGEST, TRAIL, Feedback, Full, clean, everyones, gathered, main, shown
+from app.feedback import LONGEST, SCREEN, TRAIL, Feedback, Full, clean, everyones, gathered, main, shown
 from app.main import create_app
 from app.routes import feedback as routes
 
@@ -110,7 +110,7 @@ def test_sending_a_note(client):
 def test_what_is_not_a_note(client):
     assert client.post("/api/feedback", json={"text": "   "}).json() == {"detail": "Write something first."}
     for not_one in ({}, {"text": "x" * (LONGEST + 1)}, {"text": "ok", "pages": ["/a"] * (TRAIL + 1)},
-                    {"text": "ok", "pages": ["x" * 201]}, {"text": "ok", "screen": "x" * 21}):
+                    {"text": "ok", "pages": ["x" * 201]}, {"text": "ok", "screen": "x" * (SCREEN + 1)}):
         assert client.post("/api/feedback", json=not_one).status_code == 422
     assert client.get("/api/feedback").json() == {"notes": []}
 

@@ -39,6 +39,7 @@ LONGEST = 2000  # characters in a note, or in an answer
 MOST = 200  # notes one person can leave: far more than anyone will, and not enough to fill a disk
 TRAIL = 6  # how many of the pages they'd just been on are kept with a note
 ADDRESS = 200  # characters of each of those
+SCREEN = 240  # characters of what their browser says about its screen
 
 # Characters that turn the writing round (right-to-left overrides and the like): they can make a line read as
 # something it isn't.
@@ -97,7 +98,7 @@ class Feedback:
                 "at": iso(datetime.now(UTC)),
                 "text": text,
                 "pages": [clean(p, ADDRESS) for p in (pages or [])][-TRAIL:],
-                "screen": clean(screen, 20),
+                "screen": clean(screen, SCREEN),
                 "browser": clean(browser, 300),
             }
             write_json(self._notes, {"notes": [*notes, note]})

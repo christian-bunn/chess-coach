@@ -258,6 +258,12 @@ itself stays put under a finger: only what has more to show scrolls.
 On an iPhone, open it in Safari and choose Share, then *Add to Home Screen* (the home page says so once). It then
 opens like an app: full screen, clear of the notch and the home bar, with more room for the board.
 
+Some versions of iOS don't give an app opened that way the screen they tell it it has: they put a blurred bar of
+their own over the top and show the page beneath it in less room, so a page laid out for the whole screen sits too
+low, can be dragged about, and is blurred where it slides under the bar. The app measures what's really showing
+and fits itself to that (`frontend/src/ui/screen.ts`); where iOS keeps its word, nothing changes. The same numbers
+go with a note of feedback, so a page that looks wrong on somebody's phone can be explained from here.
+
 ### Keys and the mouse
 
 Press **?** on any page for the list. The ones that work on every board:
