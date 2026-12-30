@@ -265,6 +265,11 @@ button.nav-link {
   .shell:has(.stage) .topbar {
     display: none;
   }
+  /* One that was reached from another page, with something on its board, has the whole screen: the tabs make way
+     too, and the arrow beside its title goes back to them. (Play and Analyse are tabs themselves, and keep them.) */
+  .shell:has(.stage.full) .tabbar {
+    display: none;
+  }
   .topbar .brand {
     padding: 0;
     font-size: 1rem;

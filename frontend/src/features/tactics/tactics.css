@@ -312,6 +312,13 @@
   flex-wrap: wrap;
   gap: 10px;
 }
+/* The button that opens a puzzle's settings, and a move back and a move on among its buttons: only on a phone,
+   where the settings are put away and the row under the board has made way (the end of this file). */
+.tactics-options,
+.tactics-steps,
+.tactics-short {
+  display: none;
+}
 /* Beside the board the panel scrolls, and the way on stays in sight under a long explanation. (Up to 1000px wide the
    panel is under the board: see the end of this file.) */
 @media (min-width: 1001px) {
@@ -686,6 +693,174 @@
   .tactics-say {
     min-height: 0;
   }
+  /* A puzzle on a phone. What it asks, with the rating beside it, is at the top of the panel; the buttons (a hint,
+     the next puzzle) stay at its foot, whatever there is to read above them; and the settings are put away behind
+     the cog. So a puzzle is solved, and the next one asked for, without scrolling. */
+  .stage.full .stage-panel:has(> .tactics-panel.puzzle) {
+    padding-top: 10px;
+    padding-bottom: 0;
+  }
+  .stage .stage-panel > .tactics-panel.puzzle {
+    flex: 1 0 auto;
+  }
+  .tactics-panel.puzzle {
+    position: relative;
+    gap: 8px;
+  }
+  .tactics-panel.puzzle > * {
+    order: 4;
+  }
+  .tactics-panel.puzzle > .tactics-task {
+    order: 0;
+    min-height: 44px;
+    gap: 10px;
+  }
+  .tactics-panel.puzzle > .tactics-task > div {
+    flex: 1;
+    min-width: 0;
+  }
+  /* Its first line leaves room for the cog, and for the rating where there is one: they sit at its right. */
+  .tactics-panel.puzzle > .tactics-task strong {
+    padding-right: 36px;
+    font-size: 1.12rem;
+  }
+  .tactics-panel.puzzle:has(> .tactics-rating) > .tactics-task strong {
+    padding-right: 122px;
+  }
+  .tactics-panel.puzzle > .tactics-options {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+    color: var(--muted);
+  }
+  .tactics-panel.puzzle > .tactics-options[aria-expanded='true'] {
+    color: var(--accent-text);
+  }
+  .tactics-panel.puzzle > .tactics-rating {
+    position: absolute;
+    top: -3px;
+    right: 34px;
+    height: 30px;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0 6px;
+  }
+  .tactics-panel.puzzle > .tactics-rating strong {
+    font-size: 1.2rem;
+  }
+  /* Its words are for a screen reader here: the number is beside what it's the rating of. */
+  .tactics-panel.puzzle > .tactics-rating .muted {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* What the coach says comes straight under what was asked; how the set is going comes after it. */
+  .tactics-panel.puzzle > .tactics-say {
+    order: 2;
+    gap: 8px;
+  }
+  .tactics-panel.puzzle > .tactics-dots {
+    order: 3;
+  }
+  .tactics-panel.puzzle > .tactics-say:empty {
+    display: none;
+  }
+  .tactics-panel.puzzle > .tactics-say .callout {
+    position: relative;
+    padding: 10px 12px;
+  }
+  /* "Show me" sits beside the callout's title, not on a line of its own. */
+  .tactics-panel.puzzle > .tactics-say .callout .btn {
+    position: absolute;
+    top: 5px;
+    right: 6px;
+    min-height: 32px;
+    padding: 0.2em 0.7em;
+  }
+  .tactics-panel.puzzle > .tactics-say :is(.tactics-counted, .tactics-carry-on) {
+    font-size: 0.9rem;
+    line-height: 1.35;
+  }
+  /* The settings open straight under the cog that opens them. */
+  .tactics-panel.puzzle > :is(.tactics-level, .tactics-calculate, .tactics-rule) {
+    order: 1;
+  }
+  .tactics-panel.puzzle:not(.options-open) > :is(.tactics-level, .tactics-calculate, .tactics-rule) {
+    display: none;
+  }
+  .tactics-panel.puzzle > .tactics-buttons {
+    order: 9;
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    flex-wrap: nowrap;
+    gap: 8px;
+    /* As wide as the panel, at its foot even when there's little above it, and clear of the phone's home bar. */
+    margin: auto -12px 0;
+    padding: 6px 12px max(8px, env(safe-area-inset-bottom, 0px));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  .tactics-panel.puzzle > .tactics-buttons .btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.3em 0.7em;
+    justify-content: center;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+  /* The row of step buttons under the board makes way for the panel: a move back and a move on are here instead.
+     (The moves of a solution can be tapped too.) */
+  .stage:has(.tactics-panel.puzzle) .step-buttons {
+    display: none;
+  }
+  .stage.has-under:has(.tactics-panel.puzzle) {
+    --under-row: 0px;
+  }
+  .tactics-steps {
+    display: flex;
+    flex: none;
+    gap: 6px;
+  }
+  .tactics-steps button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .tactics-steps button:disabled {
+    opacity: 0.4;
+  }
+  /* The short way of saying it: "Solution", not "Show the solution". */
+  .tactics-panel.puzzle > .tactics-buttons .tactics-word {
+    display: none;
+  }
+  .tactics-panel.puzzle > .tactics-buttons .tactics-short {
+    display: inline;
+  }
+  /* The next puzzle is the thing to do; trying again is a small button beside it. */
+  .tactics-panel.puzzle > .tactics-buttons.after .btn.primary {
+    flex: 1 1 0;
+  }
+  .tactics-panel.puzzle > .tactics-buttons.after .btn:not(.primary) {
+    flex: none;
+    width: 44px;
+    padding: 0;
+  }
   .tactics-way {
     padding: 13px 14px;
     gap: 4px 12px;
@@ -695,6 +870,81 @@
   }
   .tactics-clock {
     font-size: 1.6rem;
+  }
+  /* A run on a phone (Survival, Sprint). The score and the lives or the clock sit beside what's asked, and the
+     button there is (the next puzzle after a miss, a skip) stays at the foot of the panel. */
+  .stage.full .stage-panel:has(> .tactics-hud) {
+    padding-top: 10px;
+    padding-bottom: 0;
+  }
+  .stage .stage-panel > .tactics-hud {
+    flex: 1 0 auto;
+  }
+  .tactics-hud {
+    position: relative;
+    gap: 8px;
+    padding-bottom: 10px;
+  }
+  .tactics-hud > .tactics-task {
+    min-height: 44px;
+    gap: 10px;
+    /* Room for the score and the lives. */
+    padding-right: 150px;
+  }
+  .tactics-hud > .tactics-task strong {
+    font-size: 1.12rem;
+  }
+  .tactics-hud > .tactics-run {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    align-items: center;
+    gap: 10px;
+    border: 0;
+  }
+  .tactics-hud .tactics-count {
+    gap: 5px;
+  }
+  .tactics-hud .tactics-count strong {
+    font-size: 1.5rem;
+  }
+  .tactics-hud .tactics-count .muted {
+    font-size: 0.85rem;
+  }
+  .tactics-hud .tactics-lives {
+    gap: 2px;
+  }
+  .tactics-hud .tactics-lives .icon {
+    width: 22px;
+    height: 22px;
+  }
+  .tactics-hud .tactics-clock {
+    font-size: 1.3rem;
+  }
+  .tactics-hud > .callout {
+    padding: 10px 12px;
+  }
+  .tactics-hud > .tactics-dots:empty {
+    display: none;
+  }
+  .tactics-hud > .tactics-buttons {
+    order: 9;
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: auto -12px -10px;
+    padding: 6px 12px max(8px, env(safe-area-inset-bottom, 0px));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  .tactics-hud > .tactics-buttons .btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+    justify-content: center;
+    font-size: 1rem;
   }
   .tactics-line .move {
     min-height: 36px;

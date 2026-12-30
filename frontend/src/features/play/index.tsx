@@ -242,6 +242,8 @@ export default function PlayPage() {
     <BoardStage
       flipKey={`game ${coach.id}`}
       title={`You against ${level?.name ?? 'your opponent'}`}
+      // With a way back, the game has the whole of a phone's screen (the tabs make way). It waits on Home.
+      back={{ to: '/', label: 'Home' }}
       meta={
         <>
           <Chip>{MODE_NAMES[coach.assistance]}</Chip>

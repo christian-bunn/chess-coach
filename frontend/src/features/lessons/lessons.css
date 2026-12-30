@@ -518,11 +518,13 @@
   }
   /* The main button stays in view at the foot of the panel, however long the reply above it. */
   .lessons-actions:has(.primary) {
+    /* The room the panel leaves at its foot: more on a phone with a home bar, which the button stays clear of. */
+    --foot: max(12px, env(safe-area-inset-bottom, 0px));
     position: sticky;
-    bottom: -12px;
+    bottom: calc(0px - var(--foot));
     z-index: 1;
-    margin: 0 -12px -12px;
-    padding: 8px 12px 10px;
+    margin: 0 -12px calc(0px - var(--foot));
+    padding: 8px 12px max(10px, env(safe-area-inset-bottom, 0px));
     background: var(--surface);
     border-top: 1px solid var(--line);
   }

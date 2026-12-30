@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useRoute } from '../../router'
 import { sans } from '../../board/game'
 import { analyseAddress } from '../../board/links'
+import { StepButton } from '../../board/StepButtons'
 import type { Walk } from '../../board/walk'
 import { Walkthrough } from '../../board/Walkthrough'
 import { useApp } from '../../state'
@@ -20,7 +21,7 @@ export const firstHint = (puzzle: FullPuzzle, solver: Solver, known: string[]) =
   (solver.answer > 0 || known.includes(puzzle.about) ? 2 : 1)
 
 /** The puzzle's text and buttons, beside the board. `hintFrom`: see firstHint. */
-export function PuzzlePanel({ puzzle, solver, recorded, hintFrom, number, walk, typed = '', next }: {
+export function PuzzlePanel({ puzzle, solver, recorded, hintFrom, number, walk, typed = '', next, onStep }: {
   puzzle: FullPuzzle
   solver: Solver
   /** Why the solution works, for when it's over. undefined: the engine is still on it. null: it couldn't be had. */
@@ -33,6 +34,9 @@ export function PuzzlePanel({ puzzle, solver, recorded, hintFrom, number, walk, 
   /** The square being typed, while a line is entered. */
   typed?: string
   next: { label: string; go: () => void; busy: boolean }
+  /** Show the board after this many of the moves. With it, a move back and a move on are among the buttons on a
+   * phone, where the row of them under the board has made way (tactics.css). */
+  onStep?: (to: number) => void
 }) {
   const { status, verdict, hint, solved, hinted, answer, retried, slipped, lookingBack, entry, playing, note } = solver
   const done = status === 'done'
@@ -84,23 +88,31 @@ export function PuzzlePanel({ puzzle, solver, recorded, hintFrom, number, walk, 
       </div>
 
       <div className={`tactics-buttons ${done ? 'after' : ''}`}>
+        {onStep && (
+          <span className="tactics-steps" role="group" aria-label="Step through the moves">
+            <StepButton icon="left" label="Previous move" onClick={() => onStep(solver.shown - 1)} disabled={solver.shown <= 0} />
+            <StepButton icon="right" label="Next move" onClick={() => onStep(solver.shown + 1)} disabled={solver.shown >= solver.reach} />
+          </span>
+        )}
         {done ? (
           <>
             <Button variant="primary" size="large" onClick={next.go} disabled={next.busy}>
               {next.busy ? 'Getting the next one…' : next.label}
             </Button>
-            <Button size="large" icon="refresh" title="Solve it again (R)" onClick={solver.retry} disabled={next.busy}>Try it again</Button>
+            <Button size="large" icon="refresh" title="Solve it again (R)" aria-label="Try it again" onClick={solver.retry} disabled={next.busy}>
+              <span className="tactics-word">Try it again</span>
+            </Button>
           </>
         ) : (
           <>
             <Button icon="bulb" title={entry ? 'A hint. It’s one move at a time from there' : 'A hint (H)'} onClick={() => solver.giveHint(hintFrom)} disabled={status !== 'solving' || hint >= 3}>
-              {hint === 0 ? 'Hint' : hint === 1 ? 'Show the piece' : 'Show the move'}
+              {hint === 0 ? 'Hint' : <Words short={hint === 1 ? 'The piece' : 'The move'}>{hint === 1 ? 'Show the piece' : 'Show the move'}</Words>}
             </Button>
             {status === 'showing' ? (
-              <Button icon="last" title="Skip to the end (Enter)" onClick={solver.skip}>Skip to the end</Button>
+              <Button icon="last" title="Skip to the end (Enter)" onClick={solver.skip}><Words short="Skip">Skip to the end</Words></Button>
             ) : (
               <Button icon="eye" title="Show the solution (S)" onClick={solver.showSolution} disabled={status !== 'solving' && status !== 'refused'}>
-                Show the solution
+                <Words short="Solution">Show the solution</Words>
               </Button>
             )}
           </>
@@ -112,6 +124,16 @@ export function PuzzlePanel({ puzzle, solver, recorded, hintFrom, number, walk, 
           {entry && ' Only your own moves count for it, not the replies you expect.'}
         </p>
       )}
+    </>
+  )
+}
+
+/** What a button says, and the short way of saying it where the buttons share one row on a phone (tactics.css). */
+function Words({ short, children }: { short: string; children: string }) {
+  return (
+    <>
+      <span className="tactics-word">{children}</span>
+      <span className="tactics-short">{short}</span>
     </>
   )
 }

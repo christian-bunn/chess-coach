@@ -140,6 +140,8 @@ function Solving({ title, back, puzzle, source, known, count, rated, extra, resu
   }
   const walk = useWhy(puzzle.id)
   const [calculate, setCalculate] = useState(calculatesFirst)
+  // On a phone the settings (how hard, calculate first) are behind a button, so that a puzzle fits without scrolling.
+  const [options, setOptions] = useState(false)
   const solver = usePuzzle(puzzle, {
     pace: 'practice',
     walk,
@@ -216,13 +218,17 @@ function Solving({ title, back, puzzle, source, known, count, rated, extra, resu
       meta={count !== undefined && count > 1 && <span>{Math.min(count, results.length + (done || solver.solved !== null ? 0 : 1))} of {count}</span>}
     >
       {/* Only once it’s over: before that the panel’s buttons are part of solving it. */}
-      <div className="tactics-panel" onPointerDownCapture={() => done && stay()}>
+      <div className={`tactics-panel puzzle ${options ? 'options-open' : ''}`} onPointerDownCapture={() => done && stay()}>
+        <Button
+          variant="quiet" icon="gear" className="tactics-options" aria-expanded={options}
+          aria-label="Puzzle options" title="Puzzle options" onClick={() => setOptions(!options)}
+        />
         {rated && <RatingBadge {...(recorded?.result ?? rated)} change={mine?.change ?? null} />}
         {extra}
         {count !== 1 && <Dots results={results} count={count} current={puzzle} links={reopens} />}
         <PuzzlePanel
           puzzle={puzzle} solver={solver} recorded={mine} hintFrom={hintFrom} number={results.length} walk={walk} typed={typed}
-          next={{ label: lastOne ? 'See how you did' : 'Next puzzle', go, busy: wanted && !failed }}
+          next={{ label: lastOne ? 'See how you did' : 'Next puzzle', go, busy: wanted && !failed }} onStep={step}
         />
         {failed && <Failed error={failed.error} onRetry={failed.retry} />}
         <CalculateSwitch

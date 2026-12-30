@@ -400,15 +400,40 @@ button.courses-move.now {
   .courses-run-foot {
     display: contents;
   }
+  .stage .stage-panel > .courses-run {
+    flex: 1 0 auto;
+  }
+  /* It runs to the bottom of the panel, through the room the panel leaves for a phone's home bar, and keeps its
+     own buttons clear of that bar. */
   .courses-run-foot > .courses-actions {
+    --foot: max(12px, env(safe-area-inset-bottom, 0px));
     position: sticky;
-    bottom: -12px;
+    bottom: calc(0px - var(--foot));
     z-index: 1;
     order: 5;
-    margin: 0 -12px -12px;
-    padding: 8px 12px 10px;
+    margin: auto -12px calc(0px - var(--foot));
+    padding: 8px 12px max(10px, env(safe-area-inset-bottom, 0px));
     background: var(--surface);
     border-top: 1px solid var(--line);
+  }
+  /* The move to play and why, in less room: it's read with the board just above it. */
+  .courses-yours {
+    padding: 10px 12px 12px;
+  }
+  .courses-story {
+    gap: 3px;
+    font-size: 1rem;
+  }
+  .courses-story-move {
+    font-size: 1.16rem;
+  }
+  .courses-prompt {
+    font-size: 1.05rem;
+  }
+  .courses-run-body > .callout {
+    padding: 10px 12px;
+    font-size: 0.95rem;
+    line-height: 1.38;
   }
   .courses-card {
     gap: 14px;

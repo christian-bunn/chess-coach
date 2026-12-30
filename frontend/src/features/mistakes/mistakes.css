@@ -25,3 +25,57 @@
 .puzzle-removing p {
   margin: 0;
 }
+
+/* A puzzle on a phone. The page's title says where this is and its arrow goes back to the list, so the heading, the
+   count and the button to the list make way. The puzzle isn't a card within the panel there: it is the panel, and
+   its buttons (a hint, the next puzzle) stay at the panel's foot, whatever there is to read above them. */
+@media (max-width: 760px) {
+  .puzzles:has(.moment.puzzle) > :is(.review-head, .puzzle-summary),
+  .puzzle-your-move {
+    display: none;
+  }
+  .stage.full .stage-panel:has(.moment.puzzle) {
+    padding-top: 10px;
+    padding-bottom: 0;
+  }
+  .stage .stage-panel > .puzzles:has(.moment.puzzle),
+  .puzzles:has(.moment.puzzle) > .review-body {
+    flex: 1 0 auto;
+  }
+  .moment.puzzle {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    background: none;
+  }
+  /* Its parts belong to the puzzle itself here, so that the buttons can go to the foot of all of it. */
+  .moment.puzzle > .practice {
+    display: contents;
+  }
+  .moment.puzzle > .puzzle-removing,
+  .moment.puzzle > .practice > .moment-actions:not(.main) {
+    margin-bottom: 10px;
+  }
+  .moment.puzzle .moment-actions.main {
+    order: 9;
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: auto -12px 0;
+    padding: 6px 12px max(8px, env(safe-area-inset-bottom, 0px));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  .moment.puzzle .moment-actions.main button {
+    flex: 1 1 auto;
+    min-height: 44px;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+  /* On the panel itself, plain buttons are the raised colour again. */
+  .moment.puzzle .moment-actions button:not(.primary, .danger),
+  .puzzle .moment-actions .btn:not(.primary, .danger) {
+    background: var(--raised);
+  }
+}

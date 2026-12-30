@@ -180,7 +180,8 @@ function PuzzleCard({
         />
       </p>
       <div className="practice">
-        <p>
+        {/* "Your move." says nothing the line above it hasn't: on a phone it makes way (mistakes.css). */}
+        <p className={status === 'thinking' && !lookingBack ? 'puzzle-your-move' : undefined}>
           <MoveRefText
             text={
               {
@@ -231,7 +232,7 @@ function PuzzleCard({
         )}
         {failed && <p role="alert">I couldn't get the next puzzle. {failed}</p>}
         {playOn ? (
-          <div className="moment-actions">
+          <div className="moment-actions main">
             {playOn.onRetry && <button className="primary" onClick={playOn.onRetry}>Try again</button>}
             {playOn.over && next}
             <button onClick={playOn.onStop} title="Back to the puzzle and its explanation">
@@ -240,7 +241,7 @@ function PuzzleCard({
             {!playOn.over && next}
           </div>
         ) : (
-          <div className="moment-actions">
+          <div className="moment-actions main">
             {finished && next}
             {puzzles.canTryAgain && (
               <button className={finished ? '' : 'primary'} onClick={puzzles.tryAgain} title="Try again (R)">

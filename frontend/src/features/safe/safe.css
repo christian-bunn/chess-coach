@@ -35,4 +35,14 @@
   .safe-answers kbd {
     display: none;
   }
+  .safe-answers {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .safe-answers .btn {
+    min-width: 0;
+    padding: 0.55em 0.5em;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
 }

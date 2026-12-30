@@ -243,7 +243,11 @@ the next puzzle comes by itself, the evaluation bar, and a copy of all your prog
 Every page works on a phone, and is laid out for one. On a page with a board, the board stays where it is and the
 panel under it scrolls, so what the coach says is read with the position still in view; the board gives up a
 little of its size when it has to, so that the panel always has room for a few lines. The title is one row, the
-taken pieces share a row, and the button for what to do next stays at the foot of the panel. A list to choose
+taken pieces share a row, and the button for what to do next stays at the foot of the panel. A page with
+something on its board has the whole screen: the tabs along the bottom make way, and the arrow beside the title
+goes back to them. A puzzle is laid out to be solved without scrolling: what's asked and your rating in one
+row, the buttons (a move back, a move on, a hint, the next puzzle) always in view, and its settings behind the
+cog. A list to choose
 from (the openings, your mistakes) has the whole page until something is on the board. On a small phone with the
 browser's bars showing there isn't room for both, so the page scrolls as a whole; on its side, the board and the
 panel sit next to each other. Pieces move by a tap on the piece and a tap on the square, or by dragging.

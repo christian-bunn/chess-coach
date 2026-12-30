@@ -40,7 +40,8 @@ export interface StageProps {
    * its own, and so starts the right way round. Without it, the flip belongs to the page's address. */
   flipKey?: string
   /** Nothing is on the board to look at yet (a list to choose from, a start button). On a phone the board makes way
-   * for the panel then. */
+   * for the panel then. (With something on the board, a page that has a way `back` takes the whole of a phone's
+   * screen: the tabs along the bottom make way for it.) */
   idle?: boolean
   /** The panel beside the board. */
   children: ReactNode
@@ -109,7 +110,7 @@ export function BoardStage({
     </div>
   )
   return (
-    <div className={`stage ${clock ? 'timed' : ''} ${evaluation === undefined ? 'no-eval' : ''} ${under ? 'has-under' : ''} ${material ? 'has-taken' : ''} ${idle ? 'idle' : ''}`}>
+    <div className={`stage ${clock ? 'timed' : ''} ${evaluation === undefined ? 'no-eval' : ''} ${under ? 'has-under' : ''} ${material ? 'has-taken' : ''} ${idle ? 'idle' : ''} ${back && !idle ? 'full' : ''}`}>
       <header className="stage-head">
         <div className="stage-title">
           {back && <BackLink {...back} />}

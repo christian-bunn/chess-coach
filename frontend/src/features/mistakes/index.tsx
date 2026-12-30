@@ -229,7 +229,8 @@ export default function MistakesPage() {
             : 'Your move.'
   return (
     <BoardStage
-      title="Your mistakes" back={{ to: '/tactics', label: 'Tactics' }} board={board} taken={puzzle !== null && !puzzle.fen}
+      title="Your mistakes" back={puzzle ? { to: LIST, label: 'All puzzles' } : { to: '/tactics', label: 'Tactics' }}
+      board={board} taken={puzzle !== null && !puzzle.fen}
       idle={puzzle === null}
       under={puzzle && <StepButtons at={at} of={spots.length - 1} onStep={stepTo} />}
     >

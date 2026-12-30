@@ -568,6 +568,10 @@
   .stage.no-eval {
     --bar: 0px;
   }
+  /* The tabs have made way (shell.css). */
+  .stage.full {
+    --tabbar: 0px;
+  }
   .stage.has-under {
     --under-row: 46px;
   }
@@ -738,6 +742,10 @@
     border-radius: var(--radius) var(--radius) 0 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  /* With no tabs under it, the panel reaches the bottom of the screen: its last line stays clear of the home bar. */
+  .stage.full .stage-panel {
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
   }
   .move {
     min-height: 34px;
