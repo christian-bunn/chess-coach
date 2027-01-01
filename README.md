@@ -264,6 +264,10 @@ low, can be dragged about, and is blurred where it slides under the bar. The app
 and fits itself to that (`frontend/src/ui/screen.ts`); where iOS keeps its word, nothing changes. The same numbers
 go with a note of feedback, so a page that looks wrong on somebody's phone can be explained from here.
 
+An iPhone also blurs a strip of its own just below the clock in an app opened from its icon. Nothing a page does
+takes that away, so the app starts a little lower there, and the blur has only the dark band above the app to
+work on.
+
 ### Keys and the mouse
 
 Press **?** on any page for the list. The ones that work on every board:

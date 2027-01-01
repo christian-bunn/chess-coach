@@ -10,6 +10,9 @@
 // laid out for, the app is as tall as what shows (--screen-h); and where that is short by the room for the clock or
 // more, the clock isn't over the page at all, so the app doesn't leave room for it a second time (--safe-top).
 // Everywhere else nothing is set, and the styles' own 100dvh and env() stand.
+//
+// And an iPhone blurs a strip of its own just below the clock in an app opened from its icon, whatever the page
+// does: anything of the app's that's there is smeared. So such an app starts a little lower, clear of it (STRIP).
 
 /** What the browser says about the screen, in CSS pixels. */
 export interface Measured {
@@ -40,6 +43,26 @@ export function fit(m: Measured): { height: number | null; ownTop: boolean } | u
   return { height: seen, ownTop: !(m.top > 0 && seen <= m.laid - m.top + 1) }
 }
 
+/** How far below the clock an iPhone's own blur reaches. Measured on a screenshot from one: it ended between 26
+ * and 34 points below the room for the clock. */
+export const STRIP = 32
+
+/**
+ * How much further down the app starts, to be clear of that blur: all of it in an app opened from its Home Screen
+ * icon, and nothing in a Safari tab, where Safari's own bar is up there. It doesn't go by what the phone says of
+ * the room for the clock: one iOS puts the page under the clock and says how much to keep clear, another starts
+ * the page below the clock and says there's nothing to keep clear, and the blur is the same distance below the
+ * clock either way. Nor can a page tell an iOS that blurs from one that doesn't, so every one of them gets it.
+ */
+export function clearOf(fromIcon: boolean): number {
+  return fromIcon ? STRIP : 0
+}
+
+/** Opened from its icon on an iPhone's or an iPad's Home Screen. Only they have this, and only then is it true. */
+function fromIcon(): boolean {
+  return (navigator as Navigator & { standalone?: boolean }).standalone === true
+}
+
 let probe: HTMLElement | null = null
 /** An unseen box that's 100dvh tall with the room for the clock and the home bar as its padding: read, never shown. */
 function measured(): Measured {
@@ -67,6 +90,8 @@ function measured(): Measured {
 }
 
 let fitted: { height: number | null; ownTop: boolean } = { height: null, ownTop: true }
+// How far the app has been moved down, clear of the phone's blur.
+let lowered = 0
 // How far the page itself has been moved since it opened. It should never move: this is for a note of feedback.
 let moved = { least: 0, most: 0 }
 // The screen as it was reported the last time it was judged: not while a keyboard was in the way.
@@ -76,12 +101,14 @@ function refit() {
   const now = fit(measured())
   if (!now) return
   fitted = now
+  lowered = clearOf(fromIcon())
   steady = facts()
   const root = document.documentElement.style
   if (now.height === null) root.removeProperty('--screen-h')
   else root.setProperty('--screen-h', `${now.height}px`)
-  if (now.ownTop) root.removeProperty('--safe-top')
-  else root.setProperty('--safe-top', '0px')
+  if (!now.ownTop) root.setProperty('--safe-top', `${lowered}px`)
+  else if (lowered) root.setProperty('--safe-top', `calc(env(safe-area-inset-top, 0px) + ${lowered}px)`)
+  else root.removeProperty('--safe-top')
 }
 
 /** Fit the app to the screen now, and again whenever the screen changes. Called once, before anything is drawn. */
@@ -111,7 +138,7 @@ function facts(): string {
   const m = measured()
   const whole = Math.round
   const view = window.visualViewport
-  const app = (navigator as Navigator & { standalone?: boolean }).standalone || window.matchMedia('(display-mode: standalone)').matches
+  const app = fromIcon() || window.matchMedia('(display-mode: standalone)').matches
   return [
     `${window.innerWidth}x${whole(m.window)}`,
     `of ${window.screen.width}x${window.screen.height}`,
@@ -122,6 +149,7 @@ function facts(): string {
     `at ${whole(window.scrollY)}`,
     app ? 'icon' : 'tab',
     `fit ${fitted.height === null ? 'as laid' : whole(fitted.height)}${fitted.ownTop ? '' : ' no top'}`,
+    `lowered ${lowered}`,
   ].join(' ')
 }
 

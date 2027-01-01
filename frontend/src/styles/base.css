@@ -25,7 +25,8 @@
   --radius-small: 9px;
   --nav-width: 208px;
   /* How tall the app is, and the room it leaves for a phone's clock. They're what the phone says they are, except
-     where a phone turns out not to mean it: ui/screen.ts measures, and sets these to what's really there. */
+     where a phone turns out not to mean it: ui/screen.ts measures, and sets these to what's really there. It also
+     adds to the room at the top on an iPhone that blurs a strip of its own below the clock. */
   --screen-h: 100dvh;
   --safe-top: env(safe-area-inset-top, 0px);
   --display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
