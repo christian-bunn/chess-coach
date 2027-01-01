@@ -44,9 +44,12 @@ function pageFor(parts: string[]): { address: string; Page: PageComponent } {
   return { address: '/', Page: PAGES['/'] }
 }
 
-const NAV: { to: string; label: string; icon: IconName }[] = [
+// `opens`: where the link goes, where that isn't the section's own address.
+const NAV: { to: string; label: string; icon: IconName; opens?: string }[] = [
   { to: '/', label: 'Home', icon: 'home' },
-  { to: '/play', label: 'Play', icon: 'pawn' },
+  // Play is for starting a game: it opens the choice of who to play. A game that's going is a button away from
+  // there (Back to my game), and waits on Home too.
+  { to: '/play', label: 'Play', icon: 'pawn', opens: '/play/new' },
   { to: '/tactics', label: 'Tactics', icon: 'target' },
   { to: '/learn', label: 'Learn', icon: 'book' },
   { to: '/analyse', label: 'Analyse', icon: 'search' },
@@ -134,12 +137,13 @@ export default function App() {
 
   const count: Record<string, number> = { '/tactics': mistakes.summary?.due ?? 0, '/learn': linesDue }
   const playing = coach.phase !== 'setup' && coach.phase !== 'over'
-  const links = NAV.map(({ to, label, icon }) => (
-    <Link key={to} to={to} title={label} className={`nav-link ${section === to ? 'active' : ''}`} aria-current={section === to ? 'page' : undefined}>
+  const links = NAV.map(({ to, label, icon, opens }) => (
+    <Link key={to} to={opens ?? to} title={label} className={`nav-link ${section === to ? 'active' : ''}`} aria-current={section === to ? 'page' : undefined}>
       <Icon name={icon} size={22} />
       <span>{label}</span>
       {!!count[to] && <em title={`${count[to]} due`}>{count[to]}</em>}
-      {to === '/play' && playing && section !== '/play' && <i className="nav-live" title="You have a game going" />}
+      {/* Everywhere but on the game itself. */}
+      {to === '/play' && playing && path !== '/play' && <i className="nav-live" title="You have a game going" />}
     </Link>
   ))
   return (

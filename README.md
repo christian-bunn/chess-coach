@@ -66,6 +66,9 @@ matters, between 400 and 1600. Each has a style: Biscuit grabs material, Thistle
 trades everything off, Bramble defends. The weaker ones go wrong the way people do, by missing what a move
 attacks or leaving a piece loose, and not by playing a random move.
 
+Play always opens the choice of who to play. A game that's still going is at the top of that page (and waits on
+Home); the last one that finished is a button away.
+
 Three kinds of game:
 
 - **Coached:** every move graded as you play, comments at the moments that matter, a retry when you slip, hints
@@ -109,6 +112,9 @@ course's position, so you practise the answers you really meet.
 - **While you solve:** the arrow keys go back over the moves so far and forward again, so you can see how the
   position came about. When it's over: try it again, open it on the analysis board, or copy the position. A
   wrong try can show the reply that refutes it.
+- **Solved** is said in green with a tick at the head of the puzzle, and a wrong try in red, so there's no
+  mistaking one for the other. In a puzzle from your own game, the mark of the move you played there (a red cross
+  for a missed win) moves down beside that move once the puzzle is over.
 - **Puzzles you've done:** every one, newest first, to open again. The dots of a session reopen its puzzles too.
 - **Why it works:** when a puzzle is over, every move of the solution says what it does (the fork, the pin, the
   threat, the defender that was drawn away), what happens if your opponent does something else, and what's wrong

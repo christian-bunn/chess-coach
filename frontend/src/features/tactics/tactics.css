@@ -234,6 +234,17 @@
 .tactics-side.black {
   background: #1d1623;
 }
+/* Solved: a tick on green where the side to move was, and the word in green. */
+.tactics-side.solved {
+  display: grid;
+  place-items: center;
+  background: var(--good);
+  border-color: var(--good);
+  color: #10271b;
+}
+.tactics-task.solved strong {
+  color: var(--good);
+}
 .tactics-say {
   display: flex;
   flex-direction: column;

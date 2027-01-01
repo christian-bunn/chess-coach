@@ -41,12 +41,16 @@ export function PuzzlePanel({ puzzle, solver, recorded, hintFrom, number, walk, 
   const { status, verdict, hint, solved, hinted, answer, retried, slipped, lookingBack, entry, playing, note } = solver
   const done = status === 'done'
   const side = puzzle.side === 'white' ? 'White' : 'Black'
+  // Solved: the head says so in green, with a tick where the side to move was.
+  const solvedIt = done && !!(retried ? !slipped : solved)
   return (
     <>
-      <div className="tactics-task">
-        <span className={`tactics-side ${puzzle.side}`} aria-hidden />
+      <div className={`tactics-task ${solvedIt ? 'solved' : ''}`}>
+        {solvedIt
+          ? <span className="tactics-side solved" aria-hidden><Icon name="check" size={20} /></span>
+          : <span className={`tactics-side ${puzzle.side}`} aria-hidden />}
         <div>
-          <strong>{!done ? (entry ? 'Find the whole line' : 'Find the best move') : (retried ? !slipped : solved) ? 'Solved' : 'There it is'}</strong>
+          <strong>{!done ? (entry ? 'Find the whole line' : 'Find the best move') : solvedIt ? 'Solved' : 'There it is'}</strong>
           <span className="muted">
             {done ? `Puzzle rating ${puzzle.rating}` : `${side} to play${answer > 0 ? `, move ${answer + 1}` : ''}`}
             {!retried && !done && answer === 0 && (puzzle.again ? ', one you missed before' : puzzle.seen && ', one you’ve done before')}

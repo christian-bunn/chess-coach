@@ -26,6 +26,32 @@
 
 /* Choosing */
 
+/* A game that's going, at the top of the page for starting another. */
+.play-waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 18px;
+  padding: 10px 12px 10px 14px;
+  border-radius: var(--radius-small);
+  background: var(--good-soft);
+}
+.play-waiting p {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-weight: 550;
+}
+.play-waiting i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--good);
+}
 .play-setup {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(330px, 390px);

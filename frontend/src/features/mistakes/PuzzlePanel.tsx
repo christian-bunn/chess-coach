@@ -9,7 +9,7 @@ import { MoveRefText } from '../../board/MoveRefText'
 import { Walkthrough, type WalkView } from '../../board/Walkthrough'
 import { withoutAnswer } from '../../review/review'
 import { fromNow } from '../../time'
-import { Button, Failed, Icon } from '../../ui'
+import { Button, Callout, Failed, Icon } from '../../ui'
 import { copyText } from '../../ui/share'
 import type { usePuzzles } from './usePuzzles'
 
@@ -162,43 +162,60 @@ function PuzzleCard({
       {loading ? 'Getting the next one…' : 'Next puzzle'}
     </button>
   )
+  // What the game's move was. Until the puzzle is over it's the task; after that it's only where the puzzle came from.
+  const inTheGame = `In your game you played ${moveLabel(index, puzzle.played_san, puzzle.fen)} here, ${gradePhrase(puzzle.grade)}.`
+  // What's said about the try, or about the puzzle as it stands.
+  const said = (
+    <MoveRefText
+      text={
+        {
+          thinking: lookingBack ? 'This is how the position came about. Come forward again to play your move.' : 'Your move.',
+          grading: 'Checking your move…',
+          right: attemptText,
+          wrong: attemptText,
+          close: `${attemptText} There's a stronger one, though. This try doesn't count, so have another go.`,
+          shown: `The move was ${moveLabel(index, puzzle.best_san, puzzle.fen)}. It's drawn on the board.`,
+          error: "I couldn't reach the engine. That try doesn't count.",
+        }[status]
+      }
+      context={status === 'shown' ? solution : tried}
+      fen={puzzle.fen}
+      onPreview={onPreview}
+    />
+  )
+  // A right answer has no title of its own: the head above it says Solved.
+  const verdict = (
+    { right: { tone: 'good', title: undefined }, wrong: { tone: 'bad', title: 'Not that one' }, close: { tone: 'info', title: 'Nearly' } } as const
+  )[status as 'right' | 'wrong' | 'close'] as { tone: 'good' | 'bad' | 'info'; title?: string } | undefined
   return (
     <div className={`moment puzzle ${status}`}>
+      {/* Once it's solved the head says so, in green with a tick. The mark of the game's move (a red cross, for a
+          missed win) would read as the answer being wrong, so it's there only while that move is what's being said. */}
       <div className="moment-head">
-        <span className="badge small" style={{ background: meta.color }}>
-          {meta.symbol}
-        </span>
-        <strong>{puzzle.color === 'white' ? 'White' : 'Black'} to move</strong>
+        {status === 'right' ? (
+          <span className="badge small puzzle-tick" aria-hidden><Icon name="check" size={13} /></span>
+        ) : (
+          !finished && <span className="badge small" style={{ background: meta.color }}>{meta.symbol}</span>
+        )}
+        <strong>{status === 'right' ? 'Solved' : status === 'shown' ? 'Here’s the move' : `${puzzle.color === 'white' ? 'White' : 'Black'} to move`}</strong>
         {cameFrom(puzzle) && <span className="muted">· {cameFrom(puzzle)}</span>}
       </div>
-      <p>
-        <MoveRefText
-          text={`In your game you played ${moveLabel(index, puzzle.played_san, puzzle.fen)} here, ${gradePhrase(puzzle.grade)}. Find a better move.`}
-          context={played}
-          fen={puzzle.fen}
-          onPreview={onPreview}
-        />
-      </p>
+      {/* How a try went comes first, in its own colour: on a small screen it's what must be in view. */}
+      {verdict && <Callout tone={verdict.tone} title={verdict.title}>{said}</Callout>}
+      {!finished && (
+        <p className={verdict ? 'muted' : undefined}>
+          <MoveRefText text={`${inTheGame} Find a better move.`} context={played} fen={puzzle.fen} onPreview={onPreview} />
+        </p>
+      )}
       <div className="practice">
         {/* "Your move." says nothing the line above it hasn't: on a phone it makes way (mistakes.css). */}
-        <p className={status === 'thinking' && !lookingBack ? 'puzzle-your-move' : undefined}>
-          <MoveRefText
-            text={
-              {
-                thinking: lookingBack ? 'This is how the position came about. Come forward again to play your move.' : 'Your move.',
-                grading: 'Checking your move…',
-                right: `Correct! ${attemptText}`,
-                wrong: attemptText,
-                close: `${attemptText} There's a stronger one, though. This try doesn't count, so have another go.`,
-                shown: `The move was ${moveLabel(index, puzzle.best_san, puzzle.fen)}. It's drawn on the board.`,
-                error: "I couldn't reach the engine. That try doesn't count.",
-              }[status]
-            }
-            context={status === 'shown' ? solution : tried}
-            fen={puzzle.fen}
-            onPreview={onPreview}
-          />
-        </p>
+        {!verdict && <p className={status === 'thinking' && !lookingBack ? 'puzzle-your-move' : undefined}>{said}</p>}
+        {finished && (
+          <p className="muted puzzle-was">
+            <span className="badge small" style={{ background: meta.color }}>{meta.symbol}</span>
+            <MoveRefText text={inTheGame} context={played} fen={puzzle.fen} onPreview={onPreview} />
+          </p>
+        )}
         {status === 'thinking' && (hint.text || hint.loading) && (
           <div className="puzzle-hint" aria-live="polite">
             <Icon name="bulb" />

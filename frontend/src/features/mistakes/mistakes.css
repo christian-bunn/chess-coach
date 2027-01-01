@@ -17,6 +17,30 @@
   flex: none;
   margin-top: 3px;
 }
+/* Solved: the head is green with a tick, and so is the line down the side of what's said. */
+.puzzle-tick {
+  background: var(--good);
+  color: #10271b;
+}
+.moment.puzzle.right > .moment-head strong {
+  color: var(--good);
+  font-family: var(--display);
+  font-size: 1.12rem;
+}
+.moment.puzzle.right > .practice {
+  border-left-color: var(--good);
+}
+.moment.puzzle .callout {
+  margin-top: 8px;
+  padding: 10px 12px;
+}
+.moment.puzzle .callout p {
+  margin: 0;
+}
+/* What the game's move was, once the puzzle is over: its mark sits in the line. */
+.puzzle-was .badge {
+  vertical-align: 1px;
+}
 .puzzle-removing {
   margin-top: 10px;
   padding-top: 8px;

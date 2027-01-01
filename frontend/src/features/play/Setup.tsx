@@ -155,6 +155,13 @@ function Choosing({
         )
       }
     >
+      {/* The Play tab opens this page whether or not a game is going, so a game that is comes first. */}
+      {playing && !from && onCancel && (
+        <div className="play-waiting" role="status">
+          <p><i aria-hidden />Your game against {playing} is waiting.</p>
+          <Button icon="pawn" onClick={onCancel}>Back to my game</Button>
+        </div>
+      )}
       <div className="play-setup">
         <div className="play-bots" role="group" aria-label="Opponent">
           {bots.map((b) => (
@@ -325,7 +332,9 @@ function Choosing({
             {playing && <p className="play-note">This ends your game against {playing}, with no result.</p>}
             <div ref={startRow}>
               <Button variant="primary" size="large" icon="start" onClick={start} disabled={cantStart}>Play {bot.name}</Button>
-              {onCancel && <Button size="large" onClick={onCancel}>{playing && !from ? 'Back to my game' : 'Cancel'}</Button>}
+              {/* A game that's going has its button at the top of the page. One that's over is still there to go
+                  back to. */}
+              {onCancel && (from || !playing) && <Button size="large" onClick={onCancel}>{from ? 'Cancel' : 'Last game'}</Button>}
             </div>
           </div>
         </section>

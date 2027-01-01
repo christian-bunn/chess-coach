@@ -137,7 +137,9 @@ export function BoardStage({
           {evaluation !== undefined && <EvalBar evaluation={evaluation} orientation={facing} />}
           <div className="board-column">
             {edge(other(facing))}
-            <Board {...board} orientation={facing} />
+            {/* An idle board is hidden on a phone, and a hidden board can't glide a piece: it has no squares to
+                measure, and the board's own code gives up with an error. So nothing glides while it's idle. */}
+            <Board {...board} orientation={facing} animate={idle ? false : board.animate} />
             {edge(facing)}
             {under}
           </div>
