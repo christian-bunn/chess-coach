@@ -473,56 +473,6 @@
   font-weight: 600;
 }
 
-@media (max-width: 760px) {
-  .section-head:has(+ .progress-charts) {
-    flex-wrap: wrap;
-  }
-  .progress-activity,
-  .progress-games {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-  }
-  .progress-activity-stats {
-    flex-direction: row;
-  }
-  .progress-activity-stats .stat-value {
-    font-size: 1.3rem;
-  }
-  .progress-weeks {
-    grid-template-rows: 20px repeat(7, 20px);
-  }
-  .progress-newest {
-    padding: 4px 14px;
-  }
-  .progress-newest li {
-    grid-template-columns: 42px minmax(0, 1fr);
-  }
-  .progress-newest time {
-    grid-column: 2;
-    margin-top: -10px;
-  }
-  .progress-chart-card,
-  .progress-activity,
-  .progress-games,
-  .progress-practice {
-    padding: 16px 14px;
-  }
-  .progress-practice th.number,
-  .progress-practice td.number {
-    width: 62px;
-  }
-  .progress-practice td:first-child {
-    width: auto;
-  }
-  .progress-kind .icon,
-  .progress-time {
-    display: none;
-  }
-  .progress-time-text {
-    margin-left: 0;
-  }
-}
-
 /* Wins, draws and losses. */
 .progress-results {
   margin-top: 16px;
@@ -601,4 +551,305 @@
 .progress-themes li .muted {
   font-size: 0.9rem;
   white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .progress-charts,
+  .progress-group {
+    gap: 12px;
+  }
+  .progress-charts > .card,
+  .progress-activity,
+  .progress-games,
+  .progress-results,
+  .progress-themes,
+  .progress-practice {
+    padding: 14px 16px;
+  }
+  .progress-more {
+    min-height: 44px;
+    margin-block: -12px;
+  }
+
+  /* How far back: under its heading, and as wide as the cards. */
+  .section-head:has(+ .progress-charts) {
+    flex-wrap: wrap;
+  }
+  .section-head:has(+ .progress-charts) .tabs,
+  .progress-practice-head .tabs {
+    display: flex;
+    flex: 1 1 100%;
+  }
+  .section-head:has(+ .progress-charts) .tabs button,
+  .progress-practice-head .tabs button {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  /* The name and how far it has come on the left, where it is now on the right, whatever their lengths. */
+  .progress-chart-card header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1px 14px;
+    margin-bottom: 8px;
+  }
+  .progress-chart-card header p {
+    display: contents;
+  }
+  .progress-chart-card header h3 {
+    grid-area: 1 / 1;
+  }
+  .progress-chart-card header strong {
+    grid-area: 1 / 2 / span 2;
+    font-family: var(--display);
+    font-size: 1.5rem;
+  }
+  .progress-chart-card header p span {
+    grid-area: 2 / 1;
+    font-size: 0.86rem;
+    line-height: 1.35;
+  }
+  .progress-chart-card.empty-chart {
+    min-height: 0;
+  }
+  .empty-chart p {
+    font-size: 0.92rem;
+  }
+  .progress-quiet {
+    padding: 14px 0;
+  }
+  .progress-note {
+    margin-top: 0;
+    font-size: 0.86rem;
+    line-height: 1.4;
+  }
+  .progress-legend {
+    margin-top: 2px;
+  }
+  .progress-table {
+    margin-top: 0;
+  }
+  .progress-table summary {
+    display: list-item;
+    padding: 12px 12px 12px 0;
+  }
+  /* Nothing under it: it brings its own room. */
+  .progress-chart:last-child .progress-table:not([open]) {
+    margin-bottom: -10px;
+  }
+
+  .progress-table[open] {
+    margin-bottom: 8px;
+  }
+
+  .progress-bests {
+    gap: 10px;
+  }
+  .progress-bests > div {
+    gap: 12px 16px;
+  }
+  .progress-bests .stat,
+  .progress-activity-stats .stat {
+    gap: 0;
+  }
+  .progress-bests .stat-value,
+  .progress-activity-stats .stat-value {
+    font-size: 1.3rem;
+  }
+  .progress-bests .stat-label,
+  .progress-bests .stat-note,
+  .progress-activity-stats .stat-label,
+  .progress-activity-stats .stat-note {
+    font-size: 0.84rem;
+    line-height: 1.35;
+  }
+
+  .progress-activity,
+  .progress-games {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .progress-activity-stats {
+    flex-direction: row;
+    gap: 12px;
+  }
+  .progress-weeks {
+    grid-template-rows: 18px repeat(7, 18px);
+  }
+  .progress-day-name {
+    line-height: 18px;
+  }
+  .progress-calendar-foot {
+    margin-top: 10px;
+    font-size: 0.88rem;
+  }
+
+  .progress-games ol,
+  .progress-games dl,
+  .progress-themes ol {
+    margin-top: 2px;
+  }
+  .progress-games li {
+    gap: 12px;
+    padding: 10px 0;
+    line-height: 1.35;
+  }
+  .progress-games li strong {
+    font-weight: 600;
+  }
+  .progress-games li .muted {
+    font-size: 0.88rem;
+  }
+  .progress-games li .btn {
+    min-height: 44px;
+  }
+  .progress-games dl > div {
+    padding: 5px 0;
+  }
+  .progress-phase i {
+    height: 8px;
+  }
+
+  /* Who it was as, and the score, on one line with the bar under both. */
+  .progress-results {
+    margin-top: 0;
+  }
+  .progress-results dl {
+    gap: 0;
+    margin-top: 2px;
+  }
+  .progress-results dl > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 12px;
+    padding: 4px 0 8px;
+  }
+  .progress-results dt {
+    align-content: center;
+    min-height: 32px;
+    padding-bottom: 3px;
+    line-height: 1.3;
+  }
+  /* Reaches past its line, so it's easy to hit. */
+  .progress-results dt a {
+    display: block;
+    margin: -6px 0;
+    padding: 12px 0;
+  }
+  .progress-results dd {
+    display: contents;
+  }
+  .progress-results dd > span:last-child {
+    grid-area: 1 / 2;
+    font-size: 0.88rem;
+  }
+  .progress-results .progress-record {
+    grid-area: 2 / 1 / auto / span 2;
+    height: 8px;
+  }
+
+  .progress-themes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .progress-themes li {
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+  }
+  .progress-themes li a {
+    flex: 1;
+    padding: 10px 0;
+  }
+
+  .progress-practice-head {
+    gap: 8px;
+    margin-bottom: 4px;
+    font-size: 0.9rem;
+  }
+  .progress-practice table {
+    font-size: 0.94rem;
+  }
+  .progress-practice th.number,
+  .progress-practice td.number {
+    width: 62px;
+  }
+  .progress-practice td:first-child {
+    width: auto;
+  }
+  .progress-practice .progress-note {
+    margin-top: 8px;
+  }
+  .progress-kind .icon,
+  .progress-time {
+    display: none;
+  }
+  .progress-time-text {
+    margin-left: 0;
+  }
+
+  /* Milestones: what's reached, and what's next, each one list on one card. */
+  .progress-medal {
+    width: 34px;
+    height: 34px;
+  }
+  .progress-medal .icon {
+    width: 18px;
+    height: 18px;
+  }
+  .progress-newest {
+    padding: 2px 16px;
+  }
+  /* The day beside its name, and the line about it under both. */
+  .progress-newest li {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    gap: 0 12px;
+    line-height: 1.35;
+  }
+  .progress-newest li > span:nth-child(2) {
+    display: contents;
+  }
+  .progress-newest .progress-medal {
+    grid-area: 1 / 1 / span 2;
+  }
+  .progress-newest strong {
+    grid-area: 1 / 2;
+    font-weight: 600;
+  }
+  .progress-newest time {
+    grid-area: 1 / 3;
+    font-size: 0.84rem;
+  }
+  .progress-newest li > span > span {
+    grid-area: 2 / 2 / auto / span 2;
+    font-size: 0.88rem;
+  }
+  .progress-all .btn {
+    min-height: 44px;
+  }
+  .progress-group > h3 {
+    margin-top: 2px;
+  }
+  .progress-milestone {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .progress-milestone > div {
+    gap: 3px;
+  }
+  .progress-milestone h3 {
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  .progress-milestone p,
+  .progress-milestone span {
+    font-size: 0.88rem;
+    line-height: 1.35;
+  }
+  .progress-milestone .progress-bar {
+    height: 6px;
+    margin-top: 4px;
+  }
 }

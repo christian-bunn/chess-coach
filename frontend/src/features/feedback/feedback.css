@@ -55,3 +55,32 @@
 .feedback-link {
   font-size: 0.95rem;
 }
+
+@media (max-width: 760px) {
+  .feedback-form {
+    padding: 14px;
+  }
+  .feedback-small {
+    font-size: 0.86rem;
+    line-height: 1.4;
+  }
+  .feedback-send .btn {
+    flex: 1;
+    min-height: 46px;
+  }
+  .feedback-form + .section h2 {
+    font-size: 1.02rem;
+    color: var(--muted);
+  }
+  /* The notes are one list on one card. */
+  .feedback-notes {
+    gap: 0;
+  }
+  .feedback-notes li {
+    gap: 4px;
+  }
+  .feedback-notes .callout {
+    margin-top: 6px;
+    padding: 10px 12px;
+  }
+}

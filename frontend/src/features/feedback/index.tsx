@@ -71,7 +71,7 @@ export default function FeedbackPage() {
   return (
     <Page
       title="Feedback" back={{ to: '/settings', label: 'Settings' }}
-      intro="Something that didn't work, something awkward on your phone, an opening you'd like added: write it here. It goes to the person who looks after this copy of the coach."
+      intro="Something that didn't work, or something you'd like added. It goes to the person who looks after this copy of the coach."
     >
       <form className="card feedback-form" onSubmit={send}>
         <label htmlFor="feedback-text">Your note</label>
@@ -80,8 +80,8 @@ export default function FeedbackPage() {
           placeholder="What happened, or what would be better?"
         />
         <p className="muted feedback-small">
-          Sent with it: your name, the pages you were just on, and what kind of phone or computer this is. That helps
-          to find the problem.
+          Sent with it, to help find the problem: your name, the pages you were just on, and what kind of phone or
+          computer this is.
         </p>
         {problem && <p className="feedback-problem" role="alert">{problem}</p>}
         <div className="feedback-send">
@@ -95,7 +95,7 @@ export default function FeedbackPage() {
         ) : notes.length === 0 ? (
           <p className="muted">Nothing sent yet. An answer to a note shows here, under it.</p>
         ) : (
-          <ul className="feedback-notes">
+          <ul className="feedback-notes as-rows">
             {notes.map((note) => (
               <li key={note.id} className="card">
                 <p className="muted feedback-small">{day(note.at)}{note.answer ? '' : ' · sent, not answered yet'}</p>

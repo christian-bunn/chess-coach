@@ -49,10 +49,12 @@ export function History() {
       title="Puzzles you’ve done" back={{ to: '/tactics', label: 'Tactics' }}
       intro="The last one first. Open one to try it again."
     >
-      <Tabs
-        label="Which puzzles" options={FILTERS} value={only}
-        onChange={(id) => navigate(`/tactics/history${id === 'all' ? '' : `?only=${id}`}`, { replace: true })}
-      />
+      <div className="tactics-filter">
+        <Tabs
+          label="Which puzzles" options={FILTERS} value={only}
+          onChange={(id) => navigate(`/tactics/history${id === 'all' ? '' : `?only=${id}`}`, { replace: true })}
+        />
+      </div>
       {found?.entries.length ? (
         <div className="tactics-missed">
           {found.entries.map((entry, i) => (

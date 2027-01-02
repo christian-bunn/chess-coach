@@ -116,7 +116,11 @@
 }
 .courses-set {
   max-width: 76ch;
-  margin-top: -12px;
+}
+/* Only on a phone: the ring, and the library's cards, say these on a wider screen. */
+.courses-hero-known,
+.courses-suits {
+  display: none;
 }
 .courses-chapter-intro {
   color: var(--muted);
@@ -435,39 +439,297 @@ button.courses-move.now {
     font-size: 0.95rem;
     line-height: 1.38;
   }
+  .courses-wide {
+    display: none;
+  }
+  .courses-due {
+    gap: 12px;
+    padding: 14px 16px 16px;
+  }
+  .courses-due strong {
+    font-size: 1.1rem;
+  }
+  .courses-due p {
+    font-size: 0.92rem;
+    line-height: 1.4;
+  }
+  .courses-due .btn {
+    flex: 1 0 100%;
+    font-size: 1rem;
+  }
+  .courses-set {
+    font-size: 0.92rem;
+  }
+  .courses-list.as-rows {
+    display: flex;
+    gap: 0;
+  }
+  /* A course in the library is a row: its name over its moves, and how many lines there are on the right. */
   .courses-card {
-    gap: 14px;
-    padding: 14px;
+    gap: 12px;
+    align-items: center;
   }
-  .courses-mini,
-  .courses-hero .courses-mini {
-    width: 92px;
+  .courses-card .courses-mini {
+    width: 48px;
+    border-radius: 5px;
   }
+  .courses-mini > .moved {
+    box-shadow: inset 0 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  .courses-card-text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    align-self: center;
+    gap: 1px 10px;
+    line-height: 1.35;
+  }
+  .courses-card-text h3 {
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.3;
+  }
+  .courses-card-moves {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font-size: 0.88rem;
+    font-weight: 400;
+  }
+  .courses-card-text > p {
+    display: none;
+  }
+  .courses-card-foot {
+    display: contents;
+  }
+  .courses-card-foot > span {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    color: var(--muted);
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .courses-card-foot > .chip {
+    grid-column: 2;
+    grid-row: 3;
+    margin-top: 3px;
+    color: var(--accent-text);
+    font-size: 0.8rem;
+  }
+  .courses-card-foot:has(> .chip) > .progress-bar {
+    grid-column: 1;
+  }
+  .courses-card-foot > .courses-card-first {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: start;
+  }
+  .courses-card-first .chip {
+    padding: 0;
+    background: none;
+  }
+  .courses-card-foot > .progress-bar {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    height: 4px;
+    margin-top: 6px;
+  }
+
+  /* A course: how far along it is beside the board, then the plan, then what to do. */
   .courses-hero {
     flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 16px;
+    gap: 14px;
+    padding: 16px 16px 0;
   }
-  .courses-hero-text {
-    order: 3;
-    flex: 1 0 100%;
+  .courses-hero .courses-mini {
+    width: 76px;
+  }
+  .courses-hero-known {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+  .courses-hero-known > span {
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+  .courses-hero-known .progress-bar {
+    height: 6px;
+    margin-top: 8px;
   }
   .courses-hero .ring {
-    margin-left: auto;
+    display: none;
+  }
+  .courses-hero-text {
+    flex: 1 0 100%;
+    gap: 6px;
+  }
+  .courses-hero-text h2 {
+    font-size: 1.1rem;
+  }
+  .courses-suits {
+    display: block;
+    color: var(--muted);
+    font-size: 0.92rem;
+    line-height: 1.4;
+  }
+  .courses-hero .courses-actions {
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .courses-hero .courses-actions > .primary {
+    flex: 1 0 100%;
+    font-size: 1rem;
+  }
+  .courses-hero .courses-actions > .muted {
+    font-size: 0.92rem;
+    line-height: 1.4;
+  }
+  /* The other things to do with it are rows at the foot of the same card. */
+  .courses-hero .courses-more {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    margin: 8px -16px 0;
+    padding: 0;
+  }
+  .courses-more > .btn {
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 48px;
+    padding: 0 16px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+  }
+  .courses-more > .btn:last-child {
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+  .courses-more > .btn:hover:not(:disabled) {
+    background: none;
+  }
+  .courses-more > .btn:active:not(:disabled) {
+    background: var(--raised);
+    transform: none;
+  }
+  .courses-more > .btn .icon {
+    color: var(--accent-text);
+  }
+  .courses-more > .btn::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    margin: 0 3px 0 auto;
+    border: solid var(--muted);
+    border-width: 2px 2px 0 0;
+    opacity: 0.6;
+    transform: rotate(45deg);
+  }
+
+  /* The lines of a chapter: one card, a line between each. */
+  .section:has(> .courses-lines) > .section-head {
+    align-items: center;
+  }
+  .section:has(> .courses-lines) h2 {
+    font-size: 1.12rem;
+  }
+  .courses-chapter-aside .btn {
+    min-height: 44px;
+  }
+  .courses-chapter-aside {
+    flex: none;
+    font-size: 0.88rem;
+  }
+  .courses-chapter-intro {
+    margin-top: -6px;
+    font-size: 0.92rem;
+    line-height: 1.4;
+  }
+  .courses-lines {
+    gap: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .courses-line-item {
+    gap: 0;
+  }
+  .courses-line-item + .courses-line-item {
+    border-top: 1px solid var(--line);
+  }
+  .courses-line-item > .btn {
+    flex: none;
+    width: 44px;
+    min-height: 44px;
+  }
+  .courses-line-item > .btn:last-child {
+    margin-right: 4px;
+  }
+  .courses-line-item .courses-ask {
+    justify-content: flex-start;
+    padding: 0 12px 12px 54px;
+  }
+  .courses-ask > span {
+    flex: 1 0 100%;
+  }
+  .courses-ask .btn {
+    min-height: 44px;
+  }
+  .courses-reset > .btn {
+    margin-left: -15px;
   }
   .courses-line {
-    gap: 10px;
-    padding: 10px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 12px;
+    min-height: 58px;
+    padding: 10px 14px 10px 12px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    line-height: 1.35;
   }
-  .courses-line-text span {
-    white-space: normal;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+  .courses-line:hover:not(:disabled) {
+    background: none;
   }
+  .courses-line:active:not(:disabled) {
+    background: var(--raised);
+    transform: none;
+  }
+  .courses-line-state {
+    width: 30px;
+    height: 30px;
+  }
+  .courses-line-text strong {
+    font-weight: 600;
+  }
+  .courses-line-text span,
   .courses-line-when {
-    max-width: 82px;
-    text-align: right;
+    font-size: 0.88rem;
+  }
+  .courses-line.next .courses-line-when {
+    color: var(--accent-text);
+  }
+  /* One that's been learned has two buttons at its end, so when it comes back is under its moves. */
+  .started .courses-line {
+    padding-right: 4px;
+  }
+  .started .courses-line-state {
+    grid-row: 1 / 3;
+  }
+  .started .courses-line-when {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .started .courses-line-when .chip {
+    padding: 0;
+    background: none;
+    font-size: inherit;
   }
   button.courses-move {
     min-height: 34px;

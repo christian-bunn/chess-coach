@@ -50,7 +50,7 @@ export function Library() {
   return (
     <Page
       title="Opening courses" back={back}
-      intro="Short courses on the lines you'll really meet, with the plan behind every move. A couple of new lines a day is plenty."
+      intro="Lines you'll really meet, and the plan behind every move. A couple of new ones a day is plenty."
     >
       {due.length > 0 ? (
         <div className="courses-due">
@@ -74,22 +74,21 @@ export function Library() {
           {next && <Button variant="primary" size="large" icon="start" to={runAddress(next.course, next.line, 'learn')}>Learn it</Button>}
         </div>
       )}
-      {missing.length > 0 && rest.length > 0 && (
-        <p className="courses-set muted">
-          A full set of openings is three courses: one to play as White, an answer to 1.e4 and an answer to 1.d4.{' '}
-          {underWay.length === 0
-            ? 'Start with whichever you like the look of, and add the others when it\'s going well.'
-            : `Still to pick: ${stillToPick}.`}
-        </p>
-      )}
       {underWay.length > 0 && (
         <Section title="Your courses">
-          <div className="courses-list">{underWay.map((c) => <CourseCard key={c.id} course={c} big />)}</div>
+          <div className="courses-list as-rows">{underWay.map((c) => <CourseCard key={c.id} course={c} big />)}</div>
         </Section>
+      )}
+      {missing.length > 0 && rest.length > 0 && (
+        <p className="courses-set muted">
+          {underWay.length === 0
+            ? 'A full set is three courses: one for White, an answer to 1.e4 and an answer to 1.d4. Start with whichever you like the look of, and add the others when it\'s going well.'
+            : `A full set is one course for White, an answer to 1.e4 and an answer to 1.d4. Still to pick: ${stillToPick}.`}
+        </p>
       )}
       {groups.map((g) => (
         <Section key={g.title} title={g.title}>
-          <div className="courses-list">{g.courses.map((c) => <CourseCard key={c.id} course={c} suggested={suggested.has(c.id)} />)}</div>
+          <div className="courses-list as-rows">{g.courses.map((c) => <CourseCard key={c.id} course={c} suggested={suggested.has(c.id)} />)}</div>
         </Section>
       ))}
       {courses.length === 0 && <Callout title="There are no courses here">They belong in backend/data/courses.</Callout>}
@@ -110,13 +109,13 @@ function CourseCard({ course: c, big = false, suggested = false }: { course: api
           {c.learned > 0 ? (
             <>
               <ProgressBar value={c.learned / c.total} label={`${c.learned} of ${c.total} lines learned`} tone={finished ? 'good' : 'accent'} />
-              <span>{finished ? `All ${c.total} lines learned` : `${c.learned} of ${c.total} lines learned`}</span>
+              <span>{finished ? `All ${c.total}` : `${c.learned} of ${c.total}`}<span className="courses-wide"> lines learned</span></span>
               {c.due > 0 && <Chip tone="accent">{c.due} to review</Chip>}
             </>
           ) : (
             <>
-              <span>{count(c.total, 'short line')} · as {c.side === 'white' ? 'White' : 'Black'}</span>
-              {suggested && <Chip tone="accent">A good first one</Chip>}
+              <span>{c.total}<span className="courses-wide"> short</span> {c.total === 1 ? 'line' : 'lines'}<span className="courses-wide"> · as {c.side === 'white' ? 'White' : 'Black'}</span></span>
+              {suggested && <span className="courses-card-first"><Chip tone="accent">A good first one</Chip></span>}
             </>
           )}
         </div>

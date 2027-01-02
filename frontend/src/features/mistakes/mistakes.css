@@ -50,6 +50,116 @@
   margin: 0;
 }
 
+/* Where a puzzle in the list is from, after whose move it is. */
+.puzzle-from::before {
+  content: '· ';
+}
+
+/* The list on a phone: one card, a line between each and the next, and the whole of a row opens its puzzle. (Its
+   board isn't showing there, so a move in the words has nowhere to be shown and is only words.) */
+@media (max-width: 760px) {
+  .tactics-start > .review-head h2,
+  .tactics-start > .review-head:not(:has(button)) {
+    display: none;
+  }
+  .tactics-start > .puzzle-summary {
+    margin-top: -10px;
+  }
+  .tactics-start .moment-actions {
+    margin-top: 0;
+  }
+  .tactics-start .moment-actions .primary {
+    flex: 1;
+    min-height: 48px;
+    font-size: 1.05rem;
+  }
+  .puzzle-list {
+    gap: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .puzzle-list > .puzzle-item {
+    position: relative;
+    padding: 11px 36px 11px 52px;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    line-height: 1.35;
+  }
+  .puzzle-item + .puzzle-item::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 52px;
+    right: 0;
+    height: 1px;
+    background: var(--line);
+  }
+  .puzzle-item:active {
+    background: var(--raised);
+  }
+  .puzzle-item::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 17px;
+    width: 8px;
+    height: 8px;
+    border: solid var(--muted);
+    border-width: 2px 2px 0 0;
+    opacity: 0.6;
+    transform: translateY(-50%) rotate(45deg);
+  }
+  .puzzle-item > .moment-head {
+    display: block;
+    color: var(--text);
+  }
+  .puzzle-item > .moment-head:active {
+    transform: none;
+  }
+  .puzzle-item > .moment-head::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  .puzzle-item > .moment-head > .badge {
+    position: absolute;
+    top: 50%;
+    left: 16px;
+    transform: translateY(-50%);
+  }
+  .puzzle-item > .moment-head > strong {
+    font-weight: 600;
+  }
+  .puzzle-item > .moment-head > .puzzle-from {
+    display: block;
+    font-size: 0.88rem;
+  }
+  .puzzle-from::before {
+    content: none;
+  }
+  .puzzle-item > p {
+    margin: 0;
+    font-size: 0.88rem;
+  }
+  .puzzle-item .move-ref {
+    border: 0;
+    color: inherit;
+    font-weight: 600;
+  }
+  .puzzle-when {
+    position: absolute;
+    top: 12px;
+    right: 36px;
+  }
+  .puzzle-when strong {
+    font-weight: 600;
+  }
+}
+
 /* A puzzle on a phone. The page's title says where this is and its arrow goes back to the list, so the heading, the
    count and the button to the list make way. The puzzle isn't a card within the panel there: it is the panel, and
    its buttons (a hint, the next puzzle) stay at the panel's foot, whatever there is to read above them. */

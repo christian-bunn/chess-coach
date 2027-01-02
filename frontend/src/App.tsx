@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useEffect, useRef, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
+import { Component, Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
 import { SAVED, api } from './api'
 import { visited } from './features/feedback/trail'
 import { Link, useRoute } from './router'
@@ -137,6 +137,8 @@ export default function App() {
 
   const count: Record<string, number> = { '/tactics': mistakes.summary?.due ?? 0, '/learn': linesDue }
   const playing = coach.phase !== 'setup' && coach.phase !== 'over'
+  /** Which tab is open, or -1 on a page that isn't under any of them (Settings). */
+  const at = NAV.findIndex((n) => n.to === section)
   const links = NAV.map(({ to, label, icon, opens }) => (
     <Link key={to} to={opens ?? to} title={label} className={`nav-link ${section === to ? 'active' : ''}`} aria-current={section === to ? 'page' : undefined}>
       <Icon name={icon} size={22} />
@@ -162,10 +164,6 @@ export default function App() {
           <span>Settings</span>
         </Link>
       </nav>
-      <div className="topbar">
-        <Link to="/" className="brand"><Logo /><span>Chess Coach</span></Link>
-        <Button variant="quiet" icon="gear" to="/settings" aria-label="Settings" />
-      </div>
       <main className="content">
         {offline && (
           <div className="offline" role="status">
@@ -180,7 +178,10 @@ export default function App() {
         </Guard>
       </main>
       {today.justDone && section !== '/' && <JustDone done={today.justDone} onClose={today.dismiss} />}
-      <nav className="tabbar" aria-label="Main">{links}</nav>
+      {/* On a phone: the tabs float over the foot of the page, and a highlight slides to the one that's open. */}
+      <nav className={`tabbar ${at < 0 ? 'nowhere' : ''}`} aria-label="Main" style={{ '--at': Math.max(at, 0), '--tabs': NAV.length } as CSSProperties}>
+        {links}
+      </nav>
       <Shortcuts />
     </div>
   )

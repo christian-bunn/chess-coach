@@ -3,6 +3,7 @@ import { Button, Failed, Icon, Loading, Page, ProgressBar } from '../../ui'
 import { lessonsApi, type LessonCard } from './api'
 import './lessons.css'
 import { LessonPage } from './Player'
+import { firstSentence } from './sentence'
 import { useFetched } from './useFetched'
 
 /** /learn/basics: every lesson, in order. /learn/basics/<lesson>: one of them. */
@@ -19,7 +20,7 @@ function Path() {
   return (
     <Page
       title="Fundamentals" back={{ to: '/learn', label: 'Learn' }}
-      intro="Short lessons on what really wins and loses games. Each takes a few minutes, and most of it is doing, not reading."
+      intro="What really wins and loses games, a few minutes at a time, mostly by doing."
     >
       {error && <Failed error={error} onRetry={again} />}
       {!path && !error && <Loading />}
@@ -69,11 +70,13 @@ function Stop({ lesson, next, number }: { lesson: LessonCard; next: boolean; num
   const { finished, step, best } = lesson.progress
   const state = finished ? 'done' : next ? 'next' : ''
   return (
-    <li className={`lessons-stop ${state}`}>
+    <li className={`lessons-stop ${state} ${step > 0 ? 'begun' : ''}`}>
       <span className="lessons-node" aria-hidden>{finished ? <Icon name="check" size={16} /> : number}</span>
       <Link to={`/learn/basics/${lesson.id}`}>
         <strong>{lesson.title}</strong>
-        <span className="muted">{lesson.why}</span>
+        <span className="muted lessons-long">{lesson.why}</span>
+        {/* On a phone a finished lesson is only its name and how it went. */}
+        {!finished && <span className="muted lessons-short">{firstSentence(lesson.why)}</span>}
         <small>
           {lesson.minutes} min
           {step > 0 && ` · step ${step + 1} of ${lesson.steps}`}

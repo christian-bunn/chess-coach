@@ -29,7 +29,7 @@ export function SmallBoard({ fen, side, marked = [] }: { fen: string; side: Side
 
 /** Where the student is with a drill or a pattern, in a word or two. Nothing for one that hasn't been tried. */
 export function Standing({ progress }: { progress: Progress }) {
-  if (progress.is_due) return <Chip tone="accent">Due for review</Chip>
+  if (progress.is_due) return <Chip tone="accent">Due<span className="endgames-wide"> for review</span></Chip>
   if (progress.mastered) return <Chip tone="good"><Icon name="star" size="1em" /> Mastered</Chip>
   if (progress.wins > 0) return <Chip tone="good"><Icon name="check" size="1em" /> Done</Chip>
   if (progress.attempts > 0) return <Chip>Started</Chip>

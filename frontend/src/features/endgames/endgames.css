@@ -31,6 +31,14 @@
   gap: 6px;
 }
 
+/* The goal's chips stand in the row with the rest; on a phone they're one quiet line instead. */
+.endgames-kind {
+  display: contents;
+}
+.endgames-step-note {
+  display: none;
+}
+
 /* What to do next, above the path */
 .endgames-next {
   display: grid;
@@ -314,26 +322,136 @@
 }
 
 @media (max-width: 760px) {
-  .endgames-mates .card-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
-  .endgames-mate-card {
-    padding: 10px;
-  }
   .endgames-next {
     grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 14px 16px 16px;
+  }
+  .endgames-next h2 {
+    font-size: 1.15rem;
+  }
+  .endgames-next p,
+  .endgames-total {
+    font-size: 0.92rem;
+    line-height: 1.4;
   }
   .endgames-next .btn {
     justify-self: stretch;
+    font-size: 1rem;
   }
-  .endgames-step {
-    gap: 10px;
+  .endgames-total .progress-bar {
+    height: 6px;
   }
+  .endgames-group > h2 {
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  /* The cards of a list elsewhere that are drawn the same (features/finish). */
   .endgames-step-card {
     gap: 12px;
   }
   .endgames-step-card .endgames-small-board {
     width: 64px;
+  }
+  /* The path is one list on one card: a small board, the drill over its goal, and where it stands on the right. */
+  .endgames-path {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .endgames-step {
+    display: block;
+    padding: 0;
+  }
+  .endgames-step + .endgames-step {
+    border-top: 1px solid var(--line);
+  }
+  .endgames-step:not(:last-child)::before,
+  .endgames-node {
+    display: none;
+  }
+  .endgames-path .endgames-step-card {
+    padding: 10px 14px 10px 12px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .endgames-path .endgames-step-card.pressable:hover {
+    background: none;
+    transform: none;
+    box-shadow: none;
+  }
+  .endgames-path .endgames-step-card.pressable:active {
+    background: var(--raised);
+  }
+  .endgames-step.next .endgames-step-card {
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .endgames-path .endgames-small-board {
+    width: 48px;
+    border-radius: 5px;
+  }
+  .endgames-path .endgames-step-text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1px 10px;
+  }
+  .endgames-path .endgames-step-text strong,
+  .endgames-mate-card strong {
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .endgames-step-note {
+    display: block;
+    grid-column: 1;
+    color: var(--muted);
+    font-size: 0.88rem;
+    line-height: 1.35;
+  }
+  .endgames-path .endgames-chips {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .endgames-kind,
+  .endgames-path .endgames-quickest,
+  .endgames-path .endgames-wide,
+  .endgames-mate-card .endgames-wide {
+    display: none;
+  }
+  .endgames-path .endgames-go {
+    width: 15px;
+    height: 15px;
+    opacity: 0.65;
+  }
+
+  /* So are the patterns, and the button for the next one is as wide as their card. */
+  .page:has(.endgames-mates) .page-actions {
+    width: 100%;
+  }
+  .page:has(.endgames-mates) .page-actions .btn {
+    flex: 1;
+    font-size: 1rem;
+  }
+  .as-rows > .endgames-mate-card {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding-block: 10px;
+    padding-left: 12px;
+  }
+  .as-rows > .endgames-mate-card.next {
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .endgames-mate-card .endgames-small-board {
+    width: 56px;
+    border-radius: 5px;
+  }
+  .endgames-mate-card strong {
+    flex: 1;
+    min-width: 0;
   }
 }

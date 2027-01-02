@@ -457,35 +457,304 @@
   }
 }
 @media (max-width: 760px) {
+  /* One column: the plan, the ways straight to things, then the rest as one card. The tip and the way to send a
+     note go last. */
+  .home-columns {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+  .home-main {
+    display: contents;
+  }
+  .home-main > .callout,
+  .home-main > .feedback-link {
+    order: 1;
+  }
+  .home-milestones {
+    gap: 12px;
+    padding: 12px 16px;
+    font-size: 0.94rem;
+    line-height: 1.35;
+  }
+
   .home-plan {
-    padding: 18px 16px 12px;
+    padding: 14px 16px 6px;
+    overflow: hidden;
+  }
+  .home-plan-head {
+    margin-bottom: 12px;
   }
   .home-plan-head h2 {
-    font-size: 1.3rem;
+    font-size: 1.2rem;
   }
+  .home-plan-head p {
+    font-size: 0.9rem;
+  }
+  .home-plan .ring {
+    width: 46px !important;
+    height: 46px !important;
+  }
+  .home-plan .ring > span {
+    font-size: 0.84rem;
+  }
+
   .home-tasks li {
-    gap: 10px;
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 12px;
+    padding-bottom: 0;
+  }
+  .home-tasks li:not(:last-child)::before {
+    left: 14px;
+    top: 40px;
+    bottom: -10px;
+  }
+  .home-node {
+    width: 30px;
+    height: 30px;
+    margin-top: 10px;
+  }
+  /* The next one is a band right across the card, not a box inside it. */
+  .home-tasks li.next {
+    margin: 4px -16px;
+    padding: 14px 16px 16px;
+    background: var(--accent-soft);
+  }
+  .home-tasks li.next:not(:last-child)::before {
+    left: 30px;
+    top: 44px;
+    bottom: -14px;
+  }
+  .next > .home-node {
+    margin-top: 0;
   }
   .home-next {
-    padding: 15px 16px 16px;
+    gap: 4px;
+    margin: 0;
+    padding: 3px 0 0;
+    border-radius: 0;
+    background: none;
   }
   .home-next h3 {
-    font-size: 1.16rem;
+    font-size: 1.14rem;
+  }
+  .home-next p {
+    font-size: 0.94rem;
+    line-height: 1.4;
+  }
+  .home-next-go {
+    gap: 8px 14px;
+    margin-top: 8px;
   }
   /* As wide as its card, and never wider: a long label ("Carry on with your game") gets less room at its sides,
      and goes onto two lines before it would stick out. */
   .home-next-go .btn {
     flex: 1 1 auto;
     min-width: 0;
+    min-height: 46px;
     padding-inline: 0.8em;
     font-size: 1.04rem;
     text-wrap: balance;
   }
-  .home-task {
-    padding: 6px 8px;
-    margin: 0 -8px;
-    gap: 10px;
+  .home-next-go .muted {
+    flex: none;
+    font-size: 0.9rem;
   }
+  .home-task {
+    gap: 12px;
+    min-height: 50px;
+    margin: 0;
+    padding: 8px 0;
+    border-radius: 0;
+  }
+  .home-task:hover {
+    background: none;
+  }
+  .home-task:active {
+    opacity: 0.7;
+  }
+  .home-task-text {
+    line-height: 1.3;
+  }
+  .home-task-text strong {
+    font-weight: 600;
+  }
+  .home-task-text span,
+  .home-task-time {
+    font-size: 0.88rem;
+  }
+  .home-task .home-task-rest {
+    display: none;
+  }
+  .home-plan-foot {
+    margin: 0 0 0 32px;
+  }
+  .home-plan-foot .btn {
+    min-height: 44px;
+  }
+
+  .home-finished {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 12px;
+    margin-bottom: 10px;
+  }
+  .home-finished h2 {
+    font-size: 1.2rem;
+  }
+  .home-finished > p,
+  .home-extra {
+    grid-column: 1 / -1;
+  }
+  .home-trophy {
+    width: 44px;
+    height: 44px;
+  }
+  .home-trophy .icon {
+    width: 24px;
+    height: 24px;
+  }
+  .home-extra {
+    gap: 10px;
+    padding: 4px 0 0;
+    border: 0;
+  }
+  .home-extra .home-task-text {
+    flex: 1 1 100%;
+  }
+  .home-extra .btn {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  /* The ways straight to things: one card, two by two. */
+  .home-quick {
+    gap: 6px;
+    padding: 0;
+  }
+  .home-quick > span {
+    font-size: 0.9rem;
+  }
+  .home-quick > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--line);
+    overflow: hidden;
+  }
+  .home-quick .btn {
+    justify-content: flex-start;
+    min-height: 50px;
+    padding: 8px 8px 8px 14px;
+    gap: 9px;
+    border: 0;
+    border-radius: 0;
+    background: var(--surface);
+    font-size: 0.92rem;
+    line-height: 1.2;
+  }
+  .home-quick .btn:hover:not(:disabled) {
+    background: var(--surface);
+  }
+  .home-quick .btn:active:not(:disabled) {
+    background: var(--raised);
+    transform: none;
+  }
+  .home-quick .btn .icon {
+    color: var(--accent-text);
+  }
+  .home-quick .btn:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* The game that's waiting, the streak, the last game and the ratings are parts of one card (as-rows). */
+  .home-side {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+  }
+  .home-side .card {
+    padding: 14px 16px;
+  }
+  .home-side h3,
+  .home-more {
+    font-size: 1rem;
+  }
+  .home-side .muted,
+  .home-side p {
+    font-size: 0.88rem;
+    line-height: 1.35;
+  }
+  .home-last,
+  .home-game {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 12px;
+  }
+  .home-last .btn,
+  .home-game .btn {
+    grid-area: 1 / 2 / span 2;
+    min-height: 44px;
+    margin: 0;
+    font-size: 0.92rem;
+  }
+  .home-streak {
+    gap: 4px;
+  }
+  .home-streak-count {
+    gap: 6px;
+  }
+  .home-streak-count .icon {
+    width: 22px;
+    height: 22px;
+  }
+  .home-streak-count strong {
+    font-size: 1.4rem;
+  }
+  .home-week {
+    margin: 8px -4px 4px;
+  }
+  .home-side .home-ratings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+    padding-right: 40px;
+  }
+  /* Its heading, here. The arrow at the end of the row is enough. */
+  .home-more {
+    grid-column: 1 / -1;
+    order: -1;
+    color: var(--text);
+    font-family: var(--display);
+    font-weight: 650;
+    line-height: 1.18;
+  }
+  .home-more .icon {
+    display: none;
+  }
+  .home-rating {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: 0.84rem;
+    line-height: 1.35;
+  }
+  .home-rating-name {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .home-side .home-rating .muted {
+    font-size: 0.84rem;
+  }
+  .home-rating strong {
+    font-size: 1.4rem;
+  }
+
   .home-choices.days {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }

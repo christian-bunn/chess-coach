@@ -35,7 +35,7 @@ export function OpeningsPanel(props: OpeningsPanelProps) {
   // While exploring, the name is the position's own: it changes as the moves do.
   const name = line && (openings.practice ? line.name : openings.here.name || line.name)
   return (
-    <section className="puzzles openings" aria-label="Learn openings">
+    <section className={`puzzles openings ${line ? '' : 'choosing'}`} aria-label="Learn openings">
       <div className="review-head">
         <h2>{name ?? 'Learn openings'}</h2>
         {line && <button onClick={props.onClose}>All openings</button>}
@@ -79,7 +79,7 @@ function Choose({ openings }: { openings: Openings }) {
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search all 3,865 named lines, e.g. Najdorf or C50"
+        placeholder="Search 3,865 lines, e.g. Najdorf or C50"
         aria-label="Search openings"
       />
       <div className="review-body">
@@ -103,8 +103,8 @@ function Choose({ openings }: { openings: Openings }) {
             <h3 className="opening-group">My repertoire</h3>
             {entries.length === 0 ? (
               <p className="muted">
-                Openings you add come back for practice on a schedule: due straight away, then a day after a clean
-                run, then 3 days, a week, two weeks… A run with a mistake brings it back the next day.
+                Openings you add come back for practice: straight away, then a day after a clean run, then 3 days, a
+                week, two weeks and so on. A mistake brings one back the next day.
               </p>
             ) : (
               <>
@@ -138,8 +138,8 @@ function Choose({ openings }: { openings: Openings }) {
               </>
             )}
             <p className="muted">
-              Pick an opening to see its book moves at every step, then practise it: you play your side from memory and
-              the computer plays the other side's book moves, a different variation each time.
+              Pick an opening to see its book moves, then practise your side from memory. The computer plays the other
+              side, with a different variation each time.
             </p>
             {featured.map((g) => (
               <div key={g.group}>

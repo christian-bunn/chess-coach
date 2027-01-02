@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { navigate } from '../../router'
 import { useApp } from '../../state'
 import { fromNow } from '../../time'
-import { Button, Card, Chip, Icon, Page, Ring, Section } from '../../ui'
+import { Button, Card, Chip, Icon, Page, ProgressBar, Ring, Section } from '../../ui'
 import * as api from './api'
 import { branch, count, dueLines, isDue, MASTERED, movesFrom, newLines, runAddress } from './lines'
 import { MiniBoard } from './MiniBoard'
@@ -37,9 +37,17 @@ export function CoursePage({ course, forgotten }: {
     <Page title={course.name} intro={course.description} back={{ to: '/learn/courses', label: 'Courses' }}>
       <Card className="courses-hero">
         <MiniBoard moves={course.position} side={course.side} />
+        {/* On a phone: how far they are, beside the board, in place of the ring. */}
+        <div className="courses-hero-known">
+          <span>As {course.side === 'white' ? 'White' : 'Black'}</span>
+          <strong>{summary.learned} of {summary.total} lines learned</strong>
+          <ProgressBar value={summary.learned / summary.total} label="Lines learned" tone={summary.learned === summary.total ? 'good' : 'accent'} />
+        </div>
         <div className="courses-hero-text">
           <h2>The plan</h2>
           <p>{course.plan}</p>
+          {/* The library says who a course is for, except on a phone, where its list has no room to. */}
+          <p className="courses-suits">For: {course.suits[0].toLowerCase() + course.suits.slice(1)}</p>
           <div className="courses-actions">
             {next ? (
               <Button variant="primary" size="large" icon="start" to={nextTo}>
@@ -93,9 +101,9 @@ export function CoursePage({ course, forgotten }: {
               {known.length > 0 && (
                 <Button
                   size="small" icon="refresh" to={runAddress(course.id, known[0], 'review', { lines: known.slice(1) })}
-                  title="Play the lines you've learned here from memory, due or not"
+                  title="Play the lines you've learned here from memory, due or not" aria-label="Practise this chapter"
                 >
-                  Practise this chapter
+                  <span>Practise<span className="courses-wide"> this chapter</span></span>
                 </Button>
               )}
               <span className="muted">{known.length} of {lines.length}</span>
@@ -158,7 +166,7 @@ function LineRow({ course, line, next, putBack }: {
   const due = isDue(line)
   const mastered = !due && p !== null && p.streak >= MASTERED
   return (
-    <li className="courses-line-item">
+    <li className={`courses-line-item ${p ? 'started' : ''}`}>
       <button
         type="button" className={`courses-line ${next ? 'next' : ''}`}
         onClick={() => navigate(runAddress(course.id, line.id, p ? 'review' : 'learn'))}

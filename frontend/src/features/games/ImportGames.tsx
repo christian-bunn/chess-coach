@@ -143,7 +143,7 @@ export function ImportGames() {
       </Card>
       <QueueCard {...queue} />
       {queue.queue && (
-        <div className="setting-row">
+        <div className="setting-row games-practise">
           <div>
             <strong>Practise mistakes from these games</strong>
             <p className="muted">

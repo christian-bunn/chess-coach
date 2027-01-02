@@ -46,40 +46,40 @@ export function Hub() {
     <Page title="Tactics" intro={intro}>
       <div className="tactics-top">
         <Rating found={found} />
-        <div className="tactics-ways">
+        <div className="tactics-ways as-rows">
           <Way
             to="/tactics/daily" icon="calendar" title="Puzzle of the day" text="One puzzle, new every day."
             note={daily === null ? null : daily ? 'Done today' : 'To do'} due={daily === false}
           />
           <Way to="/tactics/theme/mix?count=10" icon="layers" title="Warm-up: 10 mixed" text="A bit of everything, on the easy side." note={null} />
           <Way
-            to="/tactics/survival" icon="heart" title="Survival" text="Harder and harder, until three misses."
+            to="/tactics/survival" icon="heart" title="Survival" text="Harder each time. Three lives."
             note={found.runs.survival.best === null ? null : `Best ${found.runs.survival.best}`}
           />
           <Way
-            to="/tactics/sprint" icon="bolt" title="Sprint" text="As many as you can in three minutes."
+            to="/tactics/sprint" icon="bolt" title="Sprint" text="How many in three minutes?"
             note={found.runs.sprint.best === null ? null : `Best ${found.runs.sprint.best}`}
           />
           <Way
-            to="/tactics/mistakes" icon="target" title="Your own mistakes" text="Positions from your games, to get right this time."
+            to="/tactics/mistakes" icon="target" title="Your own mistakes" text="From your games, to put right."
             note={own?.due ? `${own.due} due` : own?.total ? `${own.total} saved` : null} due={!!own?.due}
           />
           <Way
-            to="/tactics/finish" icon="flag" title="Finish it off" text="Games you were winning and didn’t win. Win them this time."
+            to="/tactics/finish" icon="flag" title="Finish it off" text="Win the games that got away."
             note={toFinish?.due ? `${toFinish.due} due` : toFinish?.total ? `${toFinish.total} saved` : null} due={!!toFinish?.due}
           />
           <Way
-            to="/tactics/safe" icon="shield" title="Safe or not?" text="Moves from your own games, just before you play them. Safe, or does it lose something?"
+            to="/tactics/safe" icon="shield" title="Safe or not?" text="Moves from your own games. Do they lose something?"
             note={!toJudge ? null : !toJudge.enough ? 'Needs more games' : toJudge.last ? `Last round ${toJudge.last.right} of ${toJudge.last.of}` : `${toJudge.ready} ready`}
           />
           <Way
-            to="/tactics/spot" icon="question" title="Is there a tactic?" text="Ten positions. Some hold a tactic and some don’t, and nobody says which."
+            to="/tactics/spot" icon="question" title="Is there a tactic?" text="Ten positions. Some hold one, some don’t."
             note={!toSpot ? null : toSpot.answered !== null ? `${toSpot.answered} of ${toSpot.of} done` : toSpot.last ? `Last round ${toSpot.last.right} of ${toSpot.last.of}` : null}
             due={toSpot != null && toSpot.answered !== null}
           />
           {found.missed > 0 && (
             <Way
-              to="/tactics/missed" icon="refresh" title="Puzzles you missed" text="They’ve come back for another try."
+              to="/tactics/missed" icon="refresh" title="Puzzles you missed" text="Back for another try."
               note={`${found.missed} to do`} due
             />
           )}
@@ -93,7 +93,7 @@ export function Hub() {
             <Button to={`/tactics/theme/mix?tags=${weak.map((t) => t.tag).join(',')}&count=10`} icon="layers">Mix my weak themes</Button>
           )}
         >
-          <Grid min={290}>
+          <Grid min={290} rows>
             {weak.map((theme) => (
               <Card key={theme.tag} className="tactics-theme">
                 <h3>{theme.name}</h3>
@@ -141,7 +141,7 @@ function Rating({ found }: { found: Overview }) {
       {found.rated && !found.settled && found.history.length > 1 && (
         <p className="muted">Still finding your level, so it moves in big steps for now.</p>
       )}
-      <div className="tactics-buttons">
+      <div className="tactics-buttons tactics-own-ways">
         <Button variant="primary" size="large" icon="start" to="/tactics/rated">Solve puzzles</Button>
         <Button size="large" to="/tactics/history">Puzzles you’ve done</Button>
       </div>
@@ -179,7 +179,7 @@ function Themes({ found }: { found: Overview }) {
         onChange={(id) => navigate(`/tactics?group=${id}`, { replace: true })}
       />
       <p className="muted">{group.about}</p>
-      <Grid min={270}>
+      <Grid min={270} rows>
         {group.themes.filter((t) => t.puzzles > 0).map((theme) => <ThemeCard key={theme.tag} theme={theme} own={found.rating} />)}
       </Grid>
     </Section>

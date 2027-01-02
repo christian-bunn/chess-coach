@@ -71,3 +71,78 @@
 .opening-course > .icon:first-child {
   color: var(--accent-text);
 }
+
+@media (max-width: 760px) {
+  /* The start screen. The bar above already says what this is, and the panel is the card: the openings are rows on
+     it, not boxes inside it. */
+  .choosing .review-head {
+    display: none;
+  }
+  .choosing .opening-search {
+    min-height: 44px;
+  }
+  .choosing .review-body > .muted {
+    font-size: 0.92rem;
+    line-height: 1.4;
+  }
+  .choosing .moment-actions {
+    margin-top: 0;
+  }
+  .choosing .moment-actions button {
+    flex: 1;
+    min-height: 44px;
+    font-size: 1rem;
+  }
+  .choosing .opening-group {
+    margin: 4px 0 0;
+    color: var(--text);
+  }
+  .choosing .opening-list {
+    gap: 0;
+  }
+  .choosing .opening-list li + li {
+    border-top: 1px solid var(--line);
+  }
+  .choosing .opening-item {
+    position: relative;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1px;
+    min-height: 56px;
+    padding: 9px 26px 9px 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    line-height: 1.35;
+  }
+  .choosing .opening-item > strong {
+    font-weight: 600;
+  }
+  .choosing .opening-item > .muted {
+    font-size: 0.88rem;
+  }
+  .choosing .opening-item.due {
+    box-shadow: none;
+  }
+  .choosing .opening-item:hover:not(:disabled) {
+    background: none;
+  }
+  .choosing .opening-item:active:not(:disabled) {
+    background: var(--raised);
+    transform: none;
+  }
+  .choosing .opening-item::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 5px;
+    width: 8px;
+    height: 8px;
+    border: solid var(--muted);
+    border-width: 2px 2px 0 0;
+    opacity: 0.6;
+    transform: translateY(-50%) rotate(45deg);
+  }
+}

@@ -253,12 +253,19 @@ the next puzzle comes by itself, the evaluation bar, and a copy of all your prog
 
 ### On a phone
 
-Every page works on a phone, and is laid out for one. On a page with a board, the board stays where it is and the
+Every page works on a phone, and is laid out for one. A page opens with its title, big, at the top of the screen,
+with the way to Settings in the corner beside it. The tabs float over the foot of the screen, a page scrolls under
+them, and a highlight slides to the one that's open. Places to go are a short list on one card (a picture, a name,
+a quiet line, what's waiting, an arrow) and not a box each: Learn fits on one screen, and so does the choice of
+who to play. Settings are a row each, in groups. On a wider screen the same things are cards side by side, as
+before.
+
+On a page with a board, the board stays where it is and the
 panel under it scrolls, so what the coach says is read with the position still in view; the board gives up a
 little of its size when it has to, so that the panel always has room for a few lines. The title is one row, the
 taken pieces share a row, and the button for what to do next stays at the foot of the panel. A page with
-something on its board has the whole screen: the tabs along the bottom make way, and the arrow beside the title
-goes back to them. A puzzle is laid out to be solved without scrolling: what's asked and your rating in one
+something on its board has the whole screen: the tabs make way, and the arrow beside the title goes back to
+them. A puzzle is laid out to be solved without scrolling: what's asked and your rating in one
 row, the buttons (a move back, a move on, a hint, the next puzzle) always in view, and its settings behind the
 cog. A list to choose
 from (the openings, your mistakes) has the whole page until something is on the board. On a small phone with the

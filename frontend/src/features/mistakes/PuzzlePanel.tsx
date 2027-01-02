@@ -70,7 +70,7 @@ export function PuzzlePanel(props: PuzzlePanelProps) {
   const { puzzles, opening, onNext, onReload, onOpen, onClose, onPreview } = props
   const { summary, list, listError, puzzle, loading, failed } = puzzles
   return (
-    <section className="puzzles" aria-label="Puzzles from your mistakes">
+    <section className={`puzzles ${puzzle ? '' : 'tactics-start'}`} aria-label="Puzzles from your mistakes">
       <div className="review-head">
         <h2>Learn from your mistakes</h2>
         {(puzzle || opening) && <button onClick={onClose}>All puzzles</button>}
@@ -105,7 +105,7 @@ export function PuzzlePanel(props: PuzzlePanelProps) {
                 </button>
               </div>
             )}
-            <ol className="moments">
+            <ol className="moments puzzle-list">
               {list.map((p) => {
                 const meta = GRADE_META[p.grade]
                 const due = new Date(p.due).getTime() <= Date.now()
@@ -116,7 +116,7 @@ export function PuzzlePanel(props: PuzzlePanelProps) {
                         {meta.symbol}
                       </span>
                       <strong>{p.color === 'white' ? 'White' : 'Black'} to move</strong>
-                      {cameFrom(p) && <span className="muted">· {cameFrom(p)}</span>}
+                      {cameFrom(p) && <span className="muted puzzle-from">{cameFrom(p)}</span>}
                     </button>
                     <p className="muted">
                       <MoveRefText
@@ -126,8 +126,10 @@ export function PuzzlePanel(props: PuzzlePanelProps) {
                         // The board faces the side to move in that puzzle.
                         onPreview={(m) => onPreview(m && { ...m, orientation: p.color })}
                       />{' '}
-                      {due ? <strong className="due-now">Due now</strong> : `Next review ${fromNow(p.due)}`}
-                      {p.streak >= MASTERED_STREAK && ' · mastered'}
+                      <span className="puzzle-when">
+                        {due ? <strong className="due-now">Due now</strong> : `Back ${fromNow(p.due)}`}
+                        {p.streak >= MASTERED_STREAK && ' · mastered'}
+                      </span>
                     </p>
                   </li>
                 )

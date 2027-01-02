@@ -1,5 +1,10 @@
 /* Fundamentals lessons and board-vision drills. */
 
+/* The shorter wording a phone's lists have room for */
+.lessons-short {
+  display: none;
+}
+
 /* What to do next, above the path */
 .lessons-next {
   display: grid;
@@ -579,8 +584,45 @@
 }
 
 @media (max-width: 760px) {
+  /* Fundamentals: what's next with its button beside it, then the lessons of each part as rows on one card. */
+  .page:has(> .lessons-next) {
+    gap: 18px;
+  }
   .lessons-next {
-    grid-template-columns: 1fr;
+    gap: 4px 14px;
+    padding: 12px 16px;
+  }
+  .lessons-next p {
+    font-size: 0.88rem;
+  }
+  .lessons-next h2 {
+    font-size: 1.12rem;
+  }
+  .lessons-next .btn {
+    min-height: 44px;
+    padding: 0 18px;
+    font-size: 1rem;
+  }
+  .lessons-total {
+    margin-top: 6px;
+    font-size: 0.82rem;
+  }
+  .lessons-stop .lessons-long,
+  .lessons-drill .lessons-long {
+    display: none;
+  }
+  .lessons-short {
+    display: inline;
+  }
+  .lessons-part > h2 {
+    margin: 0 0 8px;
+    font-size: 1.06rem;
+  }
+  .lessons-path {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
   }
   .lessons-actions .btn.primary {
     flex: 1;
@@ -619,11 +661,138 @@
     background: var(--surface);
     border-top: 1px solid var(--line);
   }
+  /* A drill before it starts: Start stays in view at the foot of the panel, with the rules scrolling under it. */
+  .lessons-ready {
+    gap: 12px;
+  }
+  .lessons-ready h2 {
+    font-size: 1.12rem;
+  }
+  .lessons-ready > .btn.primary {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    /* Hides the rules behind it, down to the panel's edge. */
+    box-shadow: 0 0 0 10px var(--surface), 0 30px 0 10px var(--surface);
+  }
   .lessons-ask {
     font-size: 1.25rem;
   }
-  .lessons-stop {
+  .lessons-stop:not(:last-child)::before {
+    display: none;
+  }
+  /* The whole row is the link: its number lies on top of it, and lets a finger through. */
+  .lessons-node {
+    position: absolute;
+    top: 50%;
+    left: 14px;
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    transform: translateY(-50%);
+    background: none;
+    font-size: 0.8rem;
+    pointer-events: none;
+  }
+  .lessons-stop a {
+    position: relative;
+    justify-content: center;
+    gap: 0;
+    min-height: 58px;
+    padding: 9px 36px 9px 54px;
+    border-radius: 0;
+    line-height: 1.35;
+  }
+  .lessons-stop a:hover {
+    background: none;
+  }
+  .lessons-stop a:active {
+    background: var(--raised);
+  }
+  .lessons-stop + .lessons-stop a {
+    border-top: 1px solid var(--line);
+  }
+  /* The same arrow as the other lists have (.as-rows). */
+  .lessons-stop a::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 17px;
+    width: 8px;
+    height: 8px;
+    border: solid var(--muted);
+    border-width: 2px 2px 0 0;
+    opacity: 0.6;
+    transform: translateY(-50%) rotate(45deg);
+  }
+  .lessons-stop strong {
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+  .lessons-stop .muted {
+    font-size: 0.88rem;
+  }
+  .lessons-stop small {
+    margin: 0;
+    font-size: 0.8rem;
+  }
+
+  /* A lesson not begun yet: how long it takes is at the end of its first line. */
+  .lessons-stop:not(.done, .begun) a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    column-gap: 10px;
+  }
+  .lessons-stop:not(.done, .begun) small {
+    grid-area: 1 / 2;
+    line-height: 1.55;
+  }
+  .lessons-stop:not(.done, .begun) .muted {
+    grid-column: 1 / -1;
+  }
+
+  /* Board vision: each drill is a row on one card (.as-rows), its level at the end of its first line. */
+  .lessons-drill.card {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 0 14px;
+    min-height: 62px;
+    padding: 10px 36px 10px 16px;
+    line-height: 1.35;
+  }
+  .lessons-drill-head {
+    display: contents;
+  }
+  .lessons-drill-head > .icon {
+    grid-area: 1 / 1 / span 3;
+    align-self: center;
+    width: 22px;
+    height: 22px;
+  }
+  .lessons-drill h2 {
+    grid-area: 1 / 2;
+    font-size: 1.06rem;
+  }
+  .lessons-drill-foot {
+    grid-area: 1 / 3;
     gap: 8px;
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .lessons-drill .lessons-dots {
+    display: none;
+  }
+  .lessons-drill > p {
+    grid-area: 2 / 2 / auto / span 2;
+    font-size: 0.88rem;
+  }
+  .lessons-drill .chip {
+    grid-area: 3 / 2;
+    justify-self: start;
+    margin-top: 5px;
+    font-size: 0.78rem;
   }
   .lessons-score {
     margin-top: 0;

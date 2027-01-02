@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from 'react'
-import { Link } from '../router'
+import { Link, useRoute } from '../router'
 import { Icon, type IconName } from './icons'
 import { useTitle } from './title'
 
@@ -48,15 +48,20 @@ export function Page({ title, intro, back, actions, children }: {
   children: ReactNode
 }) {
   useTitle(title)
+  const { parts } = useRoute()
+  // On a phone there's no bar above the page: its title is the top of the screen, with the way to Settings beside
+  // it on the pages the tabs open (beside a wider screen's menu it isn't shown).
+  const gear = !back && parts[0] !== 'settings'
   return (
     <div className="page">
-      <header className="page-head">
+      <header className={`page-head ${gear ? 'has-gear' : ''}`}>
         <div>
           {back && <BackLink {...back} />}
           <h1>{title}</h1>
           {intro && <p className="page-intro">{intro}</p>}
         </div>
         {actions && <div className="page-actions">{actions}</div>}
+        {gear && <Link to="/settings" className="page-gear" title="Settings" aria-label="Settings"><Icon name="gear" size={21} /></Link>}
       </header>
       {children}
     </div>
@@ -99,9 +104,10 @@ export function Card({ to, onClick, className = '', style, children, label }: {
   return <div className={look} style={style}>{children}</div>
 }
 
-/** Cards side by side, as many to a row as fit. */
-export function Grid({ min = 260, children }: { min?: number; children: ReactNode }) {
-  return <div className="card-grid" style={{ '--min': `${min}px` } as CSSProperties}>{children}</div>
+/** Cards side by side, as many to a row as fit. With `rows`, on a phone they're one list on a single card instead:
+ * for cards that are each a place to go. */
+export function Grid({ min = 260, rows = false, children }: { min?: number; rows?: boolean; children: ReactNode }) {
+  return <div className={`card-grid ${rows ? 'as-rows' : ''}`} style={{ '--min': `${min}px` } as CSSProperties}>{children}</div>
 }
 
 export function Stat({ label, value, note }: { label: ReactNode; value: ReactNode; note?: ReactNode }) {
@@ -186,8 +192,48 @@ export function Empty({ icon, title, children, action }: { icon: IconName; title
   )
 }
 
-export function Loading({ what = 'Loading…' }: { what?: string }) {
-  return <p className="loading" role="status">{what}</p>
+/** Something is on its way. Said in words where there's something particular to say; otherwise a few grey lines
+ * where it will be, which only show if it takes a moment. */
+export function Loading({ what }: { what?: string }) {
+  if (what) return <p className="loading" role="status">{what}</p>
+  return (
+    <div className="loading lines" role="status" aria-label="Loading">
+      <span /><span /><span />
+    </div>
+  )
+}
+
+/** Places to go, one under another on a single card. */
+export function Rows({ label, children }: { label?: string; children: ReactNode }) {
+  return <div className="rows" role="list" aria-label={label}>{children}</div>
+}
+
+/** One of them: a picture, what it is, a line about it, and on the right what's waiting there. With neither `to` nor
+ * `onClick` it's only a line to read. */
+export function Row({ to, onClick, icon, title, note, aside, className = '' }: {
+  to?: string
+  onClick?: () => void
+  icon?: IconName
+  title: ReactNode
+  note?: ReactNode
+  aside?: ReactNode
+  className?: string
+}) {
+  const look = `row ${icon ? 'has-icon' : ''} ${className}`
+  const inside = (
+    <>
+      {icon && <span className="row-icon"><Icon name={icon} size={22} /></span>}
+      <span className="row-text">
+        <strong>{title}</strong>
+        {note && <span>{note}</span>}
+      </span>
+      {aside && <span className="row-aside">{aside}</span>}
+      {(to || onClick) && <Icon name="right" size={15} className="row-go" />}
+    </>
+  )
+  if (to) return <Link to={to} className={look} role="listitem">{inside}</Link>
+  if (onClick) return <button type="button" onClick={onClick} className={look} role="listitem">{inside}</button>
+  return <div className={look} role="listitem">{inside}</div>
 }
 
 /** It didn't work: what happened, and trying again. */

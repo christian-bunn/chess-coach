@@ -13,6 +13,12 @@ const howMuch = (task: Task) => (task.amount > 1 ? `${task.done} of ${task.amoun
 
 const minutesLeft = (task: Task) => Math.ceil(task.minutes * (1 - task.done / task.amount))
 
+/** Why a task is there, in two parts: the first sentence, and the rest, which a phone leaves out until it's next. */
+function Why({ text }: { text: string }) {
+  const [, first, rest] = /^(.*?[.!?])(\s+[A-Z0-9].*)$/s.exec(text) ?? [null, text, '']
+  return <span>{first}{rest && <span className="home-task-rest">{rest}</span>}</span>
+}
+
 /** Today's plan: what's done, the next thing with the one big button, and what comes after. */
 export function PlanCard({ plan, playing, onChange }: {
   plan: Plan
@@ -75,7 +81,7 @@ export function PlanCard({ plan, playing, onChange }: {
               <Link to={task.page} className="home-task">
                 <span className="home-task-text">
                   <strong>{task.title}</strong>
-                  {!task.complete && <span>{task.why}</span>}
+                  {!task.complete && <Why text={task.why} />}
                 </span>
                 <span className="home-task-time">{!task.complete && ((task.done > 0 && howMuch(task)) || `${task.minutes} min`)}</span>
               </Link>

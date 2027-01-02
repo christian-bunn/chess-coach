@@ -99,23 +99,25 @@ function Ready({ summary, going, onStart, starting, error }: {
       title={TITLE} back={BACK} taken={false} idle
       board={{ game: START, orientation: 'white', interactive: false, userColor: 'w', lastMove: null, badge: null, arrows: [], onMove: () => {} }}
     >
-      <div className="tactics-panel">
+      <div className="tactics-panel tactics-start">
         <p className="tactics-what">A puzzle always has a winning move in it. A real game doesn’t tell you when there’s one to find.</p>
-        <ul className="tactics-spot">
-          <li>Ten positions from real games. About half of them hold a tactic.</li>
-          <li>Say whether there’s something there, then play your move.</li>
-          <li>If there’s something, find it. If there isn’t, any sound move will do.</li>
-          <li>It doesn’t touch your tactics rating.</li>
-        </ul>
-        <div className="tactics-buttons">
-          <Button variant="primary" size="large" icon="search" onClick={onStart} disabled={starting}>
-            {starting ? 'Choosing the positions…' : going ? 'Carry on' : 'Start'}
-          </Button>
+        <div className="tactics-start-card">
+          <ul className="tactics-spot">
+            <li>Ten positions from real games. About half of them hold a tactic.</li>
+            <li>Say whether there’s something there, then play your move.</li>
+            <li>If there’s something, find it. If there isn’t, any sound move will do.</li>
+            <li>It doesn’t touch your tactics rating.</li>
+          </ul>
+          <div className="tactics-buttons">
+            <Button variant="primary" size="large" icon="search" onClick={onStart} disabled={starting}>
+              {starting ? 'Choosing the positions…' : going ? 'Carry on' : 'Start'}
+            </Button>
+          </div>
+          {starting && !going && <p className="muted" role="status">The engine is making sure the quiet ones are quiet. The first round can take half a minute.</p>}
+          {error && <Failed error={error} onRetry={onStart} />}
+          {going && summary?.answered != null && <p className="muted">You’ve answered {summary.answered} of {summary.of} in this round.</p>}
+          {last && <p className="muted">Your last round: {last.right} of {last.of} right.</p>}
         </div>
-        {starting && !going && <p className="muted" role="status">The engine is making sure the quiet ones are quiet. The first round can take half a minute.</p>}
-        {error && <Failed error={error} onRetry={onStart} />}
-        {going && summary?.answered != null && <p className="muted">You’ve answered {summary.answered} of {summary.of} in this round.</p>}
-        {last && <p className="muted">Your last round: {last.right} of {last.of} right.</p>}
       </div>
     </BoardStage>
   )

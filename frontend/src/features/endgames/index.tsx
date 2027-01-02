@@ -18,7 +18,7 @@ function Path() {
     <Page
       title="Endgames"
       back={{ to: '/learn', label: 'Learn' }}
-      intro="Each one is a skill you play out against the engine. Work down the path: the first ones make the later ones easier."
+      intro="Play each one out against the engine. Work down the list: the first ones make the later ones easier."
     >
       {error && <Failed error={error} onRetry={again} />}
       {!path && !error && <Loading />}
@@ -72,6 +72,7 @@ function Path() {
 
 function Step({ drill, next }: { drill: DrillCard; next: boolean }) {
   const { progress } = drill
+  const goal = drill.goal === 'win' ? 'Win it' : 'Hold the draw'
   const state = progress.is_due ? 'due' : progress.wins > 0 ? 'done' : next ? 'next' : ''
   return (
     <li className={`endgames-step ${state}`}>
@@ -83,9 +84,15 @@ function Step({ drill, next }: { drill: DrillCard; next: boolean }) {
         <span className="endgames-step-text">
           <strong>{drill.title}</strong>
           <span className="endgames-chips">
-            <Chip tone={drill.goal === 'win' ? 'plain' : 'info'}>{drill.goal === 'win' ? 'Win it' : 'Hold the draw'}</Chip>
-            {drill.stretch && <Chip>A stretch</Chip>}
+            <span className="endgames-kind">
+              <Chip tone={drill.goal === 'win' ? 'plain' : 'info'}>{goal}</Chip>
+              {drill.stretch && <Chip>A stretch</Chip>}
+            </span>
             <Standing progress={progress} />
+          </span>
+          {/* On a phone, the same in one quiet line. */}
+          <span className="endgames-step-note">
+            {[goal, drill.stretch && 'a stretch', progress.best_moves !== null && `best: ${countMoves(progress.best_moves)}`].filter(Boolean).join(' · ')}
           </span>
           {progress.best_moves !== null && <span className="endgames-quickest">Quickest win: {countMoves(progress.best_moves)}</span>}
         </span>

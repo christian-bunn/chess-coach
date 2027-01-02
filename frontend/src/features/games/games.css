@@ -241,12 +241,123 @@
   .games-fields {
     width: 100%;
   }
-  .games-opening,
-  .games-when {
-    font-size: 0.84rem;
+  .games {
+    gap: 12px;
+  }
+  /* Finding a game: the search across the top, how it went under it, and the rest two to a line. */
+  .games-narrow {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .games-narrow > input,
+  .games-narrow > .tabs {
+    grid-column: 1 / -1;
+  }
+  .games-narrow > .tabs button {
+    flex: 1;
+  }
+  .games-narrow > .tabs button,
+  .games-narrow > input,
+  .games-narrow > select {
+    min-height: 44px;
+  }
+  .games-narrow > select {
+    min-width: 0;
+    border-color: transparent;
+    text-overflow: ellipsis;
+  }
+  .games-narrow > [role='status'] {
+    padding-left: 4px;
+    font-size: 0.88rem;
+  }
+  /* Who, the opening and when, one under another, each with the width to be read; the accuracy beside them all. */
+  .games-list li {
+    contain-intrinsic-size: auto 76px;
+  }
+  .games-row {
+    grid-template-areas: 'outcome who accuracy arrow' 'outcome opening accuracy arrow' 'outcome when accuracy arrow';
+    grid-template-columns: 30px minmax(0, 1fr) auto 16px;
+    padding: 9px 12px 9px 14px;
+    line-height: 1.35;
+  }
+  .games-row > .icon {
+    width: 15px;
+    height: 15px;
+    opacity: 0.65;
+  }
+  .games-row .games-accuracy {
+    line-height: 1.2;
+  }
+  .games-row .games-accuracy small {
+    font-size: 0.76rem;
+  }
+  .games-row .games-accuracy b + small {
+    display: block;
+  }
+  .games-row .games-opening {
+    font-size: 0.88rem;
+  }
+  .games-row .games-when {
+    font-size: 0.8rem;
+    text-align: left;
+  }
+  .games-queue {
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  /* Bringing them in */
+  .games-import {
+    padding: 14px;
+  }
+  .games-import,
+  .games-import form {
+    gap: 14px;
+  }
+  .games-import > .tabs,
+  .games-import form > .btn {
+    align-self: stretch;
+  }
+  .games-import > .tabs button {
+    flex: 1;
+    min-height: 44px;
+  }
+  .games-fields {
+    gap: 12px;
+  }
+  .games-import fieldset {
+    gap: 0 18px;
+  }
+  .games-import form > .muted {
+    font-size: 0.88rem;
+    line-height: 1.4;
   }
   .games-tick {
-    min-height: 42px;
+    min-height: 44px;
+  }
+  /* Nothing can be dropped on a phone, so there's no box to drop it in. */
+  .games-drop {
+    padding: 0;
+    border: 0;
+  }
+  .games-practise {
+    gap: 14px;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .games-practise p {
+    font-size: 0.88rem;
+    line-height: 1.4;
+  }
+  .games-practise .switch {
+    position: relative;
+  }
+  .games-practise .switch::before {
+    content: '';
+    position: absolute;
+    inset: -9px -6px;
   }
 }
 .games-delete {

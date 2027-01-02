@@ -781,6 +781,11 @@
   .stage.full .stage-panel {
     padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
   }
+  /* With the tabs floating under it, it's a card that ends above them. */
+  .stage:not(.full) .stage-panel {
+    border-bottom: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
   .move {
     min-height: 34px;
   }

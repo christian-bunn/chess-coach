@@ -86,7 +86,7 @@ export default function HomePage() {
           <HomeScreenTip />
           <FeedbackLink />
         </div>
-        <aside className="home-side">
+        <aside className="home-side as-rows">
           {playing && !gameIsNext && (
             <div className="card home-game">
               <h3>Your game is waiting</h3>
@@ -152,6 +152,7 @@ const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
 
 /** `today` is its place in the week, 0 for Monday. */
 function StreakCard({ streak, week, today }: { streak: Streak; week: Week; today: number }) {
+  const timed = week.minutes > 0 && week.minutes_goal > 0
   return (
     <div className="card home-streak">
       <div className="home-streak-count">
@@ -176,9 +177,11 @@ function StreakCard({ streak, week, today }: { streak: Streak; week: Week; today
           </li>
         ))}
       </ol>
-      {!streak.today && <p className="muted home-week-goal">{week.text}</p>}
-      {week.minutes > 0 && week.minutes_goal > 0 && (
-        <p className="muted home-week-goal">About {week.minutes} of {week.minutes_goal} minutes this week.</p>
+      {(!streak.today || timed) && (
+        <p className="muted home-week-goal">
+          {!streak.today && week.text}
+          {timed && ` About ${week.minutes} of ${week.minutes_goal} minutes${streak.today ? ' this week' : ''}.`}
+        </p>
       )}
     </div>
   )
@@ -196,7 +199,7 @@ function Rating({ name, now, days, none }: { name: string; now: RatingNow; days:
           <strong>{now.rating}</strong>
           {now.change !== null && (
             <span className={change > 0 ? 'up' : 'muted'}>
-              {change > 0 ? `up ${change}` : change < 0 ? `down ${-change}` : 'steady'} in the last {days} days
+              {change > 0 ? `up ${change}` : change < 0 ? `down ${-change}` : 'steady'} in {days} days
             </span>
           )}
         </>

@@ -49,7 +49,7 @@ export function Milestones({ milestones }: { milestones: Milestone[] }) {
   const steps = nextSteps(milestones)
   const inGroup = (m: Milestone) => steps.filter((s) => s.group === m.group).indexOf(m)
   const closest = [...steps].sort((a, b) => b.fraction - a.fraction || inGroup(a) - inGroup(b))
-  const show = (list: Milestone[]) => <Grid min={300}>{list.map((m) => <One key={m.id} milestone={m} />)}</Grid>
+  const show = (list: Milestone[]) => <Grid min={300} rows>{list.map((m) => <One key={m.id} milestone={m} />)}</Grid>
   return (
     <Section title="Milestones" aside={<span className="muted">{reached.length} of {milestones.length} reached</span>}>
       {all ? GROUPS.map((g) => (
@@ -80,7 +80,7 @@ export function Milestones({ milestones }: { milestones: Milestone[] }) {
           )}
         </>
       )}
-      <div><Button icon={all ? undefined : 'layers'} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${milestones.length}`}</Button></div>
+      <div className="progress-all"><Button icon={all ? undefined : 'layers'} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${milestones.length}`}</Button></div>
     </Section>
   )
 }

@@ -14,6 +14,7 @@ import { Button, Callout, Card, Chip, Failed, Grid, Icon, Loading, Page, Progres
 import { visionApi, type VisionDrill, type VisionQuestion } from './api'
 import { useKeys } from './keys'
 import './lessons.css'
+import { firstSentence } from './sentence'
 import { halfTyped, typeKey } from './typed'
 import { useFetched } from './useFetched'
 import { useApp } from '../../state'
@@ -37,12 +38,12 @@ function Drills() {
   return (
     <Page
       title="Board vision" back={{ to: '/learn', label: 'Learn' }}
-      intro="A few minutes of short questions. The better you see the board, the fewer pieces you leave to be taken."
+      intro="The better you see the board, the fewer pieces you leave to be taken."
     >
       {error && <Failed error={error} onRetry={again} />}
       {!value && !error && <Loading />}
       {value && (
-        <Grid min={300}>
+        <Grid min={300} rows>
           {value.drills.map((d) => {
             const best = d.best[String(d.level)]
             return (
@@ -52,7 +53,10 @@ function Drills() {
                   {d.id === value.next && <Chip tone="accent">{d.runs ? 'Try this next' : 'Start here'}</Chip>}
                 </div>
                 <h2>{d.title}</h2>
-                <p>{d.why}</p>
+                <p>
+                  <span className="lessons-long">{d.why}</span>
+                  <span className="lessons-short">{firstSentence(d.how)}</span>
+                </p>
                 <div className="lessons-drill-foot">
                   <Dots level={d.level} of={value.levels} />
                   <span>Level {d.level}</span>

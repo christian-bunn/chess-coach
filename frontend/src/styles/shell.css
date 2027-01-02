@@ -169,7 +169,6 @@ button.nav-link {
     transform: translateY(10px);
   }
 }
-.topbar,
 .tabbar {
   display: none;
 }
@@ -217,12 +216,15 @@ button.nav-link {
 @media (max-width: 760px) {
   :root {
     --nav-width: 0px;
-    /* The bar of tabs at the bottom, with the room an iPhone's home bar needs under it. */
-    --tabbar: calc(52px + max(4px, env(safe-area-inset-bottom, 0px) - 12px));
+    /* The tabs float over the foot of the page. What's under them: a little, or most of a phone's home bar. */
+    --tab-foot: max(10px, env(safe-area-inset-bottom, 0px) - 14px);
+    /* The room they take from a page that has to stay clear of them: the bar, the gap above it, and what's under. */
+    --tabbar: calc(54px + 6px + var(--tab-foot));
   }
   .shell {
+    position: relative;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
     /* Clear of the clock and the notch when it's opened from the Home Screen, and of the notch when the phone is on
        its side. */
     padding: var(--safe-top) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
@@ -241,15 +243,11 @@ button.nav-link {
   .sidebar {
     display: none;
   }
-  /* Each in its own row by name: the top bar isn't always there. */
-  .topbar {
-    grid-row: 1;
-  }
+  /* A page scrolls under the tabs, and its last line stops clear of them. A page with a board doesn't scroll: it
+     ends above them. */
   .content {
-    grid-row: 2;
-  }
-  .tabbar {
-    grid-row: 3;
+    grid-row: 1;
+    padding-bottom: var(--tabbar);
   }
   .just-done {
     right: 12px;
@@ -261,56 +259,71 @@ button.nav-link {
     top: calc(var(--safe-top) + 48px);
     bottom: auto;
   }
-  .topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 46px;
-    padding: 0 6px 0 12px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--line);
-  }
-  /* A page with a board has its own title where this would be, and needs the room. */
-  .shell:has(.stage) .topbar {
-    display: none;
-  }
-  /* One that was reached from another page, with something on its board, has the whole screen: the tabs make way
-     too, and the arrow beside its title goes back to them. (Play and Analyse are tabs themselves, and keep them.) */
+  /* One that was reached from another page, with something on its board, has the whole screen: the tabs make way,
+     and the arrow beside its title goes back to them. (Play and Analyse are tabs themselves, and keep them.) */
   .shell:has(.stage.full) .tabbar {
     display: none;
   }
-  .topbar .brand {
-    padding: 0;
-    font-size: 1rem;
-  }
-  .topbar .logo {
-    width: 26px;
-    height: 26px;
+  .shell:has(.stage.full) .content {
+    padding-bottom: 0;
   }
   .tabbar {
+    position: absolute;
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    bottom: var(--tab-foot);
+    z-index: 40;
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    align-items: start;
-    height: var(--tabbar);
-    padding: 3px 4px 0;
-    background: var(--surface);
-    border-top: 1px solid var(--line);
+    grid-template-columns: repeat(var(--tabs), minmax(0, 1fr));
+    align-items: center;
+    height: 54px;
+    padding: 0 5px;
+    border-radius: 999px;
+    /* Seen through a little, so a page going under it can be told is there. */
+    background: color-mix(in srgb, var(--raised) 82%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: blur(18px) saturate(1.5);
+    box-shadow: 0 10px 28px rgba(5, 2, 8, 0.45), inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
+  }
+  /* What's under the open tab. It slides across when another is opened. */
+  .tabbar::before {
+    content: '';
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    left: 5px;
+    width: calc((100% - 10px) / var(--tabs));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+    transform: translateX(calc(var(--at) * 100%));
+    transition: transform 0.34s cubic-bezier(0.3, 1.25, 0.5, 1), opacity 0.2s;
+  }
+  .tabbar.nowhere::before {
+    opacity: 0;
   }
   .tabbar .nav-link {
     flex-direction: column;
-    gap: 0;
-    height: 48px;
-    padding: 5px 0 0;
-    font-size: 0.68rem;
-    -webkit-tap-highlight-color: transparent;
+    justify-content: center;
+    gap: 1px;
+    height: 44px;
+    padding: 0;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.005em;
+    transition: color 0.18s, transform 0.12s;
   }
+  .tabbar .nav-link:hover,
   .tabbar .nav-link.active {
     background: none;
+  }
+  .tabbar .nav-link:active {
+    transform: scale(0.94);
   }
   .tabbar .nav-link em,
   .tabbar .nav-live {
     position: absolute;
-    top: 0;
+    top: 1px;
     left: calc(50% + 7px);
     margin: 0;
   }

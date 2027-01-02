@@ -15,6 +15,7 @@ import { playApi } from '../play/api'
 import { useCoachGame } from '../play/useCoachGame'
 import { useKeys } from '../tactics/useKeys'
 import { PuzzlePanel } from './PuzzlePanel'
+import '../tactics/tactics.css'
 import './mistakes.css'
 
 const LIST = '/tactics/mistakes'

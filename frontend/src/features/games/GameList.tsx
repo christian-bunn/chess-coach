@@ -85,7 +85,7 @@ export function GameList({ games, drawnTo = 0 }: { games: GameSummary[]; drawnTo
   const filtered = result !== 'all' || colour !== 'both' || from !== 'all' || speed !== 'any' || mode !== 'any' || text !== ''
   return (
     <>
-      <div className="games-filters">
+      <div className="games-filters games-narrow">
         <input
           type="search" placeholder="Opponent or opening" aria-label="Find by opponent or opening" value={text}
           onChange={(e) => narrow('q', e.target.value, '')}

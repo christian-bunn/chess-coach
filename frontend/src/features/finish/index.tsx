@@ -23,7 +23,7 @@ function List() {
     <Page
       title="Finish it off"
       back={{ to: '/tactics', label: 'Tactics' }}
-      intro="Positions from your own games where you were winning and didn't win. Play each one out against a bot until you do."
+      intro="Positions from your own games where you were winning and didn't win. Play them out against a bot until you do."
     >
       {error && <Failed error={error} onRetry={again} />}
       {!found && !error && <Loading />}
@@ -46,7 +46,7 @@ function Drills({ found: { drills, summary }, next }: { found: DrillList; next: 
   const coming = drills.filter((d) => !d.is_due && !d.mastered)
   return (
     <>
-      <div className="card endgames-next">
+      <div className="card endgames-next finish-due">
         <div>
           <h2>{next ? `${summary.due} due now` : 'Nothing due right now'}</h2>
           <p className="muted">

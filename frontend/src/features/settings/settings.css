@@ -1,0 +1,129 @@
+/* Settings: groups of rows, each row a setting with its control. */
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+.settings-group {
+  display: flex;
+  flex-direction: column;
+}
+/* On a desktop the lines between rows are a section's own gap apart. */
+@media (min-width: 761px) {
+  .settings-group {
+    gap: 14px;
+  }
+}
+
+@media (max-width: 760px) {
+  .settings {
+    gap: 20px;
+  }
+  .settings .section {
+    gap: 8px;
+  }
+  .settings .section-head {
+    padding-left: 4px;
+  }
+  .settings .section-head h2 {
+    font-size: 1.02rem;
+    color: var(--muted);
+  }
+  /* A group is one card. ("Your practice" comes from Home's own file, with its rows in a plain box.) */
+  .settings .section > div:has(> .setting-row) {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .settings .setting-row {
+    flex-wrap: nowrap;
+    gap: 4px 14px;
+    min-height: 54px;
+    padding: 9px 14px;
+  }
+  .settings .setting-row:first-child {
+    border-top: 0;
+  }
+  .settings .setting-row strong {
+    font-weight: 600;
+  }
+  .settings .setting-row p {
+    font-size: 0.88rem;
+    line-height: 1.38;
+  }
+  .settings .setting-row > div:first-child {
+    min-width: 0;
+    line-height: 1.35;
+  }
+  /* Anything wider than a switch sits beside the name, and the line about it runs under both. */
+  .settings .setting-row:not(:has(.switch)) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .settings .setting-row:not(:has(.switch)) > div:first-child {
+    display: contents;
+  }
+  .settings .setting-row:not(:has(.switch)) p {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .settings .setting-row:not(:has(.switch)) > :last-child {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+  }
+  .settings .setting-row.wide > :last-child {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    margin-top: 4px;
+  }
+  .settings .setting-row.wide .tabs button {
+    flex: 1;
+  }
+  .settings .setting-row .tabs button,
+  .settings .setting-row select,
+  .settings .setting-row .btn {
+    min-height: 44px;
+  }
+  .settings .setting-row .tabs button {
+    padding-inline: 0.55em;
+  }
+  .settings .setting-row select {
+    min-width: 0;
+    padding-left: 0.5em;
+    border-color: transparent;
+    text-overflow: ellipsis;
+  }
+  /* A finger gets more than the switch itself to aim at. */
+  .settings .switch {
+    position: relative;
+  }
+  .settings .switch::before {
+    content: '';
+    position: absolute;
+    inset: -9px -6px;
+  }
+  .settings .board-swatches {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .settings .board-swatches button {
+    gap: 5px;
+    padding: 5px;
+    border-color: transparent;
+    background: none;
+  }
+  .settings .board-swatches button.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .settings .board-swatches button > span {
+    width: 100%;
+  }
+}

@@ -133,6 +133,20 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
+/* The choices themselves: on a phone they're rows on a card of their own. */
+.play-who,
+.play-options {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+/* A phone says these in its own way; a wider screen has them on the cards and the buttons. */
+.play-who-about,
+.play-bot-style,
+.play-mode-about,
+.play-times-list {
+  display: none;
+}
 .play-chosen {
   display: flex;
   align-items: center;
@@ -496,39 +510,235 @@
 }
 @media (max-width: 760px) {
   .play-bots {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
+  /* A bot is a face, a name and a rating. The rest about it is on the card under them, once it's chosen. */
   .play-bot {
-    padding: 10px;
+    justify-content: center;
+    min-height: 56px;
+    padding: 8px;
+    border-radius: 12px;
+  }
+  .play-bot:not(.chosen) {
+    border-color: transparent;
+  }
+  .play-bot:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
   .play-bot-head {
-    gap: 9px;
+    gap: 8px;
   }
-  .play-bot-about {
-    font-size: 0.84rem;
+  .play-bot-head .play-avatar {
+    width: 36px;
+    height: 36px;
+  }
+  .play-bot-head > span:not(.chip) {
+    min-width: 0;
+  }
+  .play-bot-head strong {
+    font-size: 1rem;
+  }
+  .play-bot-rating {
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+  .play-bot-style {
+    display: inline;
+  }
+  .play-bot-about,
+  .play-bot-record {
+    display: none;
+  }
+  .play-bot-head .chip {
+    top: -7px;
+    right: 8px;
+    padding: 0 8px;
+    font-size: 0.7rem;
+  }
+  /* The rating on one line, close under the title. */
+  .page-head:has(.play-rating) {
+    gap: 4px;
+  }
+  .play-rating .stat {
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 0 6px;
+  }
+  .play-rating .stat-value {
+    font-size: 1.05rem;
+  }
+  .play-waiting {
+    margin-bottom: 0;
   }
   /* One column of loose parts, so that the button to start can stay in reach the whole way down. */
   .play-setup {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 18px;
+    gap: 14px;
   }
   .play-choices {
     display: contents;
   }
-  .play-times button {
-    font-size: 0.92rem;
+  .play-who,
+  .play-options {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .play-who {
+    gap: 8px;
+    padding: 12px 14px;
+    font-size: 0.94rem;
+    line-height: 1.4;
+  }
+  .play-who-about {
+    display: block;
+  }
+  .play-chosen {
+    gap: 12px;
+    line-height: 1.3;
+  }
+  .play-chosen .play-avatar {
+    width: 40px;
+    height: 40px;
+  }
+  .play-chosen h2 {
+    font-size: 1.1rem;
+  }
+  .play-tip {
+    font-size: inherit;
+    line-height: inherit;
+  }
+  /* A row each: what it is on the left, the choice on the right, and a quiet line under both. */
+  .play-options {
+    gap: 0;
+  }
+  .play-options > * {
+    padding: 8px 14px;
+  }
+  .play-options > * + * {
+    border-top: 1px solid var(--line);
+  }
+  .play-choice {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+  }
+  .play-choice > :not(h3, .tabs, select) {
+    width: 100%;
+  }
+  .play-choice h3 {
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--text);
+  }
+  .play-choice select {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 52%;
+    border-color: transparent;
+    text-overflow: ellipsis;
+  }
+  .play-choice .play-fen {
+    width: 100%;
+  }
+  .play-choice .play-mini {
+    width: var(--board-size);
+    margin: 0 auto;
+  }
+  .play-faced {
+    min-height: 44px;
+  }
+  .play-faced .switch {
+    position: relative;
+  }
+  .play-faced .switch::before {
+    content: '';
+    position: absolute;
+    inset: -9px -6px;
+  }
+  .play-options > .play-place {
+    justify-content: flex-start;
+    align-self: stretch;
+    min-height: 52px;
+    border-width: 0;
+    border-radius: 0;
+    color: var(--text);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .play-options > * + .play-place {
+    border-top: 1px solid var(--line);
+  }
+  .play-options > .play-place .icon {
+    color: var(--muted);
+  }
+  /* How much help, side by side; what the chosen one means is the line under them. */
+  .play-modes {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    padding: 3px;
+    border-radius: 11px;
+    background: var(--raised);
+  }
+  .play-modes button,
+  .play-modes button.active {
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--muted);
+    font-size: 0.94rem;
+  }
+  .play-modes button.active {
+    background: var(--surface);
+    color: var(--text);
+  }
+  .play-modes button .icon {
+    width: 16px;
+    height: 16px;
+  }
+  .play-modes strong {
+    font-weight: 550;
+  }
+  .play-modes small,
+  .play-times {
+    display: none;
+  }
+  .play-mode-about,
+  .play-times-list {
+    display: block;
+  }
+  .play-choice .tabs button,
+  .play-choice select {
+    min-height: 44px;
+  }
+  /* It stops just above the tabs, and what's behind the tabs is the page's own colour, not the page going by. */
+  .page:has(.play-start) {
+    padding-bottom: 0;
   }
   .play-start {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
     margin: 0 -16px;
-    padding: 10px 16px;
+    padding: 8px 16px 6px;
+    gap: 6px;
     background: var(--bg);
-    border-top: 1px solid var(--line);
+  }
+  .play-start::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: var(--tabbar);
+    background: var(--bg);
   }
   .play-under {
     flex-direction: column;

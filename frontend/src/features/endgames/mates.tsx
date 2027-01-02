@@ -18,7 +18,7 @@ function Patterns() {
     <Page
       title="Checkmates"
       back={{ to: '/learn', label: 'Learn' }}
-      intro="The patterns that finish games. Learn what each one looks like, solve it yourself, then find it in positions from real games."
+      intro="The patterns that finish games. Learn each one, solve it, then find it in positions from real games."
       actions={next && (
         <Button variant="primary" size="large" to={`/learn/mates/${next.id}`}>
           {next.due ? 'Review' : value?.summary.tried ? 'Next' : 'Start'}: {next.title}
@@ -28,7 +28,7 @@ function Patterns() {
       {error && <Failed error={error} onRetry={again} />}
       {!value && !error && <Loading />}
       {value && (
-        <div className="endgames-mates"><Grid min={218}>
+        <div className="endgames-mates"><Grid min={218} rows>
           {value.patterns.map((p) => (
             <Card key={p.id} to={`/learn/mates/${p.id}`} className={`endgames-mate-card ${next?.id === p.id ? 'next' : ''}`}>
               <SmallBoard fen={p.fen} side={p.side} marked={[p.last_move.slice(0, 2), p.last_move.slice(2, 4)]} />
