@@ -31,6 +31,8 @@ export interface BoardProps {
   highlight?: string | null
   /** Squares picked out in colour. */
   marks?: Record<string, Mark>
+  /** Small numbers on the corners of squares: which answer a move drawn to that square belongs to. */
+  labels?: Record<string, { text: string; colour: string }[]>
   /** Tapping a square answers a question instead of moving a piece. */
   onSquare?: (square: string) => void
   /** Told each square the student touches (a click, or picking a piece up), without changing what the touch does. */
@@ -80,6 +82,7 @@ export function Board({
   animate = true,
   highlight = null,
   marks,
+  labels,
   onSquare,
   onTouch,
   coordinates,
@@ -173,6 +176,11 @@ export function Board({
     const top = rank === (orientation === 'white' ? '8' : '1')
     const right = file === (orientation === 'white' ? 'h' : 'a')
     return `square-badge${top ? ' edge-top' : ''}${right ? ' edge-right' : ''}`
+  }
+  /** Where a square is on the board as it's turned: its column and row, from the top left. */
+  const place = (square: string) => {
+    const [file, rank] = [square.charCodeAt(0) - 97, Number(square[1]) - 1]
+    return orientation === 'white' ? { column: file, row: 7 - rank } : { column: 7 - file, row: rank }
   }
   if (premove) {
     style(premove.from, { backgroundColor: PREMOVE })
@@ -274,6 +282,16 @@ export function Board({
           ),
         }}
       />
+      {/* Over the arrows, which are drawn over the squares: a number under an arrow couldn't be read. */}
+      {labels && (
+        <div className="board-labels" aria-hidden>
+          {Object.entries(labels).flatMap(([square, all]) => all.map((label, nth) => {
+            const { column, row } = place(square)
+            const where = { '--column': column, '--row': row, '--nth': nth, background: label.colour } as CSSProperties
+            return <span key={`${square} ${label.text}`} style={where}>{label.text}</span>
+          }))}
+        </div>
+      )}
       {caption && <div className="board-caption">{caption}</div>}
       {promotion && (
         <div className="promotion" role="dialog" aria-label="Choose a piece to promote to">

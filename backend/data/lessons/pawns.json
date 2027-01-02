@@ -90,12 +90,14 @@
     {
      "text": "g4",
      "reply": "Right. It opens holes around your own king, and it can never go back.",
-     "value": "g4"
+     "value": "g4",
+     "move": "g4"
     },
     {
      "text": "a3",
      "reply": "That's harmless. It gives the bishop on c4 a safe square to step back to.",
-     "value": "a3"
+     "value": "a3",
+     "move": "a3"
     }
    ],
    "answer": 0,

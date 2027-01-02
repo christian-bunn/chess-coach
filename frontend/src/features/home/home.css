@@ -472,8 +472,14 @@
   .home-next h3 {
     font-size: 1.16rem;
   }
+  /* As wide as its card, and never wider: a long label ("Carry on with your game") gets less room at its sides,
+     and goes onto two lines before it would stick out. */
   .home-next-go .btn {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 0.8em;
+    font-size: 1.04rem;
+    text-wrap: balance;
   }
   .home-task {
     padding: 6px 8px;

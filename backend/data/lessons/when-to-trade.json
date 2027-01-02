@@ -73,6 +73,9 @@
    "type": "choice",
    "fen": "rnb2rk1/p4ppp/2p5/3n4/1qP5/8/PP2BPPP/RNBQK2R w KQ - 1 13",
    "text": "White to move. You're a pawn up and in check. Which way out also gets you a useful trade?",
+   "arrows": [
+    "b4e1"
+   ],
    "options": [
     {
      "text": "Kf1",
@@ -99,6 +102,10 @@
   {
    "type": "move",
    "fen": "5rk1/pp2R1pp/8/2p3P1/2n2q1P/2Q1R3/PP3n2/2K5 b - - 1 30",
+   "arrows": [
+    "c3g7",
+    "e7g7"
+   ],
    "turns": [
     {
      "prompt": "Black to move. You're ahead, but White threatens checkmate on g7. Stop it in the way that suits you best.",

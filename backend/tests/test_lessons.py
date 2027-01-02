@@ -6,7 +6,7 @@ import chess
 import pytest
 
 from app.lessons import (
-    DATA, RULES, LessonStore, check, exchange, fingerprint, lesson, lesson_for_theme, lessons, next_lesson, parse,
+    DATA, RULES, LessonStore, check, exchange, fingerprint, lesson, lesson_for_theme, lessons, line_kind, next_lesson, parse,
     public_step, rule_squares, solution,
 )
 from app.storage import read_json
@@ -182,6 +182,39 @@ def test_the_checker_notices_mistakes():
     assert problems(data)
     with pytest.raises(ValueError):
         parse({**raw("forks"), "steps": [{"type": "dance", "fen": chess.STARTING_FEN}]})
+    data = raw("forks")
+    data["steps"][0]["arrows"] = ["a1h8"]
+    assert any("arrow a1h8" in p for p in problems(data))
+
+
+def test_a_line_on_the_board_is_true():
+    """What a step draws is checked on the board: a line is an attack, a guard, a move, a look along a line."""
+    board = chess.Board("rnb1k2r/pp2qppp/1b2p3/3P4/P5n1/1N4P1/1P2PPBP/RNBQK2R w KQkq - 1 10")
+    assert line_kind(board, "b6f2") == "attacks" and line_kind(board, "g4f2") == "attacks"
+    assert line_kind(board, "e1f2") == "guards"
+    assert line_kind(board, "e1g1") == "moves" and line_kind(board, "h2h4") == "moves"
+    assert line_kind(board, "g2a8") == "through"  # past its own pawn on d5 and Black's on b7
+    assert line_kind(board, "a4a8") == "heads"
+    # An empty square, a knight that doesn't reach, a pawn going backwards, a rook on a diagonal.
+    assert all(line_kind(board, arrow) is None for arrow in ("f3f2", "b1f2", "a4a2", "a1h8", "e1e1", "e1"))
+    for x in lessons():
+        for i, step in enumerate(x.steps):
+            kinds = [line_kind(chess.Board(step.fen), arrow) for arrow in step.arrows]
+            assert None not in kinds, f"{x.id} step {i}: {step.arrows}"
+            assert len(step.arrows) <= 4, f"{x.id} step {i} draws too much to take in"
+
+
+def test_a_line_never_gives_the_answer_away():
+    for x in lessons():
+        for i, step in enumerate(x.steps):
+            drawn = {arrow[:4] for arrow in step.arrows}
+            if step.type == "move":
+                assert not drawn & {uci[:4] for uci in step.turns[0].accept}, f"{x.id} step {i}"
+            if step.type == "squares":
+                ends = {square for arrow in drawn for square in (arrow[:2], arrow[2:])}
+                assert not ends & set(step.answer) and not set(step.marks) & set(step.answer), f"{x.id} step {i}"
+            if step.type == "choice":
+                assert not drawn & {o.move[:4] for o in step.options if o.move}, f"{x.id} step {i}"
 
 
 # --------------------------------------------------------------------------------------------- progress

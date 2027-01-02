@@ -1,11 +1,14 @@
-import { useMemo } from 'react'
+import type { Square } from 'chess.js'
+import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import type { Arrow } from 'react-chessboard'
-import { BEST_ARROW, MOVE_ARROW, THREAT_ARROW } from '../../board/arrows'
+import { BEST_ARROW, MOVE_ARROW, SPENT_ARROW, THREAT_ARROW, choiceArrow, choiceColour } from '../../board/arrows'
 import type { BoardProps, Mark } from '../../board/Board'
 import { BoardStage } from '../../board/BoardStage'
 import { gameFrom, squaresOf } from '../../board/game'
 import { analyseAddress } from '../../board/links'
+import { usePieces } from '../../board/pieces'
 import { useMoveKeys } from '../../board/useMoveKeys'
+import { inWords } from '../../board/words'
 import { navigate } from '../../router'
 import { Button, Callout, Failed, Icon, Loading, Page } from '../../ui'
 import { lessonsApi, type Lesson } from './api'
@@ -24,6 +27,8 @@ export function LessonPage({ id }: { id: string }) {
 }
 
 const arrow = (uci: string, color: string): Arrow => ({ startSquare: uci.slice(0, 2), endSquare: uci.slice(2, 4), color })
+/** An answer that's a move and nothing else: "Qg7#" for Qg7#, but not "Yes, Nxe5". */
+const plain = (text: string, san: string) => text.replace(/[+#]/g, '') === san.replace(/[+#]/g, '')
 
 function Player({ lesson }: { lesson: Lesson }) {
   const run = useLesson(lesson)
@@ -31,12 +36,23 @@ function Player({ lesson }: { lesson: Lesson }) {
   const { phase } = attempt
   const game = useMemo(() => gameFrom(attempt.line, step.fen), [attempt.line, step.fen])
   const last = attempt.line.at(-1)
+  const pieces = usePieces()
+  const options = step.type === 'choice' ? step.options : []
+  // An answer that's a move is said in words too, and drawn on the board: "Qh5" alone means little to a beginner.
+  const said = useMemo(() => options.map((option) => (option.move ? inWords(step.fen, option.move) : null)), [step])
+  /** Every answer is a move and nothing more ("Nf3"), so they're laid side by side, each with its piece. */
+  const cards = options.length > 0 && options.every((option, i) => said[i] && plain(option.text, said[i].san))
 
   const marks: Record<string, Mark> = {}
   const arrows: Arrow[] = []
+  const labels: NonNullable<BoardProps['labels']> = {}
   if (attempt.line.length === 0) {
     for (const square of step.marks) marks[square] = 'info'
-    for (const uci of step.arrows) arrows.push(arrow(uci, MOVE_ARROW))
+    // What the words say, drawn: the other side's lines are something to watch out for, the student's own are theirs.
+    for (const uci of step.arrows) {
+      const theirs = game.get(uci.slice(0, 2) as Square)?.color !== step.side[0]
+      arrows.push(arrow(uci, theirs ? THREAT_ARROW : MOVE_ARROW))
+    }
   }
   if (step.type === 'squares') {
     for (const square of attempt.shown) marks[square] = 'info'
@@ -44,8 +60,17 @@ function Player({ lesson }: { lesson: Lesson }) {
     if (attempt.bad) marks[attempt.bad] = 'bad'
   }
   if (step.type === 'choice') {
-    const option = step.options[attempt.picked.at(-1) ?? -1]
-    if (option?.move) arrows.push(arrow(option.move, phase === 'right' ? BEST_ARROW : THREAT_ARROW))
+    const answer = phase === 'right' ? attempt.picked.at(-1) : undefined
+    // The ones that have been ruled out go underneath, in grey.
+    const offered = options.flatMap((option, i) => (option.move ? [{ move: option.move, i, out: attempt.picked.includes(i) }] : []))
+    for (const { move, i, out } of [...offered.filter((o) => o.out), ...offered.filter((o) => !o.out)]) {
+      if (answer !== undefined) {
+        if (i === answer) arrows.push(arrow(move, BEST_ARROW))
+      } else {
+        arrows.push(arrow(move, out ? SPENT_ARROW : choiceArrow(i)))
+        if (!out) (labels[move.slice(2, 4)] ??= []).push({ text: String(i + 1), colour: choiceColour(i) })
+      }
+    }
   }
   if (step.type === 'move') {
     for (const uci of attempt.shown.slice(0, 1)) arrows.push(arrow(uci, BEST_ARROW))
@@ -58,7 +83,7 @@ function Player({ lesson }: { lesson: Lesson }) {
 
   const board: BoardProps = {
     game, orientation: step.side, userColor: game.turn(), interactive: step.type === 'move' && phase === 'ask',
-    lastMove: last ? squaresOf(last) : null, badge: null, arrows, marks, onMove: run.move,
+    lastMove: last ? squaresOf(last) : null, badge: null, arrows, marks, labels, onMove: run.move,
     onSquare: step.type === 'squares' ? run.tap : undefined,
   }
 
@@ -75,11 +100,17 @@ function Player({ lesson }: { lesson: Lesson }) {
     first: () => run.goTo(0),
     last: () => run.goTo(furthest),
   })
-  const options = step.type === 'choice' ? step.options : []
   useKeys(primary, {
     ...(ready || run.finished ? {} : { h: run.hint }),
     ...Object.fromEntries(options.map((_, i) => [String(i + 1), () => run.choose(i)])),
   })
+
+  // On a phone the panel under the board is short, and what's said about an answer comes out below the answers: it's
+  // brought into view, so nobody has to go looking for it.
+  const reply = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (attempt.message || attempt.hinted) reply.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [attempt.message, attempt.hinted])
 
   return (
     <BoardStage title={lesson.title} back={BACK} board={board} taken={false} flipKey={`${lesson.id} ${index}`}>
@@ -95,27 +126,36 @@ function Player({ lesson }: { lesson: Lesson }) {
               <p className="lessons-count">{attempt.found.length} of {step.count} found</p>
             )}
             {step.type === 'choice' && (
-              <div className="lessons-options">
+              <div className={`lessons-options ${cards ? 'cards' : ''}`} style={{ '--n': options.length } as CSSProperties}>
                 {options.map((option, i) => {
                   const picked = attempt.picked.includes(i)
                   const right = picked && phase === 'right' && attempt.picked.at(-1) === i
                   const told = attempt.shown.includes(String(i))
+                  const move = said[i]
+                  const own = move && plain(option.text, move.san)
                   return (
                     <button
                       key={option.text} type="button" onClick={() => run.choose(i)} disabled={picked || phase === 'right'}
-                      className={`lessons-option ${right ? 'right' : picked ? 'wrong' : told ? 'told' : ''}`}
+                      className={`lessons-option ${move ? 'with-move' : ''} ${right ? 'right' : picked ? 'wrong' : told ? 'told' : ''}`}
+                      style={{ '--choice': choiceColour(i) } as CSSProperties}
                     >
                       <span className="lessons-option-mark" aria-hidden>
                         {right ? <Icon name="check" size={16} /> : picked ? <Icon name="cross" size={16} /> : i + 1}
                       </span>
-                      {option.text}
+                      {move && <span className="lessons-option-piece" aria-hidden>{pieces[move.piece]()}</span>}
+                      <span className="lessons-option-text">
+                        {/* A bare move is said in words, with how it's written beside it. Anything longer stands as
+                            it is, and the words say which move it means. */}
+                        <span>{own ? move.words : option.text}</span>
+                        {move && <small>{own ? move.san : move.words}</small>}
+                      </span>
                     </button>
                   )
                 })}
               </div>
             )}
           </div>
-          <div className="lessons-reply" aria-live="polite">
+          <div className="lessons-reply" aria-live="polite" ref={reply}>
             {run.error && <Failed error={run.error} />}
             {attempt.message && (
               phase === 'wrong'

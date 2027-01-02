@@ -85,6 +85,10 @@
   {
    "type": "move",
    "fen": "rnb1k2r/pp2qppp/1b2p3/3P4/P5n1/1N4P1/1P2PPBP/RNBQK2R w KQkq - 1 10",
+   "arrows": [
+    "b6f2",
+    "g4f2"
+   ],
    "turns": [
     {
      "prompt": "White to move. Black's bishop and knight are both staring at f2, right next to your king. What's the best answer?",

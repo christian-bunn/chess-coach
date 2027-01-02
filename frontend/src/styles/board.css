@@ -170,6 +170,32 @@
 .square-badge.edge-right {
   right: 2px;
 }
+/* The number of an answer, on the corner of the square its move goes to. Two moves to one square sit side by side. */
+.board-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* The board library puts its arrows at 20. */
+  z-index: 21;
+}
+.board-labels > span {
+  --size: calc(var(--board-size) / 8 * 0.44);
+  position: absolute;
+  /* Over the square's top right corner, but never off the edge of the board. */
+  left: clamp(2px, calc((var(--column) + 1) * 12.5% - var(--size) * 0.74 - var(--nth) * (var(--size) + 1px)), calc(100% - var(--size) - 2px));
+  top: max(2px, calc(var(--row) * 12.5% - var(--size) * 0.26));
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  border: 2px solid #fff;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: calc(var(--board-size) / 8 * 0.25);
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
 .promotion {
   position: absolute;
   inset: 0;
@@ -748,7 +774,8 @@
     border-bottom: 0;
     border-radius: var(--radius) var(--radius) 0 0;
     overflow-y: auto;
-    overscroll-behavior: contain;
+    /* It stops at its ends: an iPhone's bounce lifts the buttons pinned to its foot and shows a gap under them. */
+    overscroll-behavior: none;
   }
   /* With no tabs under it, the panel reaches the bottom of the screen: its last line stays clear of the home bar. */
   .stage.full .stage-panel {

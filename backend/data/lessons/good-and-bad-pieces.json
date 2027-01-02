@@ -8,7 +8,7 @@
   {
    "type": "read",
    "fen": "r1bqk2r/pp1n1ppp/2n1p3/2ppP3/3P4/2PB1N2/PP3PPP/RNBQ1RK1 w kq - 0 8",
-   "text": "Compare the two marked bishops. White's looks along an open diagonal, all the way to h7. Black's is shut in behind its own pawn on e6. Same price, very different pieces.",
+   "text": "Compare the two marked bishops. White's looks along an open diagonal, all the way to h7. Black's is shut in behind its own knight and its pawn on e6. Same price, very different pieces.",
    "arrows": [
     "d3h7"
    ],
@@ -39,6 +39,9 @@
    "type": "choice",
    "fen": "r1bqk2r/pp1n1ppp/2n1p3/2ppP3/3P4/2PB1N2/PP3PPP/RNBQ1RK1 w kq - 0 8",
    "text": "How many squares can White's bishop on d3 go to right now?",
+   "marks": [
+    "d3"
+   ],
    "options": [
     {
      "text": "4",
@@ -101,6 +104,9 @@
   {
    "type": "move",
    "fen": "r3k2r/1pq1bppp/p1npbn2/4p3/B1P1P3/2N1QN2/PP3PPP/R1BR2K1 w kq - 6 12",
+   "marks": [
+    "c3"
+   ],
    "turns": [
     {
      "prompt": "White to move. There's a wonderful square in the middle for your knight on c3. Where?",

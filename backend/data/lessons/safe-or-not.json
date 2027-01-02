@@ -53,6 +53,15 @@
    "type": "choice",
    "fen": "r1bq1rk1/pp3ppp/2n2n2/2bp4/8/2N2NP1/PP2PPBP/R1BQ1RK1 w - - 0 10",
    "text": "White attacks d5 twice. Black guards it twice, with the knight on f6 and the queen on d8. What happens if White plays Nxd5?",
+   "arrows": [
+    "c3d5",
+    "d1d5",
+    "f6d5",
+    "d8d5"
+   ],
+   "marks": [
+    "d5"
+   ],
    "options": [
     {
      "text": "White wins a pawn",
@@ -74,14 +83,14 @@
    "check": {
     "value": "exchange:Nxd5"
    },
-   "hint": "Play it out in your head: Nxd5, then Black takes back. Would you want to take again with your queen?",
-   "marks": [
-    "d5"
-   ]
+   "hint": "Play it out in your head: Nxd5, then Black takes back. Would you want to take again with your queen?"
   },
   {
    "type": "move",
    "fen": "r1bqkb1r/ppp1pppp/2n5/3n4/2B5/2N5/PPPP1PPP/R1BQK1NR w KQkq - 2 5",
+   "marks": [
+    "d5"
+   ],
    "turns": [
     {
      "prompt": "White to move. Count the attackers and guards of the knight on d5.",
@@ -111,6 +120,9 @@
   {
    "type": "move",
    "fen": "rnbqk2r/1p3pbp/p2p1np1/4p3/3NP3/2N5/PPP1BPPP/R1BQ1R1K w kq - 0 9",
+   "arrows": [
+    "e5d4"
+   ],
    "turns": [
     {
      "prompt": "Now save the knight.",

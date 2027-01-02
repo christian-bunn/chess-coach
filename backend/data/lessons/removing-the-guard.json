@@ -52,16 +52,19 @@
    "type": "squares",
    "fen": "r2q1rk1/pp2bppp/2p1bn2/3p2B1/3P4/2NQ4/PPB2PPP/R4RK1 w - - 0 15",
    "text": "White's queen and bishop are both aimed at h7. Tap the Black pieces that guard it.",
+   "arrows": [
+    "c2h7"
+   ],
+   "marks": [
+    "h7"
+   ],
    "rule": "attackers:black:h7",
    "answer": [
     "f6",
     "g8"
    ],
    "hint": "One is a king. The other is a piece White can take.",
-   "right": "The king and the knight on f6. The king can't take a queen that's guarded by the bishop on c2, so the knight is doing the real work.",
-   "marks": [
-    "h7"
-   ]
+   "right": "The king and the knight on f6. The king can't take a queen that's guarded by the bishop on c2, so the knight is doing the real work."
   },
   {
    "type": "move",
@@ -84,6 +87,10 @@
   {
    "type": "move",
    "fen": "r2q1rk1/ppp2ppp/2n3n1/5b2/1b1P4/1QN1BN2/PP2BPPP/3R1RK1 w - - 0 14",
+   "arrows": [
+    "b3b4",
+    "c6b4"
+   ],
    "turns": [
     {
      "prompt": "White to move. Your queen attacks the bishop on b4. The knight on c6 guards it, and you can't take the knight. What else can you do to it?",

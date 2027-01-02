@@ -4,7 +4,8 @@
 The lessons in data/lessons/ are written by hand, so nothing in them is trusted until it's been through here:
 
 - Positions are legal, and every move, piece and square a text mentions is really there ("the knight on f3",
-  "Qxd8+"), in the step's position or along the moves it talks about.
+  "Qxd8+"), in the step's position or along the moves it talks about. Every line drawn on a board is true on it:
+  the piece it starts from attacks, guards, can reach or looks towards the square it ends on.
 - A `move` step's accepted moves are the engine's best (within SAME win%), and every other legal move is at least
   MARGIN win% worse, or at least SAME worse with its own written reply. What the step says it shows (a fork, a pin, a mate in 2, a piece won) is tested on the board
   and along the engine's line. The opponent's replies in a longer step are good ones.
@@ -48,7 +49,7 @@ from app.config import find_stockfish  # noqa: E402
 from app.engine import Analysis, Line  # noqa: E402
 from app.facts import PIECE_NAMES, Reason, why_bad  # noqa: E402
 from app.grading import PIECE_VALUES, grade_move, material_balance, material_change, win_percent  # noqa: E402
-from app.lessons import DATA, STEP_TYPES, exchange, fingerprint, parse, rule_squares  # noqa: E402
+from app.lessons import DATA, STEP_TYPES, exchange, fingerprint, line_kind, parse, rule_squares  # noqa: E402
 
 SAME = 4.0  # an accepted move is at most this far (win%) behind the best one
 MARGIN = 10.0  # and every other move is at least this far behind it
@@ -243,9 +244,8 @@ def _step_problems(step: dict[str, Any]) -> list[str]:
         found.append("the game is already over")
     student = {"white": True, "black": False}.get(step.get("side"), board.turn)
     for arrow in step.get("arrows", []):
-        if board.piece_at(chess.parse_square(arrow[:2])) is None or len(arrow) != 4:
-            found.append(f"the arrow {arrow} starts from an empty square")
-        chess.parse_square(arrow[2:])
+        if line_kind(board, arrow) is None:
+            found.append(f"the arrow {arrow} shows nothing: no piece on {arrow[:2]} attacks, guards, reaches or looks towards {arrow[2:]}")
     for mark in step.get("marks", []):
         chess.parse_square(mark)
 

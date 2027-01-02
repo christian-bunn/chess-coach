@@ -69,6 +69,9 @@
   {
    "type": "move",
    "fen": "r4rk1/ppp1q1p1/7p/4pb2/4N3/2PP4/P2Q1N1P/R3K1R1 w Q - 0 23",
+   "arrows": [
+    "g7h6"
+   ],
    "turns": [
     {
      "prompt": "White to move. The h6 pawn looks guarded by the pawn on g7. Is it?",
@@ -96,9 +99,12 @@
   {
    "type": "move",
    "fen": "r1bqkb1r/pp1npppp/2p2n2/8/3PN3/8/PPP1QPPP/R1B1KBNR w KQkq - 3 6",
+   "arrows": [
+    "e2e8"
+   ],
    "turns": [
     {
-     "prompt": "White to move. Black's pawn on e7 is pinned by the queen on e2. That gives you something special.",
+     "prompt": "White to move. Your queen on e2 looks up the e-file at Black's king. When your knight moves out of the way, Black's pawn on e7 is pinned. That gives you something special.",
      "accept": [
       "Nd6#"
      ],

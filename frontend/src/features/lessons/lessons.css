@@ -178,6 +178,67 @@
   color: var(--muted);
   font-size: 0.85rem;
 }
+.lessons-option-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.lessons-option-text small {
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+/* An answer that's a move: its number in the colour of its arrow on the board, then the piece that moves. */
+.lessons-option.with-move {
+  gap: 9px;
+}
+.lessons-option.with-move .lessons-option-mark {
+  background: var(--choice);
+  color: #fff;
+  font-weight: 750;
+}
+.lessons-option-piece {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin: -5px 0;
+}
+:root[data-theme='dark'] .lessons-option-piece {
+  /* A black piece would vanish into the dark page. */
+  filter: drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.85)) drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.6));
+}
+/* Answers that are each a bare move stand side by side: the piece, the move in words, and how it's written. */
+.lessons-options.cards {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+.lessons-options.cards .lessons-option {
+  position: relative;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 3px;
+  padding: 0.6em 0.35em 0.55em;
+  text-align: center;
+}
+.lessons-options.cards .lessons-option-mark {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 22px;
+  height: 22px;
+  font-size: 0.8rem;
+}
+.lessons-options.cards .lessons-option-piece {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+}
+.lessons-options.cards .lessons-option-text {
+  align-items: center;
+  font-size: 0.95rem;
+  text-wrap: balance;
+}
 .lessons-option.right,
 .lessons-pair button.right {
   background: var(--good-soft);
@@ -196,6 +257,14 @@
 }
 .lessons-option.wrong .lessons-option-mark {
   color: var(--bad);
+}
+.lessons-option.with-move.right .lessons-option-mark {
+  background: var(--good);
+  color: #fff;
+}
+.lessons-option.with-move.wrong .lessons-option-mark {
+  background: var(--bad);
+  color: #fff;
 }
 .lessons-option.told {
   border-color: var(--info);
@@ -515,6 +584,28 @@
   }
   .lessons-actions .btn.primary {
     flex: 1;
+  }
+  /* A step is a question, its answers and what's said about them, so the panel under the board is given room for
+     those: on a short screen the board is a little smaller, and the answers can be seen without scrolling. */
+  .stage:has(.lessons-step) {
+    --panel-min: 280px;
+  }
+  .lessons-step {
+    gap: 10px;
+    margin-top: 2px;
+  }
+  .lessons-text {
+    font-size: 1.06rem;
+  }
+  .lessons-options {
+    gap: 6px;
+  }
+  .lessons-option {
+    padding: 0.55em 0.7em;
+  }
+  /* What's said about an answer is brought into view (Player.tsx): clear of the button pinned to the panel's foot. */
+  .lessons-reply {
+    scroll-margin-bottom: 72px;
   }
   /* The main button stays in view at the foot of the panel, however long the reply above it. */
   .lessons-actions:has(.primary) {

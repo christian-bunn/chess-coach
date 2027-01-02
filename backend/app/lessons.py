@@ -3,10 +3,14 @@
 A lesson is a JSON file in data/lessons/, and order.json there puts them in order, in parts. Each is a line on why
 it matters, a few steps, mostly doing and not reading, and a takeaway. A step is one of:
 
-    read     a position with arrows and marked squares, and a sentence or two
+    read     a position and a sentence or two
     squares  tap every square or piece that fits. What fits is a rule (see RULES), worked out by python-chess
     choice   a question with one right answer; an option may be a move, to be shown on the board
     move     find the move, or one of several good ones. The reply may then be played, and the student goes on
+
+Any step can draw on its board what its words say, so a beginner sees it and doesn't have to work it out: `arrows`
+("b6f2": a line from the piece on b6 to f2, for "the bishop is aimed at f2") and `marks` (squares picked out). A
+line has to be true on the board (see `line_kind`), and never shows the answer.
 
 Written text is checked: tools/check_lessons.py goes through every claim, move and answer with Stockfish and
 python-chess, and works out what's wrong with every other legal move, so any wrong answer gets its own reply. Those
@@ -351,6 +355,38 @@ def lesson(lid: str) -> Lesson | None:
 def lesson_for_theme(theme: str) -> Lesson | None:
     """The lesson that teaches a tactics theme ("fork", "pin", "backRankMate", ...), if one does."""
     return next((x for x in lessons() if theme in x.themes), None)
+
+
+def line_kind(board: chess.Board, arrow: str) -> str | None:
+    """What a line drawn on a step's board shows, or None when it shows nothing that's true there.
+
+    "attacks"  the piece it starts from attacks that square, or the enemy piece on it
+    "guards"   it guards the piece of its own side that stands there
+    "moves"    it could move there, were it that side's turn: a pawn's step forward, castling
+    "through"  a rook, bishop or queen looks that way, past whatever stands between: a pin, a skewer
+    "heads"    a pawn's way up its own file, however far: where a passed pawn is going
+    """
+    if len(arrow) != 4:
+        return None
+    start, end = chess.parse_square(arrow[:2]), chess.parse_square(arrow[2:])
+    piece = board.piece_at(start)
+    if piece is None or start == end:
+        return None
+    if end in board.attacks(start):
+        there = board.piece_at(end)
+        return "guards" if there is not None and there.color == piece.color else "attacks"
+    mover = board.copy(stack=False)
+    mover.turn = piece.color
+    if any(m.from_square == start and m.to_square == end for m in mover.legal_moves):
+        return "moves"
+    alone = chess.Board(None)
+    alone.set_piece_at(start, piece)
+    if piece.piece_type in (chess.BISHOP, chess.ROOK, chess.QUEEN) and end in alone.attacks(start):
+        return "through"
+    forward = (chess.square_rank(end) - chess.square_rank(start)) * (1 if piece.color else -1)
+    if piece.piece_type == chess.PAWN and chess.square_file(start) == chess.square_file(end) and forward > 0:
+        return "heads"
+    return None
 
 
 def public_step(step: Step) -> dict[str, Any]:

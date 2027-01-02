@@ -2,14 +2,14 @@
 //
 // The app is as tall as the screen (100dvh) and keeps clear of the phone's clock itself (env(safe-area-inset-top)).
 // Some iPhones don't keep their side of that for an app opened from its Home Screen icon: iOS puts a bar of its own
-// over the top, shows the page beneath it in less room than it told the page it had, and still says the top is the
-// page's to keep clear of. The page is then taller than what shows of it, so it sits too low, can be dragged up and
-// down though nothing on it scrolls, and is blurred wherever it slides under that bar.
+// over the top, counts the parts of the page under its bars as not showing, and lets a page taller than what it
+// counts be dragged up and down, though nothing on it scrolls.
 //
-// So the app is fitted to what's measured and not to what was promised: where less is showing than the page was
-// laid out for, the app is as tall as what shows (--screen-h); and where that is short by the room for the clock or
-// more, the clock isn't over the page at all, so the app doesn't leave room for it a second time (--safe-top).
-// Everywhere else nothing is set, and the styles' own 100dvh and env() stand.
+// The page is on the screen all the same, from below the clock to the bottom edge. So the app keeps the height the
+// page was laid out for and is held in place instead (data-held: it's fixed to the screen, and the page under it is
+// empty, so there's nothing to drag it by). Where the phone has already kept the page below the clock and still
+// says to leave room for it, the app is shorter by that room (--screen-h) and doesn't leave it a second time
+// (--safe-top). Everywhere else nothing is set, and the styles' own 100dvh and env() stand.
 //
 // And an iPhone blurs a strip of its own just below the clock in an app opened from its icon, whatever the page
 // does: anything of the app's that's there is smeared. So such an app starts a little lower, clear of it (STRIP).
@@ -31,16 +31,32 @@ export interface Measured {
   typing: boolean
 }
 
+/** How the app should be fitted. */
+export interface Fit {
+  /** As tall as this, or null for as tall as it was laid out. */
+  height: number | null
+  /** Whether it leaves room for the clock itself. */
+  ownTop: boolean
+  /** The phone counts less as showing than the page was laid out for, so the page could be dragged by the
+   * difference: the app is fixed in place, with nothing under it to drag. */
+  held: boolean
+  /** What the phone counts as showing, where that's less: a page that isn't the app (signing in) is as tall. */
+  seen: number | null
+}
+
+const AS_LAID: Fit = { height: null, ownTop: true, held: false, seen: null }
+
 /**
- * How the app should be fitted. `height`: as tall as this, or null for as tall as it was laid out. `ownTop`: whether
- * it leaves room for the clock itself. Undefined: this isn't a moment to judge by (zoomed in, or the keyboard is
- * up), so whatever was decided last stays.
+ * How the app should be fitted. Undefined: this isn't a moment to judge by (zoomed in, or the keyboard is up), so
+ * whatever was decided last stays.
  */
-export function fit(m: Measured): { height: number | null; ownTop: boolean } | undefined {
+export function fit(m: Measured): Fit | undefined {
   if (m.typing || Math.abs(m.zoom - 1) > 0.01) return undefined
   const seen = Math.min(m.window, m.showing)
-  if (seen <= 0 || m.laid - seen <= 1) return { height: null, ownTop: true }
-  return { height: seen, ownTop: !(m.top > 0 && seen <= m.laid - m.top + 1) }
+  if (seen <= 0 || m.laid - seen <= 1) return AS_LAID
+  // Short by the room for the clock or more: the page is already below the clock.
+  const ownTop = !(m.top > 0 && seen <= m.laid - m.top + 1)
+  return { height: ownTop ? null : m.laid - m.top, ownTop, held: true, seen }
 }
 
 /** How far below the clock an iPhone's own blur reaches. Measured on a screenshot from one: it ended between 26
@@ -89,7 +105,7 @@ function measured(): Measured {
   }
 }
 
-let fitted: { height: number | null; ownTop: boolean } = { height: null, ownTop: true }
+let fitted: Fit = AS_LAID
 // How far the app has been moved down, clear of the phone's blur.
 let lowered = 0
 // How far the page itself has been moved since it opened. It should never move: this is for a note of feedback.
@@ -103,12 +119,14 @@ function refit() {
   fitted = now
   lowered = clearOf(fromIcon())
   steady = facts()
-  const root = document.documentElement.style
-  if (now.height === null) root.removeProperty('--screen-h')
-  else root.setProperty('--screen-h', `${now.height}px`)
-  if (!now.ownTop) root.setProperty('--safe-top', `${lowered}px`)
-  else if (lowered) root.setProperty('--safe-top', `calc(env(safe-area-inset-top, 0px) + ${lowered}px)`)
-  else root.removeProperty('--safe-top')
+  const root = document.documentElement
+  const set = (name: string, value: string | null) => (value === null ? root.style.removeProperty(name) : root.style.setProperty(name, value))
+  set('--screen-h', now.height === null ? null : `${now.height}px`)
+  set('--seen-h', now.seen === null ? null : `${now.seen}px`)
+  set('--safe-top', !now.ownTop ? `${lowered}px` : lowered ? `calc(env(safe-area-inset-top, 0px) + ${lowered}px)` : null)
+  root.toggleAttribute('data-held', now.held)
+  // Held, the page itself is never anywhere but at its top. A keyboard can leave it pushed aside when it closes.
+  if (now.held && (window.scrollX || window.scrollY)) window.scrollTo(0, 0)
 }
 
 /** Fit the app to the screen now, and again whenever the screen changes. Called once, before anything is drawn. */
@@ -148,7 +166,7 @@ function facts(): string {
     `top ${whole(m.top)} bottom ${whole(m.bottom)}`,
     `at ${whole(window.scrollY)}`,
     app ? 'icon' : 'tab',
-    `fit ${fitted.height === null ? 'as laid' : whole(fitted.height)}${fitted.ownTop ? '' : ' no top'}`,
+    `fit ${fitted.height === null ? 'as laid' : whole(fitted.height)}${fitted.ownTop ? '' : ' no top'}${fitted.held ? ' held' : ''}`,
     `lowered ${lowered}`,
   ].join(' ')
 }

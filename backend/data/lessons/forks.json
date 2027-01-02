@@ -86,6 +86,9 @@
   {
    "type": "move",
    "fen": "r1bqkb1r/pp1pnppp/2p2n2/4N3/2B1P3/3P4/PPP2PPP/RNBQK2R b KQkq - 1 6",
+   "marks": [
+    "e5"
+   ],
    "turns": [
     {
      "prompt": "Black to move. White's knight on e5 has no guard. Attack it, and something else too.",
@@ -136,6 +139,9 @@
   {
    "type": "move",
    "fen": "r2qkbnr/ppp1pppp/8/3p1b2/1n1P1B2/4PN2/PPP2PPP/RN1QKB1R w KQkq - 3 5",
+   "arrows": [
+    "b4c2"
+   ],
    "turns": [
     {
      "prompt": "White to move. Black's knight wants to take on c2, attacking your king and rook together. Don't allow it.",

@@ -54,6 +54,9 @@
    "type": "choice",
    "fen": "r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4",
    "text": "White takes the knight on c6 with the bishop, and Black takes back with a pawn. Who has come out ahead?",
+   "arrows": [
+    "b5c6"
+   ],
    "options": [
     {
      "text": "White, by 3 points",
@@ -97,6 +100,9 @@
   {
    "type": "move",
    "fen": "r4rk1/pp1bpp1p/1qnp1np1/5N2/2P1P3/2N4P/PP1QBPP1/2R2RK1 b - - 6 14",
+   "marks": [
+    "f5"
+   ],
    "turns": [
     {
      "prompt": "Black to move. You can take the knight on f5 in two ways. Which is better?",

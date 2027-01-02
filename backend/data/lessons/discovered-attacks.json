@@ -28,6 +28,9 @@
   {
    "type": "move",
    "fen": "rnb1k2r/pp3ppp/4pn2/8/1b1q4/2NB2P1/PP3P1P/R1BQK1NR w KQkq - 0 9",
+   "arrows": [
+    "d1d4"
+   ],
    "turns": [
     {
      "prompt": "White to move. Your bishop on d3 stands between your queen and theirs. Move it so that Black has no time to save the queen.",
@@ -77,6 +80,9 @@
   {
    "type": "move",
    "fen": "rnb2b1r/pp2kp2/1q1p1npp/2pPp3/4P3/3B1P2/PPP1N1PP/RNBQ1RK1 b - - 1 9",
+   "arrows": [
+    "b6g1"
+   ],
    "turns": [
     {
      "prompt": "Black to move. Your queen on b6 looks down the diagonal at White's king, but your own pawn is in the way.",
@@ -97,6 +103,9 @@
   {
    "type": "move",
    "fen": "r2q1rk1/ppp3pp/1n2Pnb1/2b3B1/P1B3P1/2N4P/1P3P2/R2QR1K1 w - - 1 17",
+   "arrows": [
+    "c4g8"
+   ],
    "turns": [
     {
      "prompt": "White to move. Your bishop on c4 is aimed at Black's king, with your own pawn in between.",

@@ -32,6 +32,9 @@
    "type": "squares",
    "fen": "3R2k1/pp3pp1/2p2n1p/8/8/1P3N2/P4PPP/6K1 b - - 0 25",
    "text": "Same check, but Black has already moved the h-pawn. Tap the square the king can go to.",
+   "arrows": [
+    "d8g8"
+   ],
    "rule": "destinations:g8",
    "answer": [
     "h7"
@@ -72,6 +75,10 @@
   {
    "type": "move",
    "fen": "3r2k1/pp3ppp/2p1bn2/8/8/1P3N2/P4PPP/3RR1K1 w - - 0 20",
+   "arrows": [
+    "d8a8",
+    "d8f8"
+   ],
    "turns": [
     {
      "prompt": "White to move. The rook on d8 is the only guard of Black's back row.",
@@ -102,6 +109,9 @@
   {
    "type": "move",
    "fen": "3r2k1/p4ppp/1p6/3n4/8/5N2/r4PPP/2RR2K1 w - - 0 27",
+   "arrows": [
+    "d8d5"
+   ],
    "turns": [
     {
      "prompt": "White to move. The knight on d5 is guarded by the rook on d8. But can that rook leave the back row?",

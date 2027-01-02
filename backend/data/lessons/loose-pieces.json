@@ -49,6 +49,9 @@
   {
    "type": "move",
    "fen": "rnbqk1nr/pppp2pp/5p2/2b5/4P3/2NB4/PP3PPP/R1BQK1NR w KQkq - 0 6",
+   "marks": [
+    "c5"
+   ],
    "turns": [
     {
      "prompt": "White to move. Black's last move opened a line to the king. The bishop on c5 is loose. Put those together.",
@@ -79,6 +82,12 @@
   {
    "type": "move",
    "fen": "r1q2rk1/1bpn1ppp/pp2p3/8/1n6/1P2PN2/PB2BPPP/R2Q1RK1 w - - 0 15",
+   "arrows": [
+    "b2g7"
+   ],
+   "marks": [
+    "b4"
+   ],
    "turns": [
     {
      "prompt": "White to move. The knight on b4 is loose, and your bishop on b2 is aimed at g7. Find one move that uses both.",
@@ -107,6 +116,9 @@
   {
    "type": "move",
    "fen": "r5k1/1b1p1rp1/4p1qp/p4p2/R3nB2/4P2P/1PP1BPP1/3Q1RK1 b - - 1 23",
+   "marks": [
+    "a4"
+   ],
    "turns": [
     {
      "prompt": "Black to move. White's rook on a4 is loose. Find a jump that attacks it and more.",

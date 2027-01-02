@@ -5,6 +5,15 @@
   grid-template-columns: var(--nav-width) minmax(0, 1fr);
   height: var(--screen-h);
 }
+/* On an iPhone that counts less of the page as showing than it laid out (ui/screen.ts), a page as tall as the
+   screen can be dragged by the difference. Fixed to the screen, the app is as tall as ever and the page under it is
+   empty: there's nothing to drag. */
+:root[data-held] .shell {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+}
 .content {
   overflow-y: auto;
   min-width: 0;
@@ -400,7 +409,8 @@ kbd {
 .signin {
   display: grid;
   place-items: center;
-  min-height: var(--screen-h);
+  /* No taller than what the phone counts as showing, where that's less: this page isn't held in place. */
+  min-height: var(--seen-h, var(--screen-h));
   padding: max(20px, var(--safe-top)) 16px max(20px, env(safe-area-inset-bottom, 0px));
 }
 .signin-card {

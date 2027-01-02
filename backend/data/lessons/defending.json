@@ -23,6 +23,9 @@
   {
    "type": "move",
    "fen": "r3k2r/1Q2bpp1/2p3qp/p3p3/4PB2/P2P4/1P2BPPP/5RK1 b kq - 1 22",
+   "arrows": [
+    "b7a8"
+   ],
    "turns": [
     {
      "prompt": "Black to move. The rook on a8 is attacked. Which move guards it and helps your king?",
@@ -78,6 +81,10 @@
   {
    "type": "move",
    "fen": "8/5ppk/8/5b2/8/4q2p/7P/Q6K w - - 0 45",
+   "arrows": [
+    "e3g1",
+    "h3g2"
+   ],
    "turns": [
     {
      "prompt": "White to move. You're losing badly, but look: your king has no legal move, and neither does your pawn. How can that help?",
@@ -106,6 +113,10 @@
    "type": "choice",
    "fen": "rnbqkb1r/pppp1ppp/8/4p2Q/2B1n3/2N5/PPPP1PPP/R1B1K1NR b KQkq - 1 4",
    "text": "Black to move. White threatens checkmate on f7, and Black's knight on e4 is attacked too. Which move holds everything?",
+   "arrows": [
+    "h5f7",
+    "c3e4"
+   ],
    "options": [
     {
      "text": "Nd6",

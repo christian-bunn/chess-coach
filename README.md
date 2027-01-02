@@ -156,7 +156,12 @@ course's position, so you practise the answers you really meet.
 
 - **Fundamentals:** 19 short lessons on what wins and loses games below about 1500: what the pieces are worth,
   whether a piece is safe, checks-captures-threats, the basic tactics, king safety, winning a won game. Mostly
-  doing: find the move, tap the squares, answer a question.
+  doing: find the move, tap the squares, answer a question. What a step says is drawn on its board, so nobody has
+  to work it out in their head: when the words say a piece attacks, guards or pins something, there's a line from
+  that piece to its target, red for the other side's and blue for your own. A question whose answers are moves
+  draws each one as an arrow with the answer's number on it, and each answer shows the piece and says the move in
+  words ("Knight to f3") beside how it's written. Every line is checked against the board, like the rest of a
+  lesson, and none gives an answer away.
 - **Opening courses:** twelve short courses of the lines you'll really meet, 10 to 14 lines each, 6 to 9 moves
   deep, with the plan in plain words. For White: the Ponziani, the Italian Game, the Ruy Lopez, the Vienna Game,
   the London System, the Queen's Gambit, and what to do when Black doesn't answer 1.e4 with 1...e5. For Black
@@ -264,15 +269,17 @@ itself stays put under a finger: only what has more to show scrolls.
 On an iPhone, open it in Safari and choose Share, then *Add to Home Screen* (the home page says so once). It then
 opens like an app: full screen, clear of the notch and the home bar, with more room for the board.
 
-Some versions of iOS don't give an app opened that way the screen they tell it it has: they put a blurred bar of
-their own over the top and show the page beneath it in less room, so a page laid out for the whole screen sits too
-low, can be dragged about, and is blurred where it slides under the bar. The app measures what's really showing
-and fits itself to that (`frontend/src/ui/screen.ts`); where iOS keeps its word, nothing changes. The same numbers
-go with a note of feedback, so a page that looks wrong on somebody's phone can be explained from here.
+Some versions of iOS treat an app opened that way oddly: they put a blurred bar of their own over the top, count
+the parts of the page under their bars as not showing, and let a page as tall as the screen be dragged up and
+down by the difference. The app measures what the phone says (`frontend/src/ui/screen.ts`), and on such a phone
+it is held in place: fixed to the screen at its full height, with nothing under it to drag. Where iOS keeps its
+word, nothing changes. Opened from its icon, the app also starts a little lower on any iPhone, so that the blur
+has only the dark band above the app to work on. The same numbers go with a note of feedback, so a page that
+looks wrong on somebody's phone can be explained from here.
 
-An iPhone also blurs a strip of its own just below the clock in an app opened from its icon. Nothing a page does
-takes that away, so the app starts a little lower there, and the blur has only the dark band above the app to
-work on.
+The panel under a board stops at its ends and doesn't bounce, so the buttons at its foot stay where they are. A
+move named in the text is shown on the board by a tap, and the next tap anywhere puts the board back: on the
+board, that tap also does what it would have done, so a piece can be picked up straight away.
 
 ### Keys and the mouse
 

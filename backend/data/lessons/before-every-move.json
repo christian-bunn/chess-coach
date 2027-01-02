@@ -122,6 +122,9 @@
   {
    "type": "move",
    "fen": "r3r1k1/1pp2p2/5p2/p2p3p/P1P1b2P/8/1P3PP1/R4KR1 b - - 0 25",
+   "arrows": [
+    "d5c4"
+   ],
    "turns": [
     {
      "prompt": "Black to move. You could win a pawn on c4. Do your checks first.",

@@ -36,6 +36,9 @@
    "type": "choice",
    "fen": "r1bq1rk1/ppp2pp1/2np1n1p/2b1p3/2B1P2B/2NP1N2/PPP2PPP/R2Q1RK1 b - - 1 8",
    "text": "You're Black. White's bishop on h4 is annoying your knight on f6. Should you chase it with your g-pawn?",
+   "arrows": [
+    "h4f6"
+   ],
    "options": [
     {
      "text": "Yes, push g5",
@@ -72,6 +75,9 @@
   {
    "type": "move",
    "fen": "r1b2r1k/1p3ppp/p2b4/2n5/8/2N1BB1q/PPP1QP1P/R3K2R w KQ - 6 19",
+   "marks": [
+    "g2"
+   ],
    "turns": [
     {
      "prompt": "White to move. Your king is stuck in the middle and the pawn in front of g1 has gone. Where should the king go?",
